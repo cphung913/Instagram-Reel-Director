@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db/client";
 import type { User } from "@/db/schema";
 import { env } from "@/env";
-import { findAllowedUser, type Allowed } from "./accounts";
+import { allowedAccounts, findAllowedUser } from "./accounts";
 
 type SessionData = { userId?: string; oauthState?: string };
 
@@ -22,12 +22,9 @@ export async function session() {
   });
 }
 
-export const allowedAccounts = (): Allowed =>
-  env().FAKE_SERVICES ? "anyone" : env().ALLOWED_INSTAGRAM_IDS;
-
 export async function currentUser(): Promise<User | null> {
   const { userId } = await session();
-  return userId ? findAllowedUser(db(), userId, allowedAccounts()) : null;
+  return userId ? findAllowedUser(db(), userId, allowedAccounts(env())) : null;
 }
 
 export async function requireUser(): Promise<User> {
