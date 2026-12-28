@@ -28,7 +28,7 @@ export default async function IdeasPage() {
               <li key={idea.id} className="card stack">
                 <h3>{idea.hook}</h3>
                 <p className="muted">{idea.fit}</p>
-                <ActionForm action={decide} className="decide">
+                <ActionForm action={decide} className="decide" pending="Saving">
                   <input type="hidden" name="idea" value={idea.id} />
                   <label>
                     Why? (optional)
@@ -57,7 +57,7 @@ export default async function IdeasPage() {
 
       <section aria-labelledby="own-idea" className="stack">
         <h2 id="own-idea">Your own idea</h2>
-        <ActionForm action={addOwn} className="card stack">
+        <ActionForm action={addOwn} className="card stack" pending="Saving">
           <label>
             What&apos;s the reel about?
             <SavedText name="hook" rows={2} required maxLength={1000} saved="" />

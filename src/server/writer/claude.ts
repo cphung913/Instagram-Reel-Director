@@ -39,6 +39,15 @@ const suggestionsSchema = z.object({
 const data = (value: unknown) =>
   `<data>\n${JSON.stringify(value, null, 1).replaceAll("<", "\\u003c")}\n</data>`;
 
+/** JSON.parse quotes the text it can't read in its error, which would put it in the logs. */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error("Not JSON");
+  }
+}
+
 export function claudeWriter(client: Anthropic): Writer {
   async function ask<Schema extends z.ZodType>(
     schema: Schema,
@@ -71,7 +80,7 @@ export function claudeWriter(client: Anthropic): Writer {
     try {
       if (message.stop_reason !== "end_turn") throw new Error(`Stopped: ${message.stop_reason}`);
       const text = message.content.map((block) => (block.type === "text" ? block.text : ""));
-      return schema.parse(JSON.parse(text.join("")));
+      return schema.parse(parseJson(text.join("")));
     } catch (error) {
       logError("Unusable answer from Claude", error);
       throw new UserError("Claude's answer couldn't be used. Please try again.");
