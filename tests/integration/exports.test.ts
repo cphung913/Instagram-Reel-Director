@@ -1,0 +1,159 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, expect, test, vi } from "vitest";
+import { connect } from "@/db/client";
+import { clips, parts as partsTable, reelExports } from "@/db/schema";
+import { convert } from "@/media/convert";
+import { measure } from "@/media/measure";
+import {
+  exportKey,
+  fileName,
+  getExport,
+  listExports,
+  processExport,
+  startExport,
+} from "@/server/exports";
+import { addTypedIdea } from "@/server/ideas";
+import { createReel, deleteReel, getReel, listReels, movePart } from "@/server/scripts";
+import { folders } from "@/server/storage/keys";
+import { fakeWriter } from "@/server/writer/fake";
+import { testDatabaseUrl } from "../support/database";
+import { inspect, makeClip, read, recordingQueue, temporaryStorage } from "../support/media";
+import { createUser } from "../support/users";
+
+const { db, close } = connect(testDatabaseUrl);
+afterAll(close);
+beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => {}));
+
+const original = await makeClip({ seconds: 0.5 });
+const converted = `${original}.converted.mp4`;
+await convert(original, converted, await measure(original));
+
+/** A reel whose parts all have a take, except when `takes` is smaller. */
+async function start(takes = 3, seconds = 0.5) {
+  const { id: userId } = await createUser(db);
+  const reelId = await createReel(db, userId, await addTypedIdea(db, userId, "Hook"), fakeWriter);
+  const storage = await temporaryStorage();
+  const queue = recordingQueue();
+  const parts = async () => (await getReel(db, userId, reelId))!.parts;
+  for (const { id: partId, words, shot } of (await parts()).slice(0, takes)) {
+    const id = randomUUID();
+    const folder = `${folders.part(userId, reelId, partId)}/${id}`;
+    await storage.put(`${folder}/video.mp4`, read(converted), "video/mp4");
+    const take = { id, partId, folder, pieces: 1, words, shot, seconds };
+    await db.insert(clips).values({ ...take, status: "ready" });
+    await db.update(partsTable).set({ chosenClipId: id }).where(eq(partsTable.id, partId));
+  }
+  const begin = () => startExport(db, queue, userId, reelId);
+  const process = async (files = storage) => {
+    const job = queue.jobs.at(-1)!;
+    if (job.type === "export") await processExport(db, files, job);
+  };
+  const latest = async () => (await listExports(db, reelId))[0]!;
+  const finished = async () => (await storage.files()).filter((file) => file.includes("finished"));
+  return { userId, reelId, storage, queue, parts, begin, process, latest, finished };
+}
+
+test("a reel with every take is built once and counts as finished", async () => {
+  const { userId, queue, parts, begin, process, latest, finished } = await start();
+  expect(await listReels(db, userId)).toMatchObject([{ step: "finish", finished: false }]);
+  await Promise.all([begin(), begin()]);
+  expect(queue.jobs).toHaveLength(1);
+  await process();
+  await begin();
+  expect(queue.jobs).toHaveLength(1);
+  expect(await latest()).toMatchObject({
+    status: "ready",
+    clipIds: (await parts()).map((part) => part.chosenClipId),
+  });
+  const [file] = await finished();
+  expect((await inspect(file!)).seconds).toBeCloseTo(1.5, 1);
+  expect(await listReels(db, userId)).toMatchObject([{ step: "finish", finished: true }]);
+});
+
+test("changing the order makes it unfinished, and building again replaces the old video", async () => {
+  const { userId, storage, parts, begin, process, latest, finished } = await start();
+  await begin();
+  await process();
+  const first = await latest();
+  await movePart(db, userId, (await parts())[0]!.id, 1);
+  expect(await listReels(db, userId)).toMatchObject([{ finished: false }]);
+  await begin();
+  await process();
+  expect(await listExports(db, first.reelId)).toHaveLength(1);
+  expect(await finished()).toHaveLength(1);
+  expect(await storage.size(exportKey(first))).toBeNull();
+});
+
+test("a part without a take, or takes that are far too long, can't be built", async () => {
+  await expect((await start(2)).begin()).rejects.toThrow("Every part needs a take");
+  await expect((await start(3, 101)).begin()).rejects.toThrow("over 5 minutes");
+});
+
+test("a build that fails says so and can be tried again", async () => {
+  const { storage, queue, begin, process, latest } = await start();
+  await begin();
+  await process({ ...storage, put: () => Promise.reject(new Error("bucket is down")) });
+  expect(await latest()).toMatchObject({ status: "failed", error: expect.stringMatching(/again/) });
+  await begin();
+  expect(queue.jobs).toHaveLength(2);
+  await process();
+  expect((await latest()).status).toBe("ready");
+});
+
+test("a build that can't be queued fails, and one stuck for an hour can be started again", async () => {
+  const { userId, reelId, queue, begin, latest } = await start();
+  const broken = { send: () => Promise.reject(new Error("no connection")) };
+  await startExport(db, broken, userId, reelId);
+  expect((await latest()).status).toBe("failed");
+  await begin();
+  const old = new Date(Date.now() - 61 * 60 * 1000);
+  await db
+    .update(reelExports)
+    .set({ updatedAt: old })
+    .where(eq(reelExports.id, (await latest()).id));
+  await begin();
+  expect(queue.jobs).toHaveLength(2);
+});
+
+test("a take deleted before the build is reported", async () => {
+  const { parts, begin, process, latest } = await start();
+  await begin();
+  await db.delete(clips).where(eq(clips.id, (await parts())[0]!.chosenClipId!));
+  await process();
+  expect((await latest()).error).toContain("was deleted");
+});
+
+test("a reel deleted during or before the build leaves no files", async () => {
+  for (const during of [true, false]) {
+    const { userId, reelId, storage, begin, process } = await start();
+    await begin();
+    if (!during) await deleteReel(db, storage, userId, reelId);
+    await process({
+      ...storage,
+      put: async (...args) => {
+        await deleteReel(db, storage, userId, reelId);
+        await storage.put(...args);
+      },
+    });
+    expect(await storage.files()).toEqual([]);
+  }
+});
+
+test("nobody can build or fetch someone else's reel", async () => {
+  const { userId, reelId, queue, begin, latest } = await start();
+  await begin();
+  const { id } = await latest();
+  const { id: stranger } = await createUser(db);
+  expect(await getExport(db, stranger, id)).toBeNull();
+  expect((await getExport(db, userId, id))!.title).toBe("Hook");
+  await expect(startExport(db, queue, stranger, reelId)).rejects.toThrow("no longer exists");
+});
+
+test.each([
+  ['Why I "stopped"\r\n using timers', "why-i-stopped-using-timers.mp4"],
+  ["Café für alle", "cafe-fur-alle.mp4"],
+  ["日本", "reel.mp4"],
+])("the download of %j has a safe name", (title, name) => {
+  expect(fileName(title)).toBe(name);
+});

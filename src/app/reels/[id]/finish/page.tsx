@@ -1,0 +1,91 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ActionForm } from "@/components/action-form";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { ReelSteps } from "@/components/reel-steps";
+import { SaveVideo } from "@/components/save-video";
+import { Shell } from "@/components/shell";
+import { db } from "@/db/client";
+import { fileName, listExports } from "@/server/exports";
+import { isId } from "@/server/fields";
+import { isStuck } from "@/server/queue";
+import { getReel, isMadeOf } from "@/server/scripts";
+import { requireUser } from "@/server/session";
+import { buildReel } from "./actions";
+
+export const metadata: Metadata = { title: "Finish" };
+
+export default async function FinishPage({ params }: PageProps<"/reels/[id]/finish">) {
+  const user = await requireUser();
+  const { id } = await params;
+  const script = isId(id) ? await getReel(db(), user.id, id) : null;
+  if (!script) notFound();
+  const { reel, parts } = script;
+  const missing = parts.flatMap((part, i) => (part.chosenClipId ? [] : [i + 1]));
+  const exports = await listExports(db(), reel.id);
+
+  const latest = exports[0];
+  const stuck = latest && isStuck(latest);
+  const building = latest?.status === "processing" && !stuck;
+  const ready = exports.find((made) => made.status === "ready");
+  const current = ready && isMadeOf(ready, parts);
+  const failed = !current && (stuck || latest?.status === "failed");
+
+  return (
+    <Shell title={reel.title}>
+      <ReelSteps reelId={reel.id} current="finish" />
+      {building && (
+        <>
+          <AutoRefresh />
+          <p role="status">
+            Building your reel. This can take a few minutes. You can close the page and come back.
+          </p>
+        </>
+      )}
+      {failed && (
+        <p className="notice" role="alert">
+          {latest.error ?? "Building the reel has stalled."}
+        </p>
+      )}
+      {ready && (
+        <section aria-label="Finished reel" className="stack">
+          {!current && <p>You changed the reel since this video was built.</p>}
+          <video
+            key={ready.id}
+            src={`/api/exports/${ready.id}/video`}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label="Finished reel"
+          />
+          <SaveVideo src={`/api/exports/${ready.id}/video`} name={fileName(reel.title)} />
+        </section>
+      )}
+      {!current &&
+        !building &&
+        (missing.length ? (
+          <p>
+            {missing.length === 1 ? "Part" : "Parts"} {list.format(missing.map(String))} still{" "}
+            {missing.length === 1 ? "needs" : "need"} a take.{" "}
+            <Link href={`/reels/${reel.id}/film`}>Go to filming</Link>
+          </p>
+        ) : (
+          <div className="stack">
+            <p>
+              Your takes are joined in script order. Silence before the first and after the last
+              word of each take is cut, and the volume is evened out. There are no captions yet.
+            </p>
+            <ActionForm action={buildReel} pending="Starting">
+              <input type="hidden" name="reel" value={reel.id} />
+              <button className="button">
+                {failed ? "Try again" : ready ? "Build it again" : "Build reel"}
+              </button>
+            </ActionForm>
+          </div>
+        ))}
+    </Shell>
+  );
+}
+
+const list = new Intl.ListFormat("en-US");

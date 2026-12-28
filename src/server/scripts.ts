@@ -1,6 +1,16 @@
 import { and, asc, count, desc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { clips, ideas, parts, reels, scriptEdits, type Part, type Reel } from "@/db/schema";
+import {
+  clips,
+  ideas,
+  parts,
+  reelExports,
+  reels,
+  scriptEdits,
+  type Part,
+  type Reel,
+  type ReelExport,
+} from "@/db/schema";
 import { OutdatedError, UserError } from "./errors";
 import { creatorContext } from "./ideas";
 import { oneAtATime } from "./one-at-a-time";
@@ -14,18 +24,48 @@ export const MAX_PART_SECONDS = 90;
 const MAX_PARTS = 12;
 const MAX_TITLE = 200;
 
-export type ReelStep = "script" | "film";
+export type ReelStep = "script" | "film" | "finish";
 
-export async function listReels(db: Db, userId: string): Promise<(Reel & { step: ReelStep })[]> {
-  const rows = await db
-    .select({ reel: reels, takes: count(clips.id) })
-    .from(reels)
-    .leftJoin(parts, eq(parts.reelId, reels.id))
-    .leftJoin(clips, eq(clips.partId, parts.id))
-    .where(eq(reels.userId, userId))
-    .groupBy(reels.id)
-    .orderBy(desc(reels.updatedAt));
-  return rows.map(({ reel, takes }) => ({ ...reel, step: takes ? "film" : "script" }));
+/** Whether a finished video still matches the takes in use and their order. */
+export const isMadeOf = (made: Pick<ReelExport, "clipIds">, parts: Pick<Part, "chosenClipId">[]) =>
+  made.clipIds.length === parts.length &&
+  parts.every((part, i) => part.chosenClipId === made.clipIds[i]);
+
+/** Every reel with the step it is at, and whether the finished video is there. */
+export async function listReels(
+  db: Db,
+  userId: string,
+): Promise<(Reel & { step: ReelStep; finished: boolean })[]> {
+  const [found, allParts, exports] = await Promise.all([
+    db.query.reels.findMany({ where: eq(reels.userId, userId), orderBy: desc(reels.updatedAt) }),
+    db
+      .select({
+        reelId: parts.reelId,
+        chosenClipId: parts.chosenClipId,
+        takes: count(clips.id),
+      })
+      .from(parts)
+      .innerJoin(reels, eq(parts.reelId, reels.id))
+      .leftJoin(clips, eq(clips.partId, parts.id))
+      .where(eq(reels.userId, userId))
+      .groupBy(parts.id)
+      .orderBy(asc(parts.position)),
+    db
+      .select({ reelId: reelExports.reelId, clipIds: reelExports.clipIds })
+      .from(reelExports)
+      .innerJoin(reels, eq(reelExports.reelId, reels.id))
+      .where(and(eq(reels.userId, userId), eq(reelExports.status, "ready"))),
+  ]);
+  return found.map((reel) => {
+    const own = allParts.filter((part) => part.reelId === reel.id);
+    const step = own.every((part) => part.chosenClipId)
+      ? "finish"
+      : own.some((part) => part.takes)
+        ? "film"
+        : "script";
+    const finished = exports.some((made) => made.reelId === reel.id && isMadeOf(made, own));
+    return { ...reel, step, finished };
+  });
 }
 
 export async function getReel(

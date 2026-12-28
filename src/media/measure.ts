@@ -72,7 +72,8 @@ export async function measure(file: string): Promise<Measured> {
   };
 }
 
-async function loudness(file: string): Promise<number | null> {
+/** In LUFS, or null for silence. */
+export async function loudness(file: string): Promise<number | null> {
   const { stderr } = await run("ffmpeg", [
     ...["-nostats", ...upload(file), "-map", "0:a:0", "-af", "ebur128", "-f", "null", "-"],
   ]);
