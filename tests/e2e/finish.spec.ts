@@ -77,6 +77,7 @@ test("a phone gets its share menu, with the video in it", async ({ page }) => {
   // After a newer take takes its place and the reel is built again, the new video is shared.
   const finish = page.url();
   await page.goto(film);
+  await expect(page.getByLabel("Add another take")).toBeEnabled();
   await page.getByLabel("Add another take").setInputFiles(await makeClip({ seconds: 2 }));
   const second = page.getByRole("heading", { name: "Take 2" }).locator("..");
   await expect(second.getByText("In the reel")).toBeVisible({ timeout: 20_000 });

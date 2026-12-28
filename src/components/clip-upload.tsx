@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { MAX_CLIP_BYTES, MAX_CLIP_MB, PIECE_BYTES, pieceSizes } from "@/clip-size";
+import { useReady } from "./use-ready";
 
 /** Waits before sending again after a dropped connection, in seconds. */
 const WAITS = [1, 4, 10];
@@ -66,6 +67,7 @@ async function sendClip(partId: string, file: File, onProgress: (fraction: numbe
 
 export function ClipUpload({ partId, label }: { partId: string; label: string }) {
   const router = useRouter();
+  const ready = useReady();
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string>();
@@ -101,7 +103,7 @@ export function ClipUpload({ partId, label }: { partId: string; label: string })
           ref={input}
           type="file"
           accept="video/*"
-          disabled={uploading}
+          disabled={uploading || !ready}
           onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) void upload(file);
