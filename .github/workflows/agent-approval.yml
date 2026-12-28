@@ -1,0 +1,36 @@
+name: Agent approval
+
+# Runs no agent. Reviews happen in the Claude app and end in a comment. This turns that comment
+# into the "Agent approval" status, which stays yellow until the latest commit is approved.
+# See .github/review/README.md.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: agent-approval-${{ github.event.pull_request.number || github.event.issue.number }}
+
+jobs:
+  read:
+    name: Read the reviewer's comment
+    # A pull request from a fork can't set a status. It gets one when the reviewer comments.
+    if: >-
+      github.event.issue.pull_request ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node .github/scripts/agent-approval.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
