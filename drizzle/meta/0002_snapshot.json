@@ -1,6 +1,6 @@
 {
-  "id": "861329d6-afa2-4123-ac61-cf20118fc385",
-  "prevId": "f4ec4b13-374e-4d40-a098-624d46b3ac90",
+  "id": "19563a28-a8a3-4f19-b1e2-3adf2eabebfe",
+  "prevId": "1869d97c-16a6-4616-81af-83583f1b0d04",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -159,6 +159,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
         }
       },
       "indexes": {
@@ -576,6 +583,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "busy_since": {
+          "name": "busy_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

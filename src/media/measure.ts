@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { UserError } from "@/server/errors";
+import { logError } from "@/server/log";
 import { run, upload } from "./run";
 
 const probe = z.object({
@@ -15,6 +16,9 @@ const probe = z.object({
   ),
   format: z.object({ duration: z.coerce.number().optional() }),
 });
+
+const MAX_MINUTES = 5;
+const MAX_PIXELS = 4096 * 2304;
 
 export type Measured = {
   /** As a viewer sees it, after the phone's rotation is applied. */
@@ -36,7 +40,7 @@ export async function measure(file: string): Promise<Measured> {
     ]);
     info = probe.parse(JSON.parse(stdout));
   } catch (error) {
-    console.error("Unreadable clip", error);
+    logError("Unreadable clip", error);
     throw new UserError(
       "This file couldn't be read as a video. Try filming or exporting it again.",
     );
@@ -44,8 +48,15 @@ export async function measure(file: string): Promise<Measured> {
   const video = info.streams.find(
     (stream) => stream.codec_type === "video" && !stream.disposition?.attached_pic,
   );
-  if (!video?.width || !video.height || !info.format.duration)
-    throw new UserError("There is no video in this file.");
+  if (!video?.width || !video.height) throw new UserError("There is no video in this file.");
+  const seconds = info.format.duration;
+  if (!seconds)
+    throw new UserError("This file doesn't say how long it is. Export it as an MP4 and try again.");
+  // Before anything reads the whole file, so an extreme one can't hold up or crash the worker.
+  if (seconds > MAX_MINUTES * 60)
+    throw new UserError(`A take can be up to ${MAX_MINUTES} minutes long.`);
+  if (video.width * video.height > MAX_PIXELS)
+    throw new UserError("The picture is too large. Film in 4K or lower.");
 
   const rotation = video.side_data_list?.find((data) => data.rotation)?.rotation ?? 0;
   const turned = Math.abs(Math.round(rotation / 90)) % 2 === 1;
@@ -54,7 +65,7 @@ export async function measure(file: string): Promise<Measured> {
   return {
     width: turned ? video.height : video.width,
     height: turned ? video.width : video.height,
-    seconds: info.format.duration,
+    seconds,
     hasSound,
     loudness: hasSound ? await loudness(file) : null,
     hdr: curve === "smpte2084" || curve === "arib-std-b67" ? curve : null,

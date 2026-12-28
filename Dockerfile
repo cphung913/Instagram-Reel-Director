@@ -1,4 +1,4 @@
-FROM node:24-slim AS base
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS base
 WORKDIR /app
 RUN npm install --global pnpm@10.28.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -17,4 +17,4 @@ COPY . .
 COPY --from=build --chown=node:node /app/.next ./.next
 USER node
 EXPOSE 3000
-CMD ["node_modules/.bin/next", "start"]
+CMD ["node", "server.mjs"]

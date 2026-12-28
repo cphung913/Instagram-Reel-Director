@@ -29,7 +29,7 @@ jobs:
           git add --intent-to-add drizzle
           git diff --exit-code drizzle
       - name: Check the workflow files
-        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.9 -color
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.9@sha256:a0383f60d92601e2694e24b24d37df7b6a40bed7cedbc447611c50009bf02d94 -color
 
   unit:
     name: Unit and integration tests
@@ -110,8 +110,11 @@ jobs:
           run=(docker run --network host --env-file "$RUNNER_TEMP/app.env")
           "${run[@]}" --rm reel-director node_modules/.bin/tsx src/db/migrate.ts
           "${run[@]}" --detach --name web reel-director
-          "${run[@]}" --detach --name worker reel-director node_modules/.bin/tsx src/worker.ts
-          "${run[@]}" --rm reel-director ffmpeg -hide_banner -filters | grep -E ' (zscale|tonemap|ebur128) '
+          grep '^DATABASE_URL=' "$RUNNER_TEMP/app.env" > "$RUNNER_TEMP/worker.env"
+          docker run --network host --env-file "$RUNNER_TEMP/worker.env" --detach --name worker \
+            reel-director node_modules/.bin/tsx src/worker.ts
+          docker run --rm reel-director ffmpeg -hide_banner -filters > "$RUNNER_TEMP/filters.txt"
+          for filter in zscale tonemap ebur128; do grep -q " $filter " "$RUNNER_TEMP/filters.txt"; done
           for _ in $(seq 30); do docker logs worker 2>&1 | grep -q 'Worker is ready' && break; sleep 1; done
           docker logs worker 2>&1 | grep 'Worker is ready'
       - run: pnpm exec playwright install --with-deps chromium

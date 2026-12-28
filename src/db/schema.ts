@@ -32,6 +32,8 @@ export const users = pgTable("users", {
   /** AES-256-GCM, see server/crypto.ts. Never sent to the browser. */
   accessTokenEncrypted: text("access_token_encrypted").notNull(),
   accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }).notNull(),
+  /** Set while Claude works for this user, see server/one-at-a-time.ts. */
+  busySince: timestamp("busy_since", { withTimezone: true }),
   createdAt: createdAt(),
 });
 
@@ -115,6 +117,8 @@ export const parts = pgTable(
     }),
     /** Once the user picks a take, newer takes no longer replace it. */
     chosenByUser: boolean("chosen_by_user").notNull().default(false),
+    /** Goes up with every change to the text, to notice that a page is out of date. */
+    version: integer("version").notNull().default(1),
   },
   (t) => [index().on(t.reelId)],
 );

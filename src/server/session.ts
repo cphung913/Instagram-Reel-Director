@@ -2,11 +2,10 @@ import "server-only";
 import { getIronSession } from "iron-session";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { users, type User } from "@/db/schema";
+import type { User } from "@/db/schema";
 import { env } from "@/env";
-import { isAllowed, type Allowed } from "./accounts";
+import { findAllowedUser, type Allowed } from "./accounts";
 
 type SessionData = { userId?: string; oauthState?: string };
 
@@ -28,11 +27,7 @@ export const allowedAccounts = (): Allowed =>
 
 export async function currentUser(): Promise<User | null> {
   const { userId } = await session();
-  if (!userId) return null;
-  const user = await db().query.users.findFirst({ where: eq(users.id, userId) });
-  if (!user) return null;
-  // Checked on every request, so removing someone from the list locks them out.
-  return isAllowed(user.instagramId, allowedAccounts()) ? user : null;
+  return userId ? findAllowedUser(db(), userId, allowedAccounts()) : null;
 }
 
 export async function requireUser(): Promise<User> {

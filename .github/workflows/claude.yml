@@ -1,7 +1,8 @@
 name: Claude
 
 # Mention @claude in an issue or pull request to ask a question or request a
-# change. The action itself refuses anyone without write access.
+# change. The action itself refuses anyone without write access. Tests are left to CI,
+# because an issue written by a stranger could talk Claude into running code here.
 on:
   issue_comment:
     types: [created]
@@ -38,4 +39,4 @@ jobs:
             actions: read
           claude_args: |
             --max-turns 80
-            --allowedTools "Bash(pnpm format),Bash(pnpm lint),Bash(pnpm typecheck),Bash(pnpm test:*)"
+            --allowedTools "Bash(pnpm format),Bash(pnpm lint),Bash(pnpm typecheck)"

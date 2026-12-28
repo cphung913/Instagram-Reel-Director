@@ -28,12 +28,18 @@ export async function readReels(): Promise<FormState> {
 
 export async function save(_state: FormState, form: FormData): Promise<FormState> {
   return withUser(async (user) => {
-    await saveProfile(db(), user.id, {
-      topics: text(form, "topics"),
-      audience: text(form, "audience"),
-      style: text(form, "style"),
-      tasteSummary: text(form, "tasteSummary", 2000),
-    });
+    await saveProfile(
+      db(),
+      user.id,
+      {
+        topics: text(form, "topics"),
+        audience: text(form, "audience"),
+        style: text(form, "style"),
+      },
+      form.has("tasteShown")
+        ? { shown: text(form, "tasteShown", 5000), text: text(form, "tasteSummary", 2000) }
+        : undefined,
+    );
     if (form.get("next") === "ideas") redirect("/ideas");
     revalidatePath("/profile");
     return "Saved.";

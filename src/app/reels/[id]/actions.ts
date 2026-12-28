@@ -5,7 +5,14 @@ import { redirect } from "next/navigation";
 import { db } from "@/db/client";
 import { idFrom, text, wholeNumber } from "@/server/fields";
 import { withUser, type FormState } from "@/server/form";
-import { deletePart, deleteReel, movePart, rewritePart, savePart } from "@/server/scripts";
+import {
+  deletePart,
+  deleteReel,
+  MAX_LENGTH,
+  movePart,
+  rewritePart,
+  savePart,
+} from "@/server/scripts";
 import { storage } from "@/server/storage";
 import { writer } from "@/server/writer";
 
@@ -13,16 +20,22 @@ const refresh = () => revalidatePath("/reels", "layout");
 
 export async function save(_state: FormState, form: FormData): Promise<FormState> {
   return withUser(async (user) => {
-    const part = idFrom(form, "part");
-    await savePart(db(), user.id, part, {
-      words: text(form, "words", 2000),
-      shot: text(form, "shot"),
-      framing: text(form, "framing"),
-      targetSeconds: wholeNumber(form, "targetSeconds"),
-    });
+    // Also when it fails, so that a page that was out of date catches up.
     refresh();
+    const partId = idFrom(form, "part");
+    const version = await savePart(
+      db(),
+      user.id,
+      { partId, version: wholeNumber(form, "version") },
+      {
+        words: text(form, "words", MAX_LENGTH.words),
+        shot: text(form, "shot", MAX_LENGTH.shot),
+        framing: text(form, "framing", MAX_LENGTH.framing),
+        targetSeconds: wholeNumber(form, "targetSeconds"),
+      },
+    );
     if (form.get("intent") !== "rewrite") return "Saved.";
-    await rewritePart(db(), user.id, part, text(form, "request"), writer());
+    await rewritePart(db(), user.id, { partId, version }, text(form, "request"), writer());
     return "Rewritten.";
   });
 }

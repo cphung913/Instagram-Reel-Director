@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseEnv } from "@/env";
+import { parseEnv, parseWorkerEnv } from "@/env";
 
 const base = {
   DATABASE_URL: "postgres://localhost/x",
@@ -44,4 +44,19 @@ test("a deployed app needs a complete bucket", () => {
   expect(() => parseEnv({ ...deployed, BUCKET: "b" })).toThrow(/ENDPOINT.*\n.*ACCESS_KEY_ID/);
   const keys = { ENDPOINT: "https://s3.example", ACCESS_KEY_ID: "i", SECRET_ACCESS_KEY: "s" };
   expect(parseEnv({ ...deployed, ...keys, BUCKET: "b" }).BUCKET).toBe("b");
+});
+
+test("a deployed app needs https and its own secrets", () => {
+  const deployed = { ...live, RAILWAY_ENVIRONMENT_NAME: "production" };
+  expect(() => parseEnv({ ...deployed, APP_URL: "http://reels.example" })).toThrow("https");
+  const example = "local-only-session-secret-change-me";
+  expect(() => parseEnv({ ...deployed, SESSION_SECRET: example })).toThrow("example value");
+});
+
+test("the worker needs only its files and database", () => {
+  const { DATABASE_URL } = base;
+  expect(parseWorkerEnv({ DATABASE_URL }).STORAGE_DIR).toBe(".data/storage");
+  const deployed = { DATABASE_URL, RAILWAY_ENVIRONMENT_NAME: "production" };
+  expect(() => parseWorkerEnv(deployed)).toThrow("BUCKET is required on Railway");
+  expect(parseWorkerEnv({ ...live, DATABASE_URL })).not.toHaveProperty("SESSION_SECRET");
 });

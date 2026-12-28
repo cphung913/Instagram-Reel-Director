@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db/client";
+import { logError } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export async function GET() {
   try {
     await db().execute(sql`select 1`);
   } catch (error) {
-    console.error("Health check failed", error);
+    logError("Health check failed", error);
     return Response.json({ status: "unavailable" }, { status: 503 });
   }
   return Response.json({ status: "ok", version: process.env.RAILWAY_GIT_COMMIT_SHA ?? "dev" });

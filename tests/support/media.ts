@@ -27,6 +27,7 @@ export function recordingQueue(): Queue & { jobs: Job[] } {
 type ClipOptions = {
   size?: string;
   seconds?: number;
+  rate?: number;
   /** ffmpeg's source for the sound, or null for a clip without any. */
   sound?: string | null;
   /** Sent to ffmpeg just before the output file. */
@@ -38,13 +39,14 @@ type ClipOptions = {
 export async function makeClip({
   size = "360x640",
   seconds = 1,
+  rate = 25,
   sound = "sine=frequency=300",
   extra = [],
   name = "clip.mp4",
 }: ClipOptions = {}): Promise<string> {
   const file = path.join(await folder(), name);
   await run("ffmpeg", [
-    ...["-f", "lavfi", "-i", `testsrc2=size=${size}:rate=25`],
+    ...["-f", "lavfi", "-i", `testsrc2=size=${size}:rate=${rate}`],
     ...(sound === null ? [] : ["-f", "lavfi", "-i", sound]),
     ...["-t", String(seconds), "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"],
     ...[...extra, file],

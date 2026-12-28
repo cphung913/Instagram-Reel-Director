@@ -1,5 +1,7 @@
+import { eq } from "drizzle-orm";
 import { afterAll, expect, test, vi } from "vitest";
 import { connect } from "@/db/client";
+import { users } from "@/db/schema";
 import { addTypedIdea, creatorContext, decideIdea, listIdeas, suggestIdeas } from "@/server/ideas";
 import { getProfile, saveProfile } from "@/server/profiles";
 import { fakeWriter } from "@/server/writer/fake";
@@ -31,8 +33,8 @@ test("later suggestions are told what was accepted, rejected and why", async () 
 
 test("an edited taste summary is never overwritten", async () => {
   const { id } = await createUser(db);
-  const profile = { topics: "a", audience: "b", style: "c", tasteSummary: "Mine" };
-  await saveProfile(db, id, profile);
+  const profile = { topics: "a", audience: "b", style: "c" };
+  await saveProfile(db, id, profile, { shown: "", text: "Mine" });
   await addTypedIdea(db, id, "Something I like");
   await suggestIdeas(db, id, fakeWriter);
   expect((await getProfile(db, id)).tasteSummary).toBe("Mine");
@@ -74,4 +76,34 @@ test("typing the same idea again doesn't save it twice", async () => {
   const { id } = await createUser(db);
   expect(await addTypedIdea(db, id, "Same")).toBe(await addTypedIdea(db, id, "Same"));
   expect(await listIdeas(db, id, "accepted")).toHaveLength(1);
+});
+
+test("a second request while Claude is working is turned away, and works afterwards", async () => {
+  const { id } = await createUser(db);
+  const [first, second] = await Promise.allSettled([
+    suggestIdeas(db, id, fakeWriter),
+    suggestIdeas(db, id, fakeWriter),
+  ]);
+  expect([first.status, second.status].sort()).toEqual(["fulfilled", "rejected"]);
+  expect(await listIdeas(db, id, "pending")).toHaveLength(5);
+
+  const failing = { ...fakeWriter, suggestIdeas: () => Promise.reject(new Error("down")) };
+  await expect(suggestIdeas(db, id, failing)).rejects.toThrow("down");
+  await suggestIdeas(db, id, fakeWriter);
+  expect(await listIdeas(db, id, "pending")).toHaveLength(10);
+});
+
+test("a claim left behind by a crash runs out", async () => {
+  const { id } = await createUser(db);
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+  await db
+    .update(users)
+    .set({ busySince: minutesAgo(1) })
+    .where(eq(users.id, id));
+  await expect(suggestIdeas(db, id, fakeWriter)).rejects.toThrow("Still working");
+  await db
+    .update(users)
+    .set({ busySince: minutesAgo(7) })
+    .where(eq(users.id, id));
+  await suggestIdeas(db, id, fakeWriter);
 });

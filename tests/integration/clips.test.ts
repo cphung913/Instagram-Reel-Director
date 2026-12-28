@@ -17,6 +17,7 @@ import {
 import { addTypedIdea } from "@/server/ideas";
 import { deleteAccount } from "@/server/profiles";
 import { createReel, deletePart, deleteReel, getReel, listReels, savePart } from "@/server/scripts";
+import type { Storage } from "@/server/storage/types";
 import { fakeWriter } from "@/server/writer/fake";
 import { testDatabaseUrl } from "../support/database";
 import { inspect, makeClip, read, recordingQueue, temporaryStorage } from "../support/media";
@@ -40,20 +41,22 @@ async function start() {
     addClip(db, { storage, queue }, userId, partId, read(file));
   const film = async (file = good, partId = part.id) => {
     const id = await add(file, partId);
-    await processClip(db, storage, id);
+    await process(id);
     return id;
   };
+  const process = async (id: string, files: Storage = storage) =>
+    processClip(db, files, { clipId: id, folder: (await clip(id)).folder });
   const clip = async (id: string) => (await getClip(db, userId, id))!;
-  return { userId, reelId, storage, queue, parts, part, add, film, clip };
+  return { userId, reelId, storage, queue, parts, part, add, film, process, clip };
 }
 
 test("a good take is queued, converted, kept with its original and chosen", async () => {
-  const { userId, storage, queue, parts, add, clip } = await start();
+  const { userId, storage, queue, parts, add, process, clip } = await start();
   const id = await add();
-  expect(queue.jobs).toEqual([{ type: "clip", clipId: id }]);
+  expect(queue.jobs).toEqual([{ type: "clip", clipId: id, folder: (await clip(id)).folder }]);
   expect((await clip(id)).status).toBe("processing");
 
-  await processClip(db, storage, id);
+  await process(id);
   expect(await clip(id)).toMatchObject({ status: "ready", problems: [], seconds: 1 });
   expect((await parts())[0]!.chosenClipId).toBe(id);
   expect(await listReels(db, userId)).toMatchObject([{ step: "film" }]);
@@ -90,18 +93,18 @@ test("changing the words is noticed and leaves the take in place", async () => {
   const { userId, parts, part, film, clip } = await start();
   const id = await film();
   expect(scriptChanged(await clip(id), (await parts())[0]!)).toBe(false);
-  await savePart(db, userId, part.id, { ...part, words: "Other words" });
+  await savePart(db, userId, { partId: part.id, version: 1 }, { ...part, words: "Other words" });
   const [changed] = await parts();
   expect(scriptChanged(await clip(id), changed!)).toBe(true);
   expect(changed!.chosenClipId).toBe(id);
 });
 
 test("a file that isn't a video fails with a reason and can be tried again", async () => {
-  const { userId, storage, queue, add, clip } = await start();
+  const { userId, queue, add, process, clip } = await start();
   const notVideo = path.join(path.dirname(good), "note.mp4");
   await writeFile(notVideo, "not a video");
   const id = await add(notVideo);
-  await processClip(db, storage, id);
+  await process(id);
   expect(await clip(id)).toMatchObject({
     status: "failed",
     error: expect.stringContaining("couldn't be read"),
@@ -179,7 +182,7 @@ test("files that can't be deleted keep the reel, so deleting can be tried again"
 });
 
 test("a take deleted while it is processed leaves no files", async () => {
-  const { userId, reelId, storage, add } = await start();
+  const { userId, reelId, storage, add, process } = await start();
   const id = await add();
   const slow = {
     ...storage,
@@ -188,7 +191,7 @@ test("a take deleted while it is processed leaves no files", async () => {
       await storage.put(...args);
     },
   };
-  await processClip(db, slow, id);
+  await process(id, slow);
   expect(await storage.files()).toEqual([]);
 });
 
@@ -196,5 +199,38 @@ test("deleting the account deletes every file", async () => {
   const { userId, storage, film } = await start();
   await film();
   await deleteAccount(db, storage, userId);
+  expect(await storage.files()).toEqual([]);
+});
+
+test("files stored just before a crash go when the deleted take's job is tried again", async () => {
+  const { userId, reelId, storage, add, clip } = await start();
+  const id = await add();
+  const { folder } = await clip(id);
+  await deleteReel(db, storage, userId, reelId);
+  await storage.put(`${folder}/video.mp4`, read(good), "video/mp4");
+  await processClip(db, storage, { clipId: id, folder });
+  expect(await storage.files()).toEqual([]);
+});
+
+test("an attempt that fails after another one worked changes nothing", async () => {
+  const { storage, parts, add, process, clip } = await start();
+  const id = await add();
+  const overtaken = {
+    ...storage,
+    put: async () => {
+      await process(id);
+      throw new Error("connection lost");
+    },
+  };
+  await process(id, overtaken);
+  expect((await clip(id)).status).toBe("ready");
+  expect((await parts())[0]!.chosenClipId).toBe(id);
+  expect(await storage.files()).toHaveLength(2);
+});
+
+test("a reel's files go even when its ID is sent in capitals", async () => {
+  const { userId, reelId, storage, film } = await start();
+  await film();
+  await deleteReel(db, storage, userId, reelId.toUpperCase());
   expect(await storage.files()).toEqual([]);
 });

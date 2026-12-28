@@ -3,6 +3,7 @@ import type { Db } from "@/db/client";
 import { clips, ideas, parts, reels, scriptEdits, type Part, type Reel } from "@/db/schema";
 import { UserError } from "./errors";
 import { creatorContext } from "./ideas";
+import { oneAtATime } from "./one-at-a-time";
 import { folders } from "./storage/keys";
 import type { Storage } from "./storage/types";
 import type { PartText, Writer } from "./writer/types";
@@ -44,31 +45,27 @@ export async function getReel(
   };
 }
 
-export async function createReel(
-  db: Db,
-  userId: string,
-  ideaId: string,
-  writer: Writer,
-): Promise<string> {
+export const createReel = (db: Db, userId: string, ideaId: string, writer: Writer) =>
+  oneAtATime(db, userId, () => writeReel(db, userId, ideaId, writer));
+
+async function writeReel(db: Db, userId: string, ideaId: string, writer: Writer): Promise<string> {
   const idea = await db.query.ideas.findFirst({
     where: and(eq(ideas.id, ideaId), eq(ideas.userId, userId), eq(ideas.status, "accepted")),
   });
   if (!idea) throw new UserError("That idea is no longer in your saved ideas.");
-  const script = await writer.writeScript(await creatorContext(db, userId), idea);
-  if (!script.parts.length) throw new UserError("No script came back. Please try again.");
+  const { hook, fit } = idea;
+  const script = await writer.writeScript(await creatorContext(db, userId), { hook, fit });
+  const written = script.parts.map(withinLimits).filter(saysSomething).slice(0, MAX_PARTS);
+  if (!written.length) throw new UserError("No script came back. Please try again.");
 
   return db.transaction(async (tx) => {
     const [reel] = await tx
       .insert(reels)
-      .values({ userId, ideaId, title: script.title || idea.hook })
+      .values({ userId, ideaId, title: script.title.trim() || hook })
       .returning({ id: reels.id });
     await tx
       .insert(parts)
-      .values(
-        script.parts
-          .slice(0, MAX_PARTS)
-          .map((part, position) => ({ ...withinLimits(part), position, reelId: reel!.id })),
-      );
+      .values(written.map((part, position) => ({ ...part, position, reelId: reel!.id })));
     return reel!.id;
   });
 }
@@ -96,47 +93,68 @@ export async function changePart<T>(
   });
 }
 
+/** Replaces a part's text, but only the version the change was based on. */
 async function replaceText(
   db: Db,
   userId: string,
-  partId: string,
+  { partId, version }: PartVersion,
   text: PartText,
   edit: { source: "user" } | { source: "rewrite"; request: string },
-) {
-  await changePart(db, userId, partId, async (tx, part) => {
+  outdated: string,
+): Promise<number> {
+  return changePart(db, userId, partId, async (tx, part) => {
     const [before, after] = [partText(part), partText(text)];
-    if (sameText(before, after)) return;
-    await tx.update(parts).set(after).where(eq(parts.id, partId));
+    if (sameText(before, after)) return part.version;
+    if (part.version !== version) throw new UserError(outdated);
+    await tx
+      .update(parts)
+      .set({ ...after, version: version + 1 })
+      .where(eq(parts.id, partId));
     await tx.insert(scriptEdits).values({ userId, before, after, ...edit });
+    return version + 1;
   });
 }
 
-export async function savePart(db: Db, userId: string, partId: string, text: PartText) {
-  if (!text.words && !text.shot)
+export type PartVersion = { partId: string; version: number };
+
+/** Returns the version that is now saved. */
+export async function savePart(db: Db, userId: string, part: PartVersion, text: PartText) {
+  if (!saysSomething(text))
     throw new UserError("Write what to say, or what to film if nobody speaks.");
   if (text.targetSeconds < 1 || text.targetSeconds > MAX_PART_SECONDS)
     throw new UserError(`A part can be 1 to ${MAX_PART_SECONDS} seconds long.`);
-  await replaceText(db, userId, partId, text, { source: "user" });
+  const outdated =
+    "This part was changed somewhere else. Your typing is still here. Check it and save again.";
+  return replaceText(db, userId, part, text, { source: "user" }, outdated);
 }
 
-export async function rewritePart(
+export const rewritePart = (
   db: Db,
   userId: string,
-  partId: string,
+  part: PartVersion,
   request: string,
   writer: Writer,
-) {
-  const [row] = await db.select({ reelId: parts.reelId }).from(parts).where(eq(parts.id, partId));
-  const script = row && (await getReel(db, userId, row.reelId));
-  if (!script) throw new UserError("That part no longer exists.");
-  const rewritten = await writer.rewritePart(
-    await creatorContext(db, userId),
-    { title: script.reel.title, parts: script.parts.map(partText) },
-    script.parts.findIndex((part) => part.id === partId),
-    request,
-  );
-  await replaceText(db, userId, partId, withinLimits(rewritten), { source: "rewrite", request });
-}
+) =>
+  oneAtATime(db, userId, async () => {
+    const [row] = await db
+      .select({ reelId: parts.reelId })
+      .from(parts)
+      .innerJoin(reels, eq(parts.reelId, reels.id))
+      .where(and(eq(parts.id, part.partId), eq(reels.userId, userId)));
+    const script = row && (await getReel(db, userId, row.reelId));
+    if (!script) throw new UserError("That part no longer exists.");
+    const rewritten = withinLimits(
+      await writer.rewritePart(
+        await creatorContext(db, userId),
+        { title: script.reel.title, parts: script.parts.map(partText) },
+        script.parts.findIndex(({ id }) => id === part.partId),
+        request,
+      ),
+    );
+    if (!saysSomething(rewritten)) throw new UserError("No rewrite came back. Please try again.");
+    const outdated = "This part was changed while it was being rewritten, so your change was kept.";
+    await replaceText(db, userId, part, rewritten, { source: "rewrite", request }, outdated);
+  });
 
 export async function movePart(db: Db, userId: string, partId: string, by: -1 | 1) {
   await changePart(db, userId, partId, async (tx, part, siblings) => {
@@ -168,11 +186,11 @@ export async function deletePart(
 
 export async function deleteReel(db: Db, storage: Storage, userId: string, reelId: string) {
   await db.transaction(async (tx) => {
-    const deleted = await tx
+    const [deleted] = await tx
       .delete(reels)
       .where(and(eq(reels.id, reelId), eq(reels.userId, userId)))
       .returning({ id: reels.id });
-    if (deleted.length) await storage.deletePrefix(folders.reel(userId, reelId));
+    if (deleted) await storage.deletePrefix(folders.reel(userId, deleted.id));
   });
 }
 
@@ -189,10 +207,15 @@ const sameText = (a: PartText, b: PartText) =>
   a.framing === b.framing &&
   a.targetSeconds === b.targetSeconds;
 
+const saysSomething = (part: PartText) => Boolean(part.words || part.shot);
+
+/** The most a person can type in each field. */
+export const MAX_LENGTH = { words: 2000, shot: 1000, framing: 1000 };
+
 /** What the app writes itself is brought within the limits instead of refused. */
 const withinLimits = (part: PartText): PartText => ({
-  words: part.words.trim(),
-  shot: part.shot.trim(),
-  framing: part.framing.trim(),
+  words: part.words.trim().slice(0, MAX_LENGTH.words),
+  shot: part.shot.trim().slice(0, MAX_LENGTH.shot),
+  framing: part.framing.trim().slice(0, MAX_LENGTH.framing),
   targetSeconds: Math.min(Math.max(Math.round(part.targetSeconds), 1), MAX_PART_SECONDS),
 });

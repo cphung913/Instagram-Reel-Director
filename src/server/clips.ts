@@ -17,8 +17,6 @@ import { changePart } from "./scripts";
 import { folders } from "./storage/keys";
 import type { Storage } from "./storage/types";
 
-const MAX_MINUTES = 5;
-
 export const originalKey = (clip: Pick<Clip, "folder">) => `${clip.folder}/original`;
 export const videoKey = (clip: Pick<Clip, "folder">) => `${clip.folder}/video.mp4`;
 
@@ -71,20 +69,24 @@ export async function addClip(
     await storage.deletePrefix(folder);
     throw error;
   }
-  await enqueue(db, queue, id);
+  await enqueue(db, queue, { id, folder });
   return id;
 }
 
-async function enqueue(db: Db, queue: Queue, clipId: string) {
+async function enqueue(db: Db, queue: Queue, { id, folder }: Pick<Clip, "id" | "folder">) {
   try {
-    await queue.send({ type: "clip", clipId });
+    await queue.send({ type: "clip", clipId: id, folder });
   } catch (error) {
-    await fail(db, clipId, userMessage(error));
+    await fail(db, id, userMessage(error));
   }
 }
 
+/** Leaves a take alone that is ready, in case an older attempt fails after a newer one worked. */
 const fail = (db: Db, clipId: string, error: string) =>
-  db.update(clips).set({ status: "failed", error }).where(eq(clips.id, clipId));
+  db
+    .update(clips)
+    .set({ status: "failed", error })
+    .where(and(eq(clips.id, clipId), eq(clips.status, "processing")));
 
 /** A worker that dies again and again never reports back, so a take can be stuck. */
 const STUCK_MINUTES = JOB_MINUTES * 4;
@@ -94,7 +96,8 @@ export const canRetry = (clip: Clip) =>
     clip.updatedAt.getTime() < Date.now() - STUCK_MINUTES * 60 * 1000);
 
 export async function retryClip(db: Db, queue: Queue, userId: string, clipId: string) {
-  if (!(await getClip(db, userId, clipId))) throw new UserError("That take no longer exists.");
+  const clip = await getClip(db, userId, clipId);
+  if (!clip) throw new UserError("That take no longer exists.");
   const restarted = await db
     .update(clips)
     .set({ status: "processing", error: null })
@@ -111,13 +114,19 @@ export async function retryClip(db: Db, queue: Queue, userId: string, clipId: st
       ),
     )
     .returning({ id: clips.id });
-  if (restarted.length) await enqueue(db, queue, clipId);
+  if (restarted.length) await enqueue(db, queue, clip);
 }
 
 /** Runs in the worker: checks the take and makes the copy that is played and edited. */
-export async function processClip(db: Db, storage: Storage, clipId: string) {
+export async function processClip(
+  db: Db,
+  storage: Storage,
+  { clipId, folder }: { clipId: string; folder: string },
+) {
   const row = await owned(db, eq(clips.id, clipId));
-  if (!row || row.clip.status !== "processing") return;
+  // Deleted, perhaps while an earlier attempt was still storing files.
+  if (!row) return storage.deletePrefix(folder);
+  if (row.clip.status !== "processing") return;
   const { clip, part, userId } = row;
 
   const work = await mkdtemp(path.join(tmpdir(), "clip-"));
@@ -126,8 +135,6 @@ export async function processClip(db: Db, storage: Storage, clipId: string) {
     const video = path.join(work, "video.mp4");
     await pipeline(await storage.read(originalKey(clip)), createWriteStream(original));
     const measured = await measure(original);
-    if (measured.seconds > MAX_MINUTES * 60)
-      throw new UserError(`A take can be up to ${MAX_MINUTES} minutes long.`);
     await convert(original, video, measured);
     await storage.put(videoKey(clip), createReadStream(video), "video/mp4");
     const checked = checkClip(measured, { words: clip.words, targetSeconds: part.targetSeconds });
@@ -149,9 +156,9 @@ export async function processClip(db: Db, storage: Storage, clipId: string) {
         .where(eq(parts.id, part.id));
     });
   } catch (error) {
-    const failed = await fail(db, clipId, userMessage(error));
+    await fail(db, clipId, userMessage(error));
     // Deleted while it was being processed, so nothing of it may stay.
-    if (!failed.rowCount) await storage.deletePrefix(clip.folder);
+    if (!(await owned(db, eq(clips.id, clipId)))) await storage.deletePrefix(folder);
   } finally {
     await rm(work, { recursive: true, force: true });
   }

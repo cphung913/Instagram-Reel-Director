@@ -8,10 +8,10 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
-import type { Env } from "@/env";
+import type { WorkerEnv } from "@/env";
 import type { Storage } from "./types";
 
-export function s3Storage(env: Env): Storage {
+export function s3Storage(env: WorkerEnv): Storage {
   const Bucket = env.BUCKET!;
   const client = new S3Client({
     endpoint: env.ENDPOINT,

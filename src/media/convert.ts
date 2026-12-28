@@ -20,7 +20,7 @@ export async function convert(input: string, output: string, clip: Measured) {
   const fill = `scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=increase`;
   const colour = clip.hdr
     ? [
-        `zscale=tin=${clip.hdr}:min=bt2020nc:pin=bt2020:t=linear:npl=203`,
+        `zscale=tin=${clip.hdr}:min=bt2020nc:pin=bt2020:t=linear:npl=100`,
         "format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0",
         "zscale=t=bt709:m=bt709:r=tv",
       ]

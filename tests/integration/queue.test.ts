@@ -9,7 +9,7 @@ const [sender, worker] = [
 afterAll(() => Promise.all([sender.stop({ graceful: false }), worker.stop({ graceful: false })]));
 
 test("a job sent by the website reaches the worker", async () => {
-  const sent: Job = { type: "clip", clipId: crypto.randomUUID() };
+  const sent: Job = { type: "clip", clipId: crypto.randomUUID(), folder: "users/x" };
   const received = new Promise((resolve) => {
     void worker.work<Job>(QUEUE, { pollingIntervalSeconds: 0.5 }, async ([job]) =>
       resolve(job!.data),

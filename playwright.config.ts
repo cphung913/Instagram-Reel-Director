@@ -32,7 +32,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `pnpm db:migrate && pnpm build && pnpm start --port ${port}`,
+      command: `pnpm db:migrate && pnpm build && PORT=${port} pnpm start`,
       url: `${baseURL}/api/health`,
       reuseExistingServer: false,
       timeout: 180_000,

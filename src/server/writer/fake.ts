@@ -1,3 +1,4 @@
+import { UserError } from "@/server/errors";
 import type { Writer } from "./types";
 
 /** Stands in for Claude in development and tests: instant, free and predictable. */
@@ -46,6 +47,7 @@ export const fakeWriter: Writer = {
   },
 
   async rewritePart(_context, { parts }, index, request) {
+    if (request === "fail") throw new UserError("Claude didn't answer. Please try again.");
     return { ...parts[index]!, words: `Rewritten: ${request || "simpler"}` };
   },
 };

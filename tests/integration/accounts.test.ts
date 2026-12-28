@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, expect, test } from "vitest";
 import { connect } from "@/db/client";
 import { users } from "@/db/schema";
-import { signInAccount } from "@/server/accounts";
+import { findAllowedUser, signInAccount } from "@/server/accounts";
 import { decrypt } from "@/server/crypto";
 import { testDatabaseUrl } from "../support/database";
 
@@ -45,3 +45,11 @@ test.each([[["someone-else"]], [[]]])(
     expect(await find(id)).toBeUndefined();
   },
 );
+
+test("someone taken off the list is locked out", async () => {
+  const id = randomUUID();
+  const userId = (await signInAccount(db, account(id), { allowed: [id], encryptionKey }))!;
+  expect((await findAllowedUser(db, userId, [id]))?.id).toBe(userId);
+  expect(await findAllowedUser(db, userId, ["someone-else"])).toBeNull();
+  expect(await findAllowedUser(db, randomUUID(), "anyone")).toBeNull();
+});

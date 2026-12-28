@@ -3,7 +3,9 @@ import type { Db } from "@/db/client";
 import { pastReels, profiles, users, type Profile, type User } from "@/db/schema";
 import { decrypt } from "./crypto";
 import { UserError } from "./errors";
+import { logError } from "./log";
 import type { Instagram } from "./instagram";
+import { oneAtATime } from "./one-at-a-time";
 import { folders } from "./storage/keys";
 import type { Storage } from "./storage/types";
 import type { ProfileText, Writer } from "./writer";
@@ -29,12 +31,20 @@ export async function importPastReels(
   user: User,
   services: { instagram: Instagram; writer: Writer; encryptionKey: string },
 ): Promise<number> {
+  return oneAtATime(db, user.id, () => readAndDraft(db, user, services));
+}
+
+async function readAndDraft(
+  db: Db,
+  user: User,
+  services: { instagram: Instagram; writer: Writer; encryptionKey: string },
+): Promise<number> {
   let found;
   try {
     const token = decrypt(user.accessTokenEncrypted, services.encryptionKey);
     found = await services.instagram.recentReels(token, REELS_READ);
   } catch (error) {
-    console.error("Reading past reels failed", error);
+    logError("Reading past reels failed", error);
     throw new UserError(
       "Instagram didn't share your reels. Sign out and in again to renew access, or fill in your profile yourself.",
     );
@@ -46,7 +56,11 @@ export async function importPastReels(
     .values(found.map(({ id, ...reel }) => ({ ...reel, userId: user.id, instagramMediaId: id })))
     .onConflictDoUpdate({
       target: [pastReels.userId, pastReels.instagramMediaId],
-      set: { caption: sql`excluded.caption`, results: sql`excluded.results` },
+      // Instagram can refuse some of the details, which must not erase what is known.
+      set: {
+        caption: sql`coalesce(excluded.caption, ${pastReels.caption})`,
+        results: sql`${pastReels.results} || excluded.results`,
+      },
     });
 
   if (!(await getProfile(db, user.id)).confirmed) {
@@ -60,21 +74,31 @@ export async function importPastReels(
   return found.length;
 }
 
+/**
+ * `taste` carries the summary as the form first showed it. Only a difference from that is the
+ * user's edit, so saving from an old page can't undo or claim a newer summary.
+ */
 export async function saveProfile(
   db: Db,
   userId: string,
-  input: ProfileText & { tasteSummary: string },
+  input: ProfileText,
+  taste?: { shown: string; text: string },
 ) {
   if (!input.topics || !input.audience || !input.style)
     throw new UserError("Please fill in topics, audience and style.");
-  const current = await getProfile(db, userId);
-  // Clearing the summary hands it back to the app to write.
-  const tasteEdited =
-    input.tasteSummary !== "" &&
-    (current.tasteEdited || input.tasteSummary !== current.tasteSummary);
+  await getProfile(db, userId);
   await db
     .update(profiles)
-    .set({ ...input, tasteEdited, confirmed: true })
+    .set({
+      ...input,
+      confirmed: true,
+      ...(taste &&
+        taste.text !== taste.shown && {
+          tasteSummary: taste.text,
+          // Clearing the summary hands it back to the app to write.
+          tasteEdited: taste.text !== "",
+        }),
+    })
     .where(eq(profiles.userId, userId));
 }
 

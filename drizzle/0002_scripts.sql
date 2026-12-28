@@ -5,7 +5,8 @@ CREATE TABLE "parts" (
 	"words" text NOT NULL,
 	"shot" text NOT NULL,
 	"framing" text NOT NULL,
-	"target_seconds" integer NOT NULL
+	"target_seconds" integer NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "reels" (

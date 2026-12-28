@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ActionForm } from "@/components/action-form";
+import { ActionForm, SavedInput, SavedText } from "@/components/action-form";
 import { ReelSteps } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
 import type { Part } from "@/db/schema";
 import { listClips } from "@/server/clips";
 import { isId } from "@/server/fields";
-import { getReel, MAX_PART_SECONDS } from "@/server/scripts";
+import { getReel, MAX_LENGTH, MAX_PART_SECONDS } from "@/server/scripts";
 import { requireUser } from "@/server/session";
 import { move, removePart, removeReel, save } from "./actions";
 
@@ -50,7 +50,10 @@ export default async function ScriptPage({ params }: PageProps<"/reels/[id]">) {
       </Link>
       <details>
         <summary>Delete this reel</summary>
-        <p>This deletes the script and every take. The idea stays in your saved ideas.</p>
+        <p>
+          This deletes the script and every take. The idea stays in your saved ideas, and what you
+          changed in the script is still used to learn how you write.
+        </p>
         <ActionForm action={removeReel} pending="Deleting">
           <input type="hidden" name="reel" value={reel.id} />
           <button className="button danger">Delete reel</button>
@@ -63,13 +66,13 @@ export default async function ScriptPage({ params }: PageProps<"/reels/[id]">) {
 type PartProps = { part: Part; index: number; last: boolean; takes: number };
 
 function PartEditor({ part, index, last, takes }: PartProps) {
-  const { words, shot, framing, targetSeconds } = part;
+  const { words, shot, framing, targetSeconds, version } = part;
   const name = `part ${index + 1}`;
   return (
     <>
       <div className="row spread">
         <h2 id={`part-${part.id}`}>Part {index + 1}</h2>
-        <ActionForm action={move}>
+        <ActionForm action={move} pending="Waiting for the last change">
           <input type="hidden" name="part" value={part.id} />
           <div className="row">
             <button
@@ -94,50 +97,52 @@ function PartEditor({ part, index, last, takes }: PartProps) {
         </ActionForm>
       </div>
 
-      <ActionForm action={save} pending="Working on it.">
+      <ActionForm
+        action={save}
+        className="stack"
+        pending="Working on it. A rewrite can take a minute."
+      >
         <input type="hidden" name="part" value={part.id} />
-        {/* A new key when the saved text changes shows a rewrite. Moving a part keeps
-            whatever is typed but not saved yet. */}
-        <div key={JSON.stringify([words, shot, framing, targetSeconds])} className="stack">
+        <input type="hidden" name="version" value={version} />
+        <label>
+          Say
+          <SavedText name="words" rows={2} maxLength={MAX_LENGTH.words} saved={words} />
+        </label>
+        <label>
+          Film
+          <SavedText name="shot" rows={1} maxLength={MAX_LENGTH.shot} saved={shot} />
+        </label>
+        <div className="fields">
           <label>
-            Say
-            <textarea name="words" rows={2} maxLength={2000} defaultValue={words} />
+            Framing
+            <SavedInput name="framing" maxLength={MAX_LENGTH.framing} saved={framing} />
           </label>
           <label>
-            Film
-            <textarea name="shot" rows={1} maxLength={1000} defaultValue={shot} />
+            Seconds
+            <SavedInput
+              name="targetSeconds"
+              type="number"
+              min={1}
+              max={MAX_PART_SECONDS}
+              required
+              saved={String(targetSeconds)}
+            />
           </label>
-          <div className="fields">
-            <label>
-              Framing
-              <input name="framing" maxLength={1000} defaultValue={framing} />
-            </label>
-            <label>
-              Seconds
-              <input
-                name="targetSeconds"
-                type="number"
-                min={1}
-                max={MAX_PART_SECONDS}
-                required
-                defaultValue={targetSeconds}
-              />
-            </label>
-          </div>
-          <button className="button quiet">Save {name}</button>
-          <details>
-            <summary>Rewrite {name}</summary>
-            <div className="stack">
-              <label>
-                What should change? (optional)
-                <input name="request" maxLength={1000} autoComplete="off" />
-              </label>
-              <button className="button" name="intent" value="rewrite">
-                Rewrite
-              </button>
-            </div>
-          </details>
         </div>
+        <button className="button quiet">Save {name}</button>
+        <details>
+          <summary>Rewrite {name}</summary>
+          <div className="stack">
+            <label>
+              What should change? (optional)
+              {/* Not an input, where Enter would press Save. */}
+              <textarea name="request" rows={1} maxLength={1000} />
+            </label>
+            <button className="button" name="intent" value="rewrite">
+              Rewrite
+            </button>
+          </div>
+        </details>
       </ActionForm>
 
       <details>

@@ -45,15 +45,11 @@ export default defineRailway(() => {
     build: { builder: "DOCKERFILE" },
     preDeploy: migrate,
     start: "node_modules/.bin/tsx src/worker.ts",
+    // Time to hand unfinished work back when a new version replaces this one.
+    deploy: { drainingSeconds: 15 },
     env: {
       ...files,
       DATABASE_URL: database.env.DATABASE_URL,
-      APP_URL: web.env.APP_URL,
-      SESSION_SECRET: web.env.SESSION_SECRET,
-      TOKEN_ENCRYPTION_KEY: web.env.TOKEN_ENCRYPTION_KEY,
-      INSTAGRAM_APP_ID: web.env.INSTAGRAM_APP_ID,
-      INSTAGRAM_APP_SECRET: web.env.INSTAGRAM_APP_SECRET,
-      ANTHROPIC_API_KEY: web.env.ANTHROPIC_API_KEY,
     },
   });
 

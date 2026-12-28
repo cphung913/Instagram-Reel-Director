@@ -13,15 +13,17 @@ Migrations are not undone, which is why each must also work with the version bef
 
 ## Set up once
 
-1. Install the [Railway CLI](https://docs.railway.com/cli), then create the project from this folder:
+1. Install the [Railway CLI](https://docs.railway.com/cli), version 5.42.1 or newer, then create the project from this folder:
 
    ```sh
+   pnpm install
    railway login
    railway init --name reel-director
    railway config apply
    ```
 
-   This reads [.railway/railway.ts](../.railway/railway.ts). Railway may ask you to give its GitHub
+   This reads [.railway/railway.ts](../.railway/railway.ts) and sets up the website, a `worker` that
+   converts clips, a database and a private bucket for the files. Railway may ask you to give its GitHub
    app access to this repository. The first deploy fails its health check until step 3 is done.
 
 2. In Railway, open the `web` service, then Settings, Networking, and choose "Generate Domain".
@@ -34,12 +36,15 @@ Migrations are not undone, which is why each must also work with the version bef
    | `ANTHROPIC_API_KEY`                        | From the [Claude Console](https://platform.claude.com/settings/keys). Set a monthly spending limit there too |
    | `ALLOWED_INSTAGRAM_IDS`                    | Leave out for now                                                                                            |
 
+   Railway keeps changes to variables waiting. Press "Deploy" and wait until the deployment is
+   active.
+
 4. In the Meta app's business login settings, add this redirect address, with your own domain:
    `https://YOUR-DOMAIN/api/auth/instagram/callback`
 5. In GitHub, under Settings, Secrets and variables, Actions, Variables, set `APP_URL` to
    `https://YOUR-DOMAIN`. This turns on "Verify deploy".
 6. Open the site and continue with Instagram. It turns you away and shows your account ID. Put that
-   in `ALLOWED_INSTAGRAM_IDS`, let it redeploy, and sign in again.
+   in `ALLOWED_INSTAGRAM_IDS`, press "Deploy", and sign in again once it is active.
 
 Changing `TOKEN_ENCRYPTION_KEY` later makes saved Instagram access unreadable, so everyone has to
 sign in again.

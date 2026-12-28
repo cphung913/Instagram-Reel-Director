@@ -1,15 +1,18 @@
-import { db } from "@/db/client";
-import { env } from "@/env";
+import { connect } from "@/db/client";
+import { parseWorkerEnv } from "@/env";
 import { processClip } from "@/server/clips";
 import { QUEUE, startBoss, type Job } from "@/server/queue";
-import { storage } from "@/server/storage";
+import { openStorage } from "@/server/storage";
 
 // Runs next to the website and does the slow video work, one job at a time.
-const boss = await startBoss(env().DATABASE_URL, "worker");
+const settings = parseWorkerEnv(process.env);
+const { db } = connect(settings.DATABASE_URL);
+const storage = openStorage(settings);
+const boss = await startBoss(settings.DATABASE_URL, "worker");
 await boss.work<Job>(QUEUE, { pollingIntervalSeconds: 1 }, async ([job]) => {
   if (!job) return;
   const started = Date.now();
-  await processClip(db(), storage(), job.data.clipId);
+  await processClip(db, storage, job.data);
   console.log(`Finished ${job.data.type} in ${Date.now() - started} ms`);
 });
 console.log("Worker is ready");
