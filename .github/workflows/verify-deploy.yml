@@ -1,0 +1,34 @@
+name: Verify deploy
+
+# Railway reports each deployment to GitHub. Starting from that report, rather
+# than from the push, matters: Railway waits for every workflow the push
+# started, so one of those waiting for Railway would never finish.
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.event.deployment.sha }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Check the live site
+    if: >-
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment.creator.login == 'railway-app[bot]' &&
+      vars.APP_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.deployment.sha }}
+      - uses: ./.github/actions/setup
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:smoke
+        env:
+          SMOKE_URL: ${{ vars.APP_URL }}
+          SMOKE_COMMIT: ${{ github.event.deployment.sha }}
