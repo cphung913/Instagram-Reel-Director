@@ -136,11 +136,12 @@ async function forgetOlder(db: Db, storage: Storage, made: ReelExport) {
   const older = await db.query.reelExports.findMany({
     where: and(eq(reelExports.reelId, made.reelId), lt(reelExports.createdAt, made.createdAt)),
   });
-  // Files first. If this is cut short, the rows left behind let the next build finish the job.
-  for (const { id, folder } of older) {
-    await storage.deletePrefix(folder);
-    await db.delete(reelExports).where(eq(reelExports.id, id));
-  }
+  for (const { id, folder } of older)
+    // Together, so a row stays for the next build to clean up when its files couldn't be deleted.
+    await db.transaction(async (tx) => {
+      await tx.delete(reelExports).where(eq(reelExports.id, id));
+      await storage.deletePrefix(folder);
+    });
 }
 
 /** A name for the downloaded file that every phone and computer accepts. */

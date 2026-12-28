@@ -83,9 +83,12 @@ test("a phone gets its share menu, with the video in it", async ({ page }) => {
   await page.goto(finish);
   await page.getByRole("button", { name: "Save or share" }).click();
   await page.getByRole("button", { name: "Open the share menu" }).click();
+  const oldSource = (await page.locator("video").getAttribute("src"))!;
   await page.getByRole("button", { name: "Build it again" }).click();
   await page.getByRole("button", { name: "Save or share" }).click({ timeout: 20_000 });
   await expect.poll(async () => (await shared()).length).toBe(3);
+  await expect(page.locator("video")).toHaveCount(1);
+  await expect(page.locator("video")).not.toHaveAttribute("src", oldSource);
   const [, before, after] = await shared();
   expect(before).toEqual(old);
   expect(after!.size).toBeGreaterThan(old.size);

@@ -49,21 +49,17 @@ export default async function FinishPage({ params }: PageProps<"/reels/[id]/fini
         </p>
       )}
       {ready && (
-        <section aria-label="Finished reel" className="stack">
+        // A new video gets a new player and share button, which hold on to the old one otherwise.
+        <section key={ready.id} aria-label="Finished reel" className="stack">
           {!current && <p>You changed the reel since this video was built.</p>}
           <video
-            key={ready.id}
             src={`/api/exports/${ready.id}/video`}
             controls
             playsInline
             preload="metadata"
             aria-label="Finished reel"
           />
-          <SaveVideo
-            key={ready.id}
-            src={`/api/exports/${ready.id}/video`}
-            name={fileName(reel.title)}
-          />
+          <SaveVideo src={`/api/exports/${ready.id}/video`} name={fileName(reel.title)} />
         </section>
       )}
       {!current &&
