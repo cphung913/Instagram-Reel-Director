@@ -314,3 +314,26 @@ test("a part deleted during an upload leaves no files", async () => {
   await expect(addPiece(db, slow, userId, take, 0, read(good))).rejects.toThrow("no longer exists");
   expect(await storage.files()).toEqual([]);
 });
+
+test.each(["part", "reel", "account"])(
+  "a piece that arrives while the %s is being deleted doesn't stay",
+  async (what) => {
+    const { userId, reelId, part, storage } = await start();
+    let adding: Promise<unknown> = Promise.resolve("not started");
+    const deleting = {
+      ...storage,
+      deletePrefix: async (prefix: string) => {
+        await storage.deletePrefix(prefix);
+        const take = { partId: part.id, clipId: randomUUID() };
+        adding = addPiece(db, storage, userId, take, 0, read(good)).catch((error) => error);
+        await vi.waitFor(async () => expect(await storage.files()).toHaveLength(1));
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      },
+    };
+    if (what === "part") await deletePart(db, deleting, userId, part.id, 0);
+    if (what === "reel") await deleteReel(db, deleting, userId, reelId);
+    if (what === "account") await deleteAccount(db, deleting, userId);
+    expect(String(await adding)).toContain("no longer exists");
+    expect(await storage.files()).toEqual([]);
+  },
+);

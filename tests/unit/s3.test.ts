@@ -34,7 +34,7 @@ const server = createServer(async (request, response) => {
   } else if (!stored) {
     response.writeHead(404).end();
   } else {
-    const range = request.headers.range?.match(/(\d+)-(\d+)/);
+    const range = request.headers.range?.match(/^bytes=(\d+)-(\d+)$/);
     const part = range ? stored.subarray(Number(range[1]), Number(range[2]) + 1) : stored;
     response.writeHead(range ? 206 : 200, { "Content-Length": part.length });
     response.end(request.method === "HEAD" ? undefined : part);

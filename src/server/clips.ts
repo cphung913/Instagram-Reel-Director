@@ -42,12 +42,13 @@ export async function getClip(db: Db, userId: string, clipId: string): Promise<C
   return row?.clip ?? null;
 }
 
-async function partToFilm(db: Db, userId: string, partId: string) {
-  const [part] = await db
+async function partToFilm(db: Db, userId: string, partId: string, options = { wait: false }) {
+  const query = db
     .select({ id: parts.id, reelId: parts.reelId, words: parts.words, shot: parts.shot })
     .from(parts)
     .innerJoin(reels, eq(parts.reelId, reels.id))
     .where(and(eq(parts.id, partId), eq(reels.userId, userId)));
+  const [part] = await (options.wait ? query.for("key share", { of: parts }) : query);
   if (!part) throw new UserError("That part no longer exists.");
   return part;
 }
@@ -70,7 +71,8 @@ export async function addPiece(
   const folder = uploadFolder(userId, await partToFilm(db, userId, partId), clipId);
   if (await getClip(db, userId, clipId)) throw new UserError("That take is already uploaded.");
   await storage.put(pieceKey({ folder }, piece), body, "application/octet-stream");
-  await orForget(storage, folder, partToFilm(db, userId, partId));
+  // Waits for a deletion under way, which may have emptied the folder just before this piece came.
+  await orForget(storage, folder, partToFilm(db, userId, partId, { wait: true }));
 }
 
 /** Turns uploaded pieces into a new take and queues it. Safe to repeat if the answer got lost. */
