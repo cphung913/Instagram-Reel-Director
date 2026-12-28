@@ -27,6 +27,7 @@ A website that takes one creator from a reel idea to a finished vertical video.
 - New behaviour comes with a test that fails without it. Never skip or loosen a test to get green.
 - Anything read or written for a user is looked up by that user's ID, never by its own ID alone.
 - Instagram tokens are stored encrypted, and never logged, sent to the browser or put in an error.
+  Log errors with `logError`, because database errors carry the values being saved.
 - A migration must work with the version still running, because that one serves until the new one is
   up. Never edit a migration that is on `main`.
 - Tests use no network and no real accounts.

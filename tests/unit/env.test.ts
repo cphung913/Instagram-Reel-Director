@@ -37,3 +37,10 @@ test("the fake sign-in can't be deployed", () => {
     parseEnv({ ...base, FAKE_SERVICES: "true", RAILWAY_ENVIRONMENT_NAME: "production" }),
   ).toThrow("cannot be used on a deployed environment");
 });
+
+test("a deployed app needs https and its own secrets", () => {
+  const deployed = { ...live, RAILWAY_ENVIRONMENT_NAME: "production" };
+  expect(() => parseEnv({ ...deployed, APP_URL: "http://reels.example" })).toThrow("https");
+  const example = "local-only-session-secret-change-me";
+  expect(() => parseEnv({ ...deployed, SESSION_SECRET: example })).toThrow("example value");
+});

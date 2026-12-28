@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ActionForm } from "@/components/action-form";
+import { ActionForm, SavedText } from "@/components/action-form";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
 import { getPastReels, getProfile } from "@/server/profiles";
@@ -50,59 +50,34 @@ export default async function ProfilePage() {
         </ActionForm>
       </section>
 
-      <ActionForm action={save} className="card">
-        {/* A new key after each change shows freshly drafted text. */}
-        <div key={profile.updatedAt.getTime()} className="stack">
+      <ActionForm action={save} className="card stack">
+        <label>
+          Topics
+          <SavedText name="topics" rows={2} required maxLength={1000} saved={profile.topics} />
+        </label>
+        <label>
+          Who they&apos;re for
+          <SavedText name="audience" rows={2} required maxLength={1000} saved={profile.audience} />
+        </label>
+        <label>
+          Your style
+          <SavedText name="style" rows={2} required maxLength={1000} saved={profile.style} />
+        </label>
+        {profile.confirmed ? (
           <label>
-            Topics
-            <textarea
-              name="topics"
-              rows={2}
-              required
-              maxLength={1000}
-              defaultValue={profile.topics}
-            />
+            Your taste so far
+            <SavedText name="tasteSummary" rows={4} maxLength={2000} saved={profile.tasteSummary} />
+            <input type="hidden" name="tasteShown" value={profile.tasteSummary} />
+            <span className="muted">
+              {profile.tasteEdited
+                ? "In your words. Clear it to let the app write it again."
+                : "Written from the ideas you accept and reject. If you edit it, your version stays."}
+            </span>
           </label>
-          <label>
-            Who they&apos;re for
-            <textarea
-              name="audience"
-              rows={2}
-              required
-              maxLength={1000}
-              defaultValue={profile.audience}
-            />
-          </label>
-          <label>
-            Your style
-            <textarea
-              name="style"
-              rows={2}
-              required
-              maxLength={1000}
-              defaultValue={profile.style}
-            />
-          </label>
-          {profile.confirmed ? (
-            <label>
-              Your taste so far
-              <textarea
-                name="tasteSummary"
-                rows={4}
-                maxLength={2000}
-                defaultValue={profile.tasteSummary}
-              />
-              <span className="muted">
-                {profile.tasteEdited
-                  ? "In your words. Clear it to let the app write it again."
-                  : "Written from the ideas you accept and reject. If you edit it, your version stays."}
-              </span>
-            </label>
-          ) : (
-            <input type="hidden" name="next" value="ideas" />
-          )}
-          <button className="button">{profile.confirmed ? "Save" : "Save and see ideas"}</button>
-        </div>
+        ) : (
+          <input type="hidden" name="next" value="ideas" />
+        )}
+        <button className="button">{profile.confirmed ? "Save" : "Save and see ideas"}</button>
       </ActionForm>
 
       <section className="stack">

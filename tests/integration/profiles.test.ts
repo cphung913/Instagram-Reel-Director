@@ -1,5 +1,7 @@
+import { eq } from "drizzle-orm";
 import { afterAll, expect, test, vi } from "vitest";
 import { connect } from "@/db/client";
+import { profiles } from "@/db/schema";
 import { fakeInstagram } from "@/server/instagram/fake";
 import {
   deleteAccount,
@@ -20,7 +22,7 @@ const services = {
   writer: fakeWriter,
   encryptionKey,
 };
-const mine = { topics: "chess", audience: "beginners", style: "dry", tasteSummary: "" };
+const mine = { topics: "chess", audience: "beginners", style: "dry" };
 
 test("reading reels stores them once and drafts a profile", async () => {
   const user = await createUser(db);
@@ -66,16 +68,52 @@ test("no reels, and an Instagram refusal, both leave room to fill it in by hand"
   );
 });
 
+const taste = async (userId: string) => {
+  const { tasteSummary, tasteEdited } = await getProfile(db, userId);
+  return [tasteSummary, tasteEdited];
+};
+
 test("editing the taste summary keeps it, clearing it hands it back", async () => {
   const user = await createUser(db);
+  await saveProfile(db, user.id, mine, { shown: "", text: "" });
+  expect(await taste(user.id)).toEqual(["", false]);
+  await saveProfile(db, user.id, mine, { shown: "", text: "No lists" });
+  await saveProfile(db, user.id, mine, { shown: "No lists", text: "No lists" });
+  expect(await taste(user.id)).toEqual(["No lists", true]);
+  await saveProfile(db, user.id, mine, { shown: "No lists", text: "" });
+  expect(await taste(user.id)).toEqual(["", false]);
+});
+
+test("saving from an old page neither undoes nor claims a newer summary", async () => {
+  const user = await createUser(db);
+  await saveProfile(db, user.id, mine, { shown: "", text: "No lists" });
+  await saveProfile(db, user.id, mine, { shown: "Old", text: "Old" });
   await saveProfile(db, user.id, mine);
-  expect((await getProfile(db, user.id)).tasteEdited).toBe(false);
-  await saveProfile(db, user.id, { ...mine, tasteSummary: "No lists" });
-  expect((await getProfile(db, user.id)).tasteEdited).toBe(true);
-  await saveProfile(db, user.id, { ...mine, tasteSummary: "No lists" });
-  expect((await getProfile(db, user.id)).tasteEdited).toBe(true);
-  await saveProfile(db, user.id, mine);
-  expect((await getProfile(db, user.id)).tasteEdited).toBe(false);
+  expect(await taste(user.id)).toEqual(["No lists", true]);
+  await db
+    .update(profiles)
+    .set({ tasteSummary: "New", tasteEdited: false })
+    .where(eq(profiles.userId, user.id));
+  await saveProfile(db, user.id, mine, { shown: "Old", text: "Old" });
+  expect(await taste(user.id)).toEqual(["New", false]);
+});
+
+test("details Instagram refuses the second time are kept from the first", async () => {
+  const user = await createUser(db);
+  await importPastReels(db, user, services);
+  const refused = {
+    ...services.instagram,
+    recentReels: async (token: string, limit: number) =>
+      (await services.instagram.recentReels(token, limit)).map((reel) => ({
+        ...reel,
+        caption: undefined,
+        results: { saved: 1 },
+      })),
+  };
+  await importPastReels(db, user, { ...services, instagram: refused });
+  const [reel] = await getPastReels(db, user.id);
+  expect(reel!.caption).toContain("desk habits");
+  expect(reel!.results).toMatchObject({ views: 48_200, saved: 1 });
 });
 
 test("an unfinished profile is refused", async () => {
