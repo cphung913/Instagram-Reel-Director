@@ -1,9 +1,20 @@
 import { z } from "zod";
-import type { Instagram } from "./types";
+import type { Instagram, PastReel, ReelResults } from "./types";
 
 const GRAPH = "https://graph.instagram.com";
 const VERSION = "v26.0";
 const SCOPES = ["instagram_business_basic", "instagram_business_manage_insights"];
+
+const METRICS = [
+  "views",
+  "reach",
+  "likes",
+  "comments",
+  "shares",
+  "saved",
+  "ig_reels_avg_watch_time",
+  "reels_skip_rate",
+] as const satisfies (keyof ReelResults)[];
 
 const id = z.union([z.string(), z.number()]).transform(String);
 const shortToken = z.object({ access_token: z.string() });
@@ -14,6 +25,31 @@ const codeAnswer = z.union([
 ]);
 const longToken = z.object({ access_token: z.string(), expires_in: z.number() });
 const me = z.object({ user_id: id, username: z.string() });
+
+const media = z.object({
+  data: z.array(
+    z.object({
+      id,
+      media_type: z.string(),
+      permalink: z.string().optional(),
+      timestamp: z.string(),
+    }),
+  ),
+  paging: z
+    .object({
+      next: z.string().optional(),
+      cursors: z.object({ after: z.string().optional() }).optional(),
+    })
+    .optional(),
+});
+const insight = z.object({
+  data: z.array(
+    z.object({
+      values: z.array(z.object({ value: z.unknown() })).optional(),
+      total_value: z.object({ value: z.unknown() }).optional(),
+    }),
+  ),
+});
 
 export class InstagramError extends Error {}
 
@@ -40,6 +76,16 @@ export function liveInstagram(config: Config): Instagram {
 
   const get = <T>(schema: z.ZodType<T>, path: string, params: Record<string, string>) =>
     call(schema, `${GRAPH}/${path}?${new URLSearchParams(params)}`);
+
+  /** Asked for one at a time, so a refused field can't hide the rest. */
+  async function optional<T>(request: Promise<T>): Promise<T | undefined> {
+    try {
+      return await request;
+    } catch (error) {
+      if (error instanceof InstagramError) return undefined;
+      throw error;
+    }
+  }
 
   return {
     authorizeUrl(state) {
@@ -79,6 +125,58 @@ export function liveInstagram(config: Config): Instagram {
         accessToken: long.access_token,
         expiresAt: new Date(Date.now() + long.expires_in * 1000),
       };
+    },
+
+    async recentReels(accessToken, limit) {
+      const videos: z.output<typeof media>["data"] = [];
+      let after: string | undefined;
+      for (let page = 0; page < 10 && videos.length < limit; page++) {
+        const answer = await get(media, `${VERSION}/me/media`, {
+          fields: "id,media_type,permalink,timestamp",
+          limit: "50",
+          access_token: accessToken,
+          ...(after && { after }),
+        });
+        videos.push(...answer.data.filter((m) => m.media_type === "VIDEO"));
+        after = answer.paging?.next && answer.paging.cursors?.after;
+        if (!after) break;
+      }
+
+      const describe = async (video: (typeof videos)[number]): Promise<PastReel> => {
+        const [caption, ...values] = await Promise.all([
+          optional(
+            get(z.object({ caption: z.string().optional() }), `${VERSION}/${video.id}`, {
+              fields: "caption",
+              access_token: accessToken,
+            }),
+          ),
+          ...METRICS.map((metric) =>
+            optional(
+              get(insight, `${VERSION}/${video.id}/insights`, {
+                metric,
+                access_token: accessToken,
+              }),
+            ),
+          ),
+        ]);
+        const results: ReelResults = {};
+        METRICS.forEach((metric, i) => {
+          const row = values[i]?.data[0];
+          const value = row?.values?.[0]?.value ?? row?.total_value?.value;
+          if (typeof value === "number") results[metric] = value;
+        });
+        return {
+          id: video.id,
+          postedAt: new Date(video.timestamp),
+          permalink: video.permalink,
+          caption: caption?.caption,
+          results,
+        };
+      };
+
+      const reels: PastReel[] = [];
+      for (const video of videos.slice(0, limit)) reels.push(await describe(video));
+      return reels;
     },
   };
 }

@@ -1,0 +1,86 @@
+import { and, desc, eq, ne } from "drizzle-orm";
+import type { Db } from "@/db/client";
+import { ideas, profiles, type Idea } from "@/db/schema";
+import { UserError } from "./errors";
+import { getPastReels, getProfile } from "./profiles";
+import type { CreatorContext, Writer } from "./writer";
+
+const BATCH = 5;
+/** Asking for more costs money, so undecided ideas can't pile up without end. */
+const MAX_UNDECIDED = 15;
+const REMEMBERED = 60;
+
+export const listIdeas = (db: Db, userId: string, status: Idea["status"]) =>
+  db.query.ideas.findMany({
+    where: and(eq(ideas.userId, userId), eq(ideas.status, status)),
+    orderBy: desc(ideas.createdAt),
+  });
+
+export async function creatorContext(db: Db, userId: string): Promise<CreatorContext> {
+  const [profile, reels, decided, undecided] = await Promise.all([
+    getProfile(db, userId),
+    getPastReels(db, userId),
+    db.query.ideas.findMany({
+      where: and(eq(ideas.userId, userId), ne(ideas.status, "pending")),
+      orderBy: desc(ideas.decidedAt),
+      limit: REMEMBERED,
+    }),
+    listIdeas(db, userId, "pending"),
+  ]);
+  return {
+    profile: { topics: profile.topics, audience: profile.audience, style: profile.style },
+    tasteSummary: profile.tasteSummary,
+    pastReels: reels.map(({ caption, postedAt, results }) => ({ caption, postedAt, results })),
+    decidedIdeas: decided.map((idea) => ({
+      hook: idea.hook,
+      accepted: idea.status === "accepted",
+      reason: idea.decisionReason,
+    })),
+    undecidedHooks: undecided.map((idea) => idea.hook),
+  };
+}
+
+export async function suggestIdeas(db: Db, userId: string, writer: Writer) {
+  const context = await creatorContext(db, userId);
+  if (context.undecidedHooks.length >= MAX_UNDECIDED)
+    throw new UserError(
+      "Accept or reject some of these first, so the next ideas can learn from it.",
+    );
+  const { tasteSummary, ideas: suggested } = await writer.suggestIdeas(context, BATCH);
+  if (!suggested.length) throw new UserError("No new ideas came back. Please try again.");
+
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(ideas)
+      .values(suggested.map((idea) => ({ ...idea, userId, source: "suggested" as const })));
+    if (tasteSummary)
+      await tx
+        .update(profiles)
+        .set({ tasteSummary })
+        .where(and(eq(profiles.userId, userId), eq(profiles.tasteEdited, false)));
+  });
+}
+
+/** Deciding twice changes nothing, so a double tap is harmless. */
+export async function decideIdea(
+  db: Db,
+  userId: string,
+  ideaId: string,
+  decision: "accepted" | "rejected",
+  reason: string | null,
+) {
+  await db
+    .update(ideas)
+    .set({ status: decision, decisionReason: reason, decidedAt: new Date() })
+    .where(and(eq(ideas.id, ideaId), eq(ideas.userId, userId), eq(ideas.status, "pending")));
+}
+
+/** An idea the user typed counts as accepted: it says what they want to make. */
+export async function addTypedIdea(db: Db, userId: string, hook: string): Promise<string> {
+  if (!hook) throw new UserError("Type your idea first.");
+  const [idea] = await db
+    .insert(ideas)
+    .values({ userId, hook, source: "typed", status: "accepted", decidedAt: new Date() })
+    .returning({ id: ideas.id });
+  return idea!.id;
+}

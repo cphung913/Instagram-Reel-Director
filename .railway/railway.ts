@@ -19,6 +19,7 @@ export default defineRailway(() => {
       TOKEN_ENCRYPTION_KEY: preserve(),
       INSTAGRAM_APP_ID: preserve(),
       INSTAGRAM_APP_SECRET: preserve(),
+      ANTHROPIC_API_KEY: preserve(),
       ALLOWED_INSTAGRAM_IDS: preserve(),
     },
   });

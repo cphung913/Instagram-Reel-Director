@@ -25,6 +25,7 @@
     "test:smoke": "playwright test --config playwright.smoke.config.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource-variable/archivo": "^6.0.1",
     "drizzle-orm": "^0.45.4",
     "iron-session": "^9.1.1",

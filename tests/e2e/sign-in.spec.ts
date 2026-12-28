@@ -8,7 +8,7 @@ test("sign in with Instagram, then sign out", async ({ page }) => {
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Continue with Instagram" })).toBeVisible();
-  await page.reload();
+  await page.goto("/profile");
   await expect(page.getByText("@demo.creator")).toBeHidden();
 });
 
@@ -21,8 +21,8 @@ test("a sign-in that didn't start here is refused", async ({ page }) => {
 test("a sign-in answer works only once", async ({ page }) => {
   const callback = await signIn(page);
   await expect(page.getByText("@demo.creator")).toBeVisible();
-  await page.goto(callback);
-  await expect(page).toHaveURL(/problem=expired/);
+  const replay = await page.request.get(callback, { maxRedirects: 0 });
+  expect(replay.headers().location).toContain("problem=expired");
 });
 
 test("cancelling on Instagram says so", async ({ page }) => {

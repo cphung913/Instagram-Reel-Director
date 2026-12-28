@@ -1,0 +1,93 @@
+import { afterAll, expect, test, vi } from "vitest";
+import { connect } from "@/db/client";
+import { fakeInstagram } from "@/server/instagram/fake";
+import {
+  deleteAccount,
+  getPastReels,
+  getProfile,
+  importPastReels,
+  saveProfile,
+} from "@/server/profiles";
+import { fakeWriter } from "@/server/writer/fake";
+import { testDatabaseUrl } from "../support/database";
+import { createUser, encryptionKey } from "../support/users";
+
+const { db, close } = connect(testDatabaseUrl);
+afterAll(close);
+
+const services = {
+  instagram: fakeInstagram("http://localhost"),
+  writer: fakeWriter,
+  encryptionKey,
+};
+const mine = { topics: "chess", audience: "beginners", style: "dry", tasteSummary: "" };
+
+test("reading reels stores them once and drafts a profile", async () => {
+  const user = await createUser(db);
+  await importPastReels(db, user, services);
+  expect(await importPastReels(db, user, services)).toBe(3);
+  expect(await getPastReels(db, user.id)).toHaveLength(3);
+  expect(await getProfile(db, user.id)).toMatchObject({
+    topics: expect.stringContaining("desk habits"),
+    confirmed: false,
+  });
+});
+
+test("reading reels again leaves a confirmed profile alone", async () => {
+  const user = await createUser(db);
+  await saveProfile(db, user.id, mine);
+  const draftProfile = vi.fn(fakeWriter.draftProfile);
+  await importPastReels(db, user, { ...services, writer: { ...fakeWriter, draftProfile } });
+  expect(draftProfile).not.toHaveBeenCalled();
+  expect(await getProfile(db, user.id)).toMatchObject({ topics: "chess", confirmed: true });
+});
+
+test("a profile confirmed while the draft is being written wins", async () => {
+  const user = await createUser(db);
+  const slowWriter = {
+    ...fakeWriter,
+    draftProfile: async () => {
+      await saveProfile(db, user.id, mine);
+      return { topics: "draft", audience: "draft", style: "draft" };
+    },
+  };
+  await importPastReels(db, user, { ...services, writer: slowWriter });
+  expect((await getProfile(db, user.id)).topics).toBe("chess");
+});
+
+test("no reels, and an Instagram refusal, both leave room to fill it in by hand", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const user = await createUser(db);
+  const none = { ...services.instagram, recentReels: async () => [] };
+  expect(await importPastReels(db, user, { ...services, instagram: none })).toBe(0);
+  const refusing = { ...none, recentReels: () => Promise.reject(new Error("expired")) };
+  await expect(importPastReels(db, user, { ...services, instagram: refusing })).rejects.toThrow(
+    "fill in your profile yourself",
+  );
+});
+
+test("editing the taste summary keeps it, clearing it hands it back", async () => {
+  const user = await createUser(db);
+  await saveProfile(db, user.id, mine);
+  expect((await getProfile(db, user.id)).tasteEdited).toBe(false);
+  await saveProfile(db, user.id, { ...mine, tasteSummary: "No lists" });
+  expect((await getProfile(db, user.id)).tasteEdited).toBe(true);
+  await saveProfile(db, user.id, { ...mine, tasteSummary: "No lists" });
+  expect((await getProfile(db, user.id)).tasteEdited).toBe(true);
+  await saveProfile(db, user.id, mine);
+  expect((await getProfile(db, user.id)).tasteEdited).toBe(false);
+});
+
+test("an unfinished profile is refused", async () => {
+  const user = await createUser(db);
+  await expect(saveProfile(db, user.id, { ...mine, style: "" })).rejects.toThrow("fill in");
+});
+
+test("deleting an account takes everything with it, and nobody else's", async () => {
+  const [user, other] = [await createUser(db), await createUser(db)];
+  await importPastReels(db, user, services);
+  await importPastReels(db, other, services);
+  await deleteAccount(db, user.id);
+  expect(await getPastReels(db, user.id)).toEqual([]);
+  expect(await getPastReels(db, other.id)).toHaveLength(3);
+});

@@ -22,7 +22,7 @@ export default defineConfig({
       include: ["src/**/*.ts"],
       exclude: [
         "src/app/**",
-        "src/server/session.ts",
+        "src/server/{session,form}.ts",
         "src/server/*/{fake,index}.ts",
         "src/db/migrate.ts",
       ],

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page } from "@playwright/test";
 
 /** Signs in through the real sign-in addresses, as a new person each time. */
 export async function signIn(page: Page) {
@@ -8,4 +9,17 @@ export async function signIn(page: Page) {
   callback.searchParams.set("code", randomUUID());
   await page.goto(callback.toString());
   return callback.toString();
+}
+
+export async function signInWithProfile(page: Page) {
+  await signIn(page);
+  await page.getByLabel("Topics").fill("Desk habits");
+  await page.getByLabel("Who they're for").fill("People working from home");
+  await page.getByLabel("Your style").fill("Calm and practical");
+  await page.getByRole("button", { name: "Save and see ideas" }).click();
+  await expect(page.getByRole("heading", { name: "Pick an idea" })).toBeVisible();
+}
+
+export async function expectAccessible(page: Page) {
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 }

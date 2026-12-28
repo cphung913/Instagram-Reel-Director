@@ -1,0 +1,56 @@
+import { expect, test } from "@playwright/test";
+import { expectAccessible, signIn, signInWithProfile } from "./support";
+
+test("past reels draft a profile, and the creator corrects it", async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByRole("heading", { name: "What are your reels about?" })).toBeVisible();
+  await page.getByRole("button", { name: "Read my reels" }).click();
+  await expect(page.getByText("Read 3 recent reels.")).toBeVisible();
+  await expect(page.getByText("48,200 views")).toBeVisible();
+  await expect(page.getByLabel("Topics")).toHaveValue(/desk habits/);
+  await expectAccessible(page);
+
+  await page.getByLabel("Topics").fill("Chess openings");
+  await page.getByRole("button", { name: "Save and see ideas" }).click();
+  await page.getByRole("link", { name: "Profile" }).click();
+  await expect(page.getByLabel("Topics")).toHaveValue("Chess openings");
+});
+
+test("accepts and rejects shape the next ideas", async ({ page }) => {
+  await signInWithProfile(page);
+  await page.getByRole("button", { name: "Show five ideas" }).click();
+  const cards = page.getByRole("region", { name: "New ideas" }).getByRole("listitem");
+  await expect(cards).toHaveCount(5);
+  await expectAccessible(page);
+
+  const hook = await cards.first().getByRole("heading").innerText();
+  await cards.first().getByRole("button", { name: "Accept" }).click();
+  await expect(page.getByRole("region", { name: "Saved ideas" })).toContainText(hook);
+  await expect(cards).toHaveCount(4);
+  await cards.first().getByLabel("Why? (optional)").fill("Too salesy");
+  await cards.first().getByRole("button", { name: "Reject" }).click();
+  await expect(cards).toHaveCount(3);
+
+  await page.getByRole("button", { name: "Show five more" }).click();
+  await expect(cards).toHaveCount(8);
+  await expect(page.getByText(`Close to "${hook}"`).first()).toBeVisible();
+  await page.getByRole("link", { name: "Profile" }).click();
+  await expect(page.getByLabel("Your taste so far")).toHaveValue(`Liked: ${hook}`);
+});
+
+test("a typed idea is saved", async ({ page }) => {
+  await signInWithProfile(page);
+  await page.getByLabel("What's the reel about?").fill("Why I stopped using timers");
+  await page.getByRole("button", { name: "Save idea" }).click();
+  await expect(page.getByRole("region", { name: "Saved ideas" })).toContainText(
+    "stopped using timers",
+  );
+});
+
+test("deleting the account signs out and forgets everything", async ({ page }) => {
+  await signInWithProfile(page);
+  await page.getByRole("link", { name: "Profile" }).click();
+  await page.getByText("Delete account").click();
+  await page.getByRole("button", { name: "Delete everything" }).click();
+  await expect(page.getByRole("link", { name: "Continue with Instagram" })).toBeVisible();
+});
