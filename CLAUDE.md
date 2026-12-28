@@ -4,9 +4,18 @@ A website that takes one creator from a reel idea to a finished vertical video.
 
 ## Commands
 
-- `pnpm check` runs format, lint, types and unit tests with coverage. Run it before every commit.
+- `pnpm check` runs format, lint, types and all tests except the browser ones, with
+  coverage. It needs Postgres (see README). Run it before every commit.
 - `pnpm test:e2e` builds the app and runs Playwright.
+- `pnpm db:generate --name <what-changed>` writes a migration after `src/db/schema.ts` changes.
 - `pnpm format` fixes formatting.
+
+## Layout
+
+- `src/app` pages and routes, kept thin. `src/server` the logic, taking the database as an argument.
+- `src/server/instagram` an interface with a live and a fake version. `FAKE_SERVICES=true` picks the
+  fake one, which can't run on a deployed environment.
+- `src/env.ts` every setting, checked at startup.
 
 ## Rules
 
@@ -16,6 +25,11 @@ A website that takes one creator from a reel idea to a finished vertical video.
 - No pull request merges before an agent reviewer approves its latest commit. See
   `.github/review/README.md`. Never approve a change you wrote yourself without a fresh reviewer.
 - New behaviour comes with a test that fails without it. Never skip or loosen a test to get green.
+- Anything read or written for a user is looked up by that user's ID, never by its own ID alone.
+- Instagram tokens are stored encrypted, and never logged, sent to the browser or put in an error.
+  Log errors with `logError`, because database errors carry the values being saved.
+- A migration must work with the version still running, because that one serves until the new one is
+  up. Never edit a migration that is on `main`.
 - Tests use no network and no real accounts.
 - Text on screen is plain and says what happened and what to do next.
 - Pin GitHub Actions to a commit, with the version in a comment.

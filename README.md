@@ -7,12 +7,18 @@ This is an early version, being built one pull request at a time.
 
 ## Run it
 
-You need Node 24 (or 22) and pnpm.
+You need Node 24 (or 22), pnpm and Docker (or your own Postgres).
 
 ```sh
 pnpm install
+cp .env.example .env
+docker compose up -d
+pnpm db:migrate
 pnpm dev
 ```
+
+The example settings use a stand-in for Instagram, so "Continue with Instagram" signs straight in.
+Integration tests use a second database: `docker compose exec postgres createdb -U reel reel_test`.
 
 `pnpm check` runs the fast checks and `pnpm test:e2e` the browser tests.
 [docs/ci.md](docs/ci.md) explains what happens to a pull request.

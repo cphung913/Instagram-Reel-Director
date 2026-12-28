@@ -1,10 +1,10 @@
 # What happens to a pull request
 
-| Check          | What it does                                                                                                                                       | Blocks a merge              |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| CI passed      | Formatting, lint, types, workflow lint, unit tests with coverage limits, Playwright on desktop Chrome and iPhone Safari's engine, dependency audit | Yes                         |
-| Agent approval | Waits, in yellow, until a Claude reviewer has approved that exact commit                                                                           | Yes                         |
-| CodeQL         | GitHub's own code scanning                                                                                                                         | Reports in the Security tab |
+| Check          | What it does                                                                                                                                                                                       | Blocks a merge              |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| CI passed      | Formatting, lint, types, migrations matching the schema, workflow lint, unit and integration tests with coverage limits, Playwright on desktop Chrome and iPhone Safari's engine, dependency audit | Yes                         |
+| Agent approval | Waits, in yellow, until a Claude reviewer has approved that exact commit                                                                                                                           | Yes                         |
+| CodeQL         | GitHub's own code scanning                                                                                                                                                                         | Reports in the Security tab |
 
 No agent runs on GitHub, and no Claude secret is needed there. Reviews run from the Claude app. How
 they work and what they look for is in [.github/review](../.github/review/README.md).

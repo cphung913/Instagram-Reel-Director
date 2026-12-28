@@ -53,3 +53,38 @@ p {
   margin: 0 auto;
   padding: 2rem 1.25rem;
 }
+
+.muted {
+  color: var(--muted);
+}
+
+.notice {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--rec);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.button {
+  display: inline-block;
+  min-height: 2.75rem;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid var(--pine);
+  border-radius: var(--radius);
+  background: var(--pine);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button.quiet {
+  background: transparent;
+  color: var(--pine);
+}
+
+:focus-visible {
+  outline: 3px solid var(--rec);
+  outline-offset: 2px;
+}
