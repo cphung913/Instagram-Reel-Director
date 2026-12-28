@@ -21,5 +21,7 @@ export async function signInWithProfile(page: Page) {
 }
 
 export async function expectAccessible(page: Page) {
+  // Next.js briefly takes the title away while a page refreshes after a form is sent.
+  await expect(page).toHaveTitle(/./);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 }
