@@ -9,6 +9,7 @@ import { withUser, type FormState } from "@/server/form";
 import { instagram } from "@/server/instagram";
 import { deleteAccount, importPastReels, saveProfile } from "@/server/profiles";
 import { session } from "@/server/session";
+import { storage } from "@/server/storage";
 import { writer } from "@/server/writer";
 
 export async function readReels(): Promise<FormState> {
@@ -48,7 +49,7 @@ export async function save(_state: FormState, form: FormData): Promise<FormState
 
 export async function removeAccount(): Promise<FormState> {
   return withUser(async (user) => {
-    await deleteAccount(db(), user.id);
+    await deleteAccount(db(), storage(), user.id);
     (await session()).destroy();
     redirect("/");
   });

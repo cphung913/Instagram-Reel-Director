@@ -1,15 +1,18 @@
 import {
+  type AnyPgColumn,
   boolean,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
+  real,
   text,
   timestamp,
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { Problem } from "@/media/checks";
 import type { ReelResults } from "@/server/instagram/types";
 import type { PartText } from "@/server/writer/types";
 
@@ -109,6 +112,11 @@ export const parts = pgTable(
     shot: text("shot").notNull(),
     framing: text("framing").notNull(),
     targetSeconds: integer("target_seconds").notNull(),
+    chosenClipId: uuid("chosen_clip_id").references((): AnyPgColumn => clips.id, {
+      onDelete: "set null",
+    }),
+    /** Once the user picks a take, newer takes no longer replace it. */
+    chosenByUser: boolean("chosen_by_user").notNull().default(false),
     /** Goes up with every change to the text, to notice that a page is out of date. */
     version: integer("version").notNull().default(1),
   },
@@ -131,9 +139,38 @@ export const scriptEdits = pgTable(
   (t) => [index().on(t.userId)],
 );
 
+export const clipStatus = pgEnum("clip_status", ["processing", "ready", "failed"]);
+
+export const clips = pgTable(
+  "clips",
+  {
+    id: id(),
+    partId: uuid("part_id")
+      .notNull()
+      .references((): AnyPgColumn => parts.id, { onDelete: "cascade" }),
+    /** Where the files are: the original as uploaded, and the converted copy once ready. */
+    folder: text("folder").notNull(),
+    /** The original is kept in the pieces it was uploaded in. */
+    pieces: integer("pieces").notNull(),
+    status: clipStatus("status").notNull().default("processing"),
+    /** Shown to the user when the status is failed. */
+    error: text("error"),
+    problems: jsonb("problems").$type<Problem[]>().notNull().default([]),
+    tips: jsonb("tips").$type<string[]>().notNull().default([]),
+    seconds: real("seconds"),
+    /** The script when this take was uploaded, to notice later changes. */
+    words: text("words").notNull(),
+    shot: text("shot").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.partId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Profile = typeof profiles.$inferSelect;
 export type PastReelRow = typeof pastReels.$inferSelect;
 export type Idea = typeof ideas.$inferSelect;
 export type Reel = typeof reels.$inferSelect;
 export type Part = typeof parts.$inferSelect;
+export type Clip = typeof clips.$inferSelect;

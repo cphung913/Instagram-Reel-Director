@@ -15,10 +15,12 @@ import {
 } from "@/server/scripts";
 import { fakeWriter } from "@/server/writer/fake";
 import { testDatabaseUrl } from "../support/database";
+import { temporaryStorage } from "../support/media";
 import { createUser } from "../support/users";
 
 const { db, close } = connect(testDatabaseUrl);
 afterAll(close);
+const storage = await temporaryStorage();
 
 async function start(database: Db) {
   const { id: userId } = await createUser(database);
@@ -108,8 +110,8 @@ test("parts move within the reel and stop at the ends", async () => {
 test("the last part can't be deleted", async () => {
   const { userId, read } = await start(db);
   const [first, ...rest] = await read();
-  for (const part of rest) await deletePart(db, userId, part.id);
-  await expect(deletePart(db, userId, first!.id)).rejects.toThrow("at least one part");
+  for (const part of rest) await deletePart(db, storage, userId, part.id, 0);
+  await expect(deletePart(db, storage, userId, first!.id, 0)).rejects.toThrow("at least one part");
 });
 
 test("nobody can read or change someone else's reel", async () => {
@@ -125,11 +127,11 @@ test("nobody can read or change someone else's reel", async () => {
     rewritePart(db, stranger, { partId: part, version: 1 }, "", fakeWriter),
   ).rejects.toThrow("no longer exists");
   await expect(movePart(db, stranger, part, 1)).rejects.toThrow("no longer exists");
-  await expect(deletePart(db, stranger, part)).rejects.toThrow("no longer exists");
-  await deleteReel(db, stranger, reelId);
+  await expect(deletePart(db, storage, stranger, part, 0)).rejects.toThrow("no longer exists");
+  await deleteReel(db, storage, stranger, reelId);
   expect(await read()).toEqual(before);
 
-  await deleteReel(db, userId, reelId);
+  await deleteReel(db, storage, userId, reelId);
   expect(await getReel(db, userId, reelId)).toBeNull();
   expect(await db.$count(scriptEdits, eq(scriptEdits.userId, stranger))).toBe(0);
 });

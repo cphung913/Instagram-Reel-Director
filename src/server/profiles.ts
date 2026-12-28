@@ -6,6 +6,8 @@ import { UserError } from "./errors";
 import { logError } from "./log";
 import type { Instagram } from "./instagram";
 import { oneAtATime } from "./one-at-a-time";
+import { folders } from "./storage/keys";
+import type { Storage } from "./storage/types";
 import type { ProfileText, Writer } from "./writer";
 
 const REELS_READ = 20;
@@ -109,6 +111,9 @@ export async function saveProfile(
     .where(eq(profiles.userId, userId));
 }
 
-export async function deleteAccount(db: Db, userId: string) {
-  await db.delete(users).where(eq(users.id, userId));
+export async function deleteAccount(db: Db, storage: Storage, userId: string) {
+  await db.transaction(async (tx) => {
+    await tx.delete(users).where(eq(users.id, userId));
+    await storage.deletePrefix(folders.user(userId));
+  });
 }

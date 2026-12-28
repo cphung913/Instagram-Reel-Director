@@ -13,6 +13,7 @@ import {
   rewritePart,
   savePart,
 } from "@/server/scripts";
+import { storage } from "@/server/storage";
 import { writer } from "@/server/writer";
 
 const refresh = () => revalidatePath("/reels", "layout");
@@ -51,14 +52,14 @@ export async function move(_state: FormState, form: FormData): Promise<FormState
 
 export async function removePart(_state: FormState, form: FormData): Promise<FormState> {
   return withUser(async (user) => {
-    await deletePart(db(), user.id, idFrom(form, "part"));
+    await deletePart(db(), storage(), user.id, idFrom(form, "part"), wholeNumber(form, "takes"));
     refresh();
   });
 }
 
 export async function removeReel(_state: FormState, form: FormData): Promise<FormState> {
   return withUser(async (user) => {
-    await deleteReel(db(), user.id, idFrom(form, "reel"));
+    await deleteReel(db(), storage(), user.id, idFrom(form, "reel"));
     refresh();
     redirect("/reels");
   });

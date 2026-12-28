@@ -12,11 +12,13 @@ import {
 } from "@/server/profiles";
 import { fakeWriter } from "@/server/writer/fake";
 import { testDatabaseUrl } from "../support/database";
+import { temporaryStorage } from "../support/media";
 import { createUser, encryptionKey } from "../support/users";
 
 const { db, close } = connect(testDatabaseUrl);
 afterAll(close);
 
+const storage = await temporaryStorage();
 const services = {
   instagram: fakeInstagram("http://localhost"),
   writer: fakeWriter,
@@ -129,7 +131,7 @@ test("deleting an account takes everything with it, and nobody else's", async ()
   const [user, other] = [await createUser(db), await createUser(db)];
   await importPastReels(db, user, services);
   await importPastReels(db, other, services);
-  await deleteAccount(db, user.id);
+  await deleteAccount(db, storage, user.id);
   expect(await getPastReels(db, user.id)).toEqual([]);
   expect(await getPastReels(db, other.id)).toHaveLength(3);
 });

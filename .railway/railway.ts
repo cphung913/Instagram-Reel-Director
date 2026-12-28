@@ -1,17 +1,34 @@
-import { defineRailway, github, postgres, preserve, project, service } from "railway/iac";
+import { bucket, defineRailway, github, postgres, preserve, project, service } from "railway/iac";
 
 // Applied by hand with `railway config apply`. See docs/deploy.md.
 export default defineRailway(() => {
   const database = postgres("postgres");
 
+  const media = bucket("media");
+  const migrate = "node_modules/.bin/tsx src/db/migrate.ts";
+  // checkSuites is Railway's "Wait for CI": nothing deploys from a red commit.
+  const source = github("cphung913/Instagram-Reel-Director", {
+    branch: "main",
+    checkSuites: true,
+  });
+  const files = {
+    BUCKET: "${{media.BUCKET}}",
+    ENDPOINT: "${{media.ENDPOINT}}",
+    REGION: "${{media.REGION}}",
+    ACCESS_KEY_ID: "${{media.ACCESS_KEY_ID}}",
+    SECRET_ACCESS_KEY: "${{media.SECRET_ACCESS_KEY}}",
+  };
+
   const web = service("web", {
-    // checkSuites is Railway's "Wait for CI": nothing deploys from a red commit.
-    source: github("cphung913/Instagram-Reel-Director", { branch: "main", checkSuites: true }),
+    source,
     build: { builder: "DOCKERFILE" },
-    preDeploy: "node_modules/.bin/tsx src/db/migrate.ts",
+    preDeploy: migrate,
     healthcheck: "/api/health",
     healthcheckTimeout: 120,
+    // Time to finish the requests that are under way when a new version replaces this one.
+    deploy: { drainingSeconds: 15 },
     env: {
+      ...files,
       DATABASE_URL: database.env.DATABASE_URL,
       APP_URL: "https://${{RAILWAY_PUBLIC_DOMAIN}}",
       // Typed into Railway once and only kept there.
@@ -24,5 +41,19 @@ export default defineRailway(() => {
     },
   });
 
-  return project("reel-director", { resources: [database, web] });
+  // The same image, doing the slow video work.
+  const worker = service("worker", {
+    source,
+    build: { builder: "DOCKERFILE" },
+    preDeploy: migrate,
+    start: "node_modules/.bin/tsx src/worker.ts",
+    // Time to hand unfinished work back when a new version replaces this one.
+    deploy: { drainingSeconds: 15 },
+    env: {
+      ...files,
+      DATABASE_URL: database.env.DATABASE_URL,
+    },
+  });
+
+  return project("reel-director", { resources: [database, media, web, worker] });
 });

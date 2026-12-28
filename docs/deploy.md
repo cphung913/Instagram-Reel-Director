@@ -22,7 +22,8 @@ Migrations are not undone, which is why each must also work with the version bef
    railway config apply
    ```
 
-   This reads [.railway/railway.ts](../.railway/railway.ts). Railway may ask you to give its GitHub
+   This reads [.railway/railway.ts](../.railway/railway.ts) and sets up the website, a `worker` that
+   converts clips, a database and a private bucket for the files. Railway may ask you to give its GitHub
    app access to this repository. The first deploy fails its health check until step 3 is done.
 
 2. In Railway, open the `web` service, then Settings, Networking, and choose "Generate Domain".

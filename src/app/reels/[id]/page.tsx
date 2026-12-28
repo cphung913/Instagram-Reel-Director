@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm, SavedInput, SavedText, SavedVersion } from "@/components/action-form";
+import { ReelSteps } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
 import type { Part } from "@/db/schema";
+import { listClips } from "@/server/clips";
 import { isId } from "@/server/fields";
 import { getReel, MAX_LENGTH, MAX_PART_SECONDS } from "@/server/scripts";
 import { requireUser } from "@/server/session";
@@ -17,26 +20,39 @@ export default async function ScriptPage({ params }: PageProps<"/reels/[id]">) {
   const script = isId(id) ? await getReel(db(), user.id, id) : null;
   if (!script) notFound();
   const { reel, parts } = script;
+  const clips = await listClips(
+    db(),
+    parts.map((part) => part.id),
+  );
   const total = parts.reduce((sum, part) => sum + part.targetSeconds, 0);
 
   return (
     <Shell title={reel.title}>
-      <p className="lead">
+      <ReelSteps reelId={reel.id} current="script" />
+      <p>
         {parts.length} {parts.length === 1 ? "part" : "parts"}, about {total} seconds. Each part is
         filmed as its own clip.
       </p>
       <ol className="ideas">
         {parts.map((part, index) => (
           <li key={part.id} className="card stack" aria-labelledby={`part-${part.id}`}>
-            <PartEditor part={part} index={index} last={index === parts.length - 1} />
+            <PartEditor
+              part={part}
+              index={index}
+              last={index === parts.length - 1}
+              takes={clips.filter((clip) => clip.partId === part.id).length}
+            />
           </li>
         ))}
       </ol>
+      <Link href={`/reels/${reel.id}/film`} className="button">
+        Go to filming
+      </Link>
       <details>
         <summary>Delete this reel</summary>
         <p>
-          This deletes the script. The idea stays in your saved ideas, and what you changed in the
-          script is still used to learn how you write.
+          This deletes the script and every take. The idea stays in your saved ideas, and what you
+          changed in the script is still used to learn how you write.
         </p>
         <ActionForm action={removeReel} pending="Deleting">
           <input type="hidden" name="reel" value={reel.id} />
@@ -47,7 +63,9 @@ export default async function ScriptPage({ params }: PageProps<"/reels/[id]">) {
   );
 }
 
-function PartEditor({ part, index, last }: { part: Part; index: number; last: boolean }) {
+type PartProps = { part: Part; index: number; last: boolean; takes: number };
+
+function PartEditor({ part, index, last, takes }: PartProps) {
   const { words, shot, framing, targetSeconds, version } = part;
   const name = `part ${index + 1}`;
   return (
@@ -129,8 +147,15 @@ function PartEditor({ part, index, last }: { part: Part; index: number; last: bo
 
       <details>
         <summary>Delete {name}</summary>
+        {takes > 0 && (
+          <p>
+            This also deletes its {takes === 1 ? "take" : `${takes} takes`}. It can&apos;t be
+            undone.
+          </p>
+        )}
         <ActionForm action={removePart} pending="Deleting">
           <input type="hidden" name="part" value={part.id} />
+          <input type="hidden" name="takes" value={takes} />
           <button className="button danger">Delete part</button>
         </ActionForm>
       </details>

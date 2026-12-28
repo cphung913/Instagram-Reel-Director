@@ -9,6 +9,8 @@ COPY . .
 RUN pnpm build
 
 FROM base
+# The worker runs from this image too, and needs ffmpeg.
+RUN apt-get update && apt-get install --yes --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 RUN pnpm install --frozen-lockfile --prod
 COPY . .

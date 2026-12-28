@@ -1,9 +1,11 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { ideas, parts, reels, scriptEdits, type Part, type Reel } from "@/db/schema";
+import { clips, ideas, parts, reels, scriptEdits, type Part, type Reel } from "@/db/schema";
 import { OutdatedError, UserError } from "./errors";
 import { creatorContext } from "./ideas";
 import { oneAtATime } from "./one-at-a-time";
+import { folders } from "./storage/keys";
+import type { Storage } from "./storage/types";
 import type { PartText, Writer } from "./writer/types";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -12,8 +14,19 @@ export const MAX_PART_SECONDS = 90;
 const MAX_PARTS = 12;
 const MAX_TITLE = 200;
 
-export const listReels = (db: Db, userId: string) =>
-  db.query.reels.findMany({ where: eq(reels.userId, userId), orderBy: desc(reels.updatedAt) });
+export type ReelStep = "script" | "film";
+
+export async function listReels(db: Db, userId: string): Promise<(Reel & { step: ReelStep })[]> {
+  const rows = await db
+    .select({ reel: reels, takes: count(clips.id) })
+    .from(reels)
+    .leftJoin(parts, eq(parts.reelId, reels.id))
+    .leftJoin(clips, eq(clips.partId, parts.id))
+    .where(eq(reels.userId, userId))
+    .groupBy(reels.id)
+    .orderBy(desc(reels.updatedAt));
+  return rows.map(({ reel, takes }) => ({ ...reel, step: takes ? "film" : "script" }));
+}
 
 export async function getReel(
   db: Db | Tx,
@@ -59,7 +72,7 @@ async function writeReel(db: Db, userId: string, ideaId: string, writer: Writer)
 }
 
 /** Changes one part with its reel locked, so two changes can't mix up the order. */
-async function changePart<T>(
+export async function changePart<T>(
   db: Db,
   userId: string,
   partId: string,
@@ -154,16 +167,33 @@ export async function movePart(db: Db, userId: string, partId: string, by: -1 | 
   });
 }
 
-export async function deletePart(db: Db, userId: string, partId: string) {
-  await changePart(db, userId, partId, async (tx, _part, siblings) => {
+export async function deletePart(
+  db: Db,
+  storage: Storage,
+  userId: string,
+  partId: string,
+  knownTakes: number,
+) {
+  await changePart(db, userId, partId, async (tx, part, siblings) => {
     if (siblings.length === 1)
       throw new UserError("A reel needs at least one part. You can delete the whole reel instead.");
+    // The user agreed to lose the takes they could see, not one that arrived since.
+    if ((await tx.$count(clips, eq(clips.partId, partId))) > knownTakes)
+      throw new UserError("This part has a new take. Look at it before deleting the part.");
     await tx.delete(parts).where(eq(parts.id, partId));
+    // Last, so that a failure here undoes the rest and the user can try again.
+    await storage.deletePrefix(folders.part(userId, part.reelId, part.id));
   });
 }
 
-export async function deleteReel(db: Db, userId: string, reelId: string) {
-  await db.delete(reels).where(and(eq(reels.id, reelId), eq(reels.userId, userId)));
+export async function deleteReel(db: Db, storage: Storage, userId: string, reelId: string) {
+  await db.transaction(async (tx) => {
+    const [deleted] = await tx
+      .delete(reels)
+      .where(and(eq(reels.id, reelId), eq(reels.userId, userId)))
+      .returning({ id: reels.id });
+    if (deleted) await storage.deletePrefix(folders.reel(userId, deleted.id));
+  });
 }
 
 const partText = ({ words, shot, framing, targetSeconds }: PartText): PartText => ({

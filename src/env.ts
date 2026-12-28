@@ -5,9 +5,40 @@ const optional = z
   .optional()
   .transform((v) => v || undefined);
 
+type Issue = (path: string, message: string) => void;
+
+/** What both the website and the worker need. */
+const shared = {
+  DATABASE_URL: z.string().min(1),
+  /** Where files go when there is no bucket. */
+  STORAGE_DIR: optional.transform((v) => v ?? ".data/storage"),
+  // The names Railway gives a bucket's settings.
+  BUCKET: optional,
+  ENDPOINT: optional,
+  REGION: optional,
+  ACCESS_KEY_ID: optional,
+  SECRET_ACCESS_KEY: optional,
+  RAILWAY_ENVIRONMENT_NAME: optional,
+};
+
+function checkBucket(env: Partial<Record<keyof typeof shared, string>>, issue: Issue) {
+  if (env.BUCKET) {
+    for (const key of ["ENDPOINT", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"] as const)
+      if (!env[key]) issue(key, "is required with BUCKET");
+  } else if (env.RAILWAY_ENVIRONMENT_NAME)
+    issue("BUCKET", "is required on Railway, where local files are lost on each deploy");
+}
+
+/** The worker opens files from outside, so it is never given the app's other secrets. */
+const workerSchema = z
+  .object(shared)
+  .superRefine((env, ctx) =>
+    checkBucket(env, (path, message) => ctx.addIssue({ code: "custom", path: [path], message })),
+  );
+
 const schema = z
   .object({
-    DATABASE_URL: z.string().min(1),
+    ...shared,
     APP_URL: z.url().transform((v) => v.replace(/\/$/, "")),
     SESSION_SECRET: z.string().min(32),
     FAKE_SERVICES: optional.transform((v) => v === "true"),
@@ -21,11 +52,11 @@ const schema = z
     INSTAGRAM_APP_ID: optional,
     INSTAGRAM_APP_SECRET: optional,
     ANTHROPIC_API_KEY: optional,
-    RAILWAY_ENVIRONMENT_NAME: optional,
   })
   .superRefine((env, ctx) => {
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
+    if (!env.FAKE_SERVICES) checkBucket(env, issue);
     if (env.RAILWAY_ENVIRONMENT_NAME) {
       if (!env.APP_URL.startsWith("https://")) issue("APP_URL", "must start with https://");
       for (const key of ["SESSION_SECRET", "TOKEN_ENCRYPTION_KEY"] as const)
@@ -43,7 +74,13 @@ const schema = z
 
 export type Env = z.output<typeof schema>;
 
-export function parseEnv(source: Record<string, string | undefined>): Env {
+export type WorkerEnv = z.output<typeof workerSchema>;
+type Source = Record<string, string | undefined>;
+
+export const parseEnv = (source: Source): Env => parse(schema, source);
+export const parseWorkerEnv = (source: Source): WorkerEnv => parse(workerSchema, source);
+
+function parse<Schema extends z.ZodType>(schema: Schema, source: Source): z.output<Schema> {
   const result = schema.safeParse(source);
   if (result.success) return result.data;
   const lines = result.error.issues.map((i) => `- ${i.path.join(".")} ${i.message}`);

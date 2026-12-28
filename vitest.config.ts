@@ -25,6 +25,7 @@ export default defineConfig({
         "src/server/{session,form}.ts",
         "src/server/*/{fake,index}.ts",
         "src/db/migrate.ts",
+        "src/worker.ts",
       ],
       reporter: ["text", "html", "json-summary"],
       thresholds: { statements: 80, branches: 75, functions: 80, lines: 80 },

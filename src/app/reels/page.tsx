@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { stepPath } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
 import { listReels } from "@/server/scripts";
@@ -19,7 +20,7 @@ export default async function ReelsPage() {
         <ul className="rows card">
           {reels.map((reel) => (
             <li key={reel.id}>
-              <Link href={`/reels/${reel.id}`}>{reel.title}</Link>
+              <Link href={stepPath(reel.id, reel.step)}>{reel.title}</Link>
               <span className="figure">{day.format(reel.updatedAt)}</span>
             </li>
           ))}

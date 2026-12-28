@@ -297,3 +297,69 @@ ol {
   grid-template-columns: minmax(0, 1fr) 6rem;
   gap: 1rem;
 }
+
+.steps {
+  display: flex;
+  gap: 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.steps a {
+  padding: 0.6rem 0;
+  border-bottom: 3px solid transparent;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.steps a[aria-current] {
+  border-color: var(--pine);
+  font-weight: 700;
+}
+
+.line {
+  font-size: 1.25rem;
+  line-height: 1.4;
+  white-space: pre-line;
+}
+
+.take {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.badge {
+  padding: 0.1rem 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: 99px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.badge.good {
+  border-color: var(--pine);
+  background: var(--pine);
+  color: #fff;
+}
+
+.badge.again {
+  color: var(--rec);
+}
+
+.fixes {
+  padding-left: 1.2rem;
+  list-style: disc;
+}
+
+video {
+  width: min(100%, 15rem);
+  aspect-ratio: 9 / 16;
+  border-radius: var(--radius);
+  background: #000;
+}
+
+progress {
+  width: 8rem;
+  accent-color: var(--pine);
+}
