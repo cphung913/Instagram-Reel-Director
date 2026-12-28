@@ -1,6 +1,6 @@
 import { and, desc, eq, ne } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { ideas, profiles, type Idea } from "@/db/schema";
+import { ideas, profiles, scriptEdits, type Idea } from "@/db/schema";
 import { UserError } from "./errors";
 import { oneAtATime } from "./one-at-a-time";
 import { aboutReel, getPastReels, getProfile } from "./profiles";
@@ -10,6 +10,7 @@ const BATCH = 5;
 /** Asking for more costs money, so undecided ideas can't pile up without end. */
 const MAX_UNDECIDED = 15;
 const REMEMBERED = 60;
+const EDITS_REMEMBERED = 20;
 
 export const listIdeas = (db: Db, userId: string, status: Idea["status"]) =>
   db.query.ideas.findMany({
@@ -18,7 +19,7 @@ export const listIdeas = (db: Db, userId: string, status: Idea["status"]) =>
   });
 
 export async function creatorContext(db: Db, userId: string): Promise<CreatorContext> {
-  const [profile, reels, decided, undecided] = await Promise.all([
+  const [profile, reels, decided, undecided, edits] = await Promise.all([
     getProfile(db, userId),
     getPastReels(db, userId),
     db.query.ideas.findMany({
@@ -27,6 +28,11 @@ export async function creatorContext(db: Db, userId: string): Promise<CreatorCon
       limit: REMEMBERED,
     }),
     listIdeas(db, userId, "pending"),
+    db.query.scriptEdits.findMany({
+      where: eq(scriptEdits.userId, userId),
+      orderBy: desc(scriptEdits.createdAt),
+      limit: EDITS_REMEMBERED,
+    }),
   ]);
   return {
     profile: { topics: profile.topics, audience: profile.audience, style: profile.style },
@@ -38,6 +44,12 @@ export async function creatorContext(db: Db, userId: string): Promise<CreatorCon
       reason: idea.decisionReason,
     })),
     undecidedHooks: undecided.map((idea) => idea.hook),
+    scriptEdits: edits.map(({ source, request, before, after }) => ({
+      byCreator: source === "user",
+      request,
+      before,
+      after,
+    })),
   };
 }
 
@@ -83,6 +95,9 @@ export async function decideIdea(
 /** An idea the user typed counts as accepted: it says what they want to make. */
 export async function addTypedIdea(db: Db, userId: string, hook: string): Promise<string> {
   if (!hook) throw new UserError("Type your idea first.");
+  // Sending the same idea again, say after its script failed, doesn't save it twice.
+  const saved = (await listIdeas(db, userId, "accepted")).find((idea) => idea.hook === hook);
+  if (saved) return saved.id;
   const [idea] = await db
     .insert(ideas)
     .values({ userId, hook, source: "typed", status: "accepted", decidedAt: new Date() })

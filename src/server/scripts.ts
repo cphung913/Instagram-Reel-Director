@@ -1,0 +1,193 @@
+import { and, asc, desc, eq } from "drizzle-orm";
+import type { Db } from "@/db/client";
+import { ideas, parts, reels, scriptEdits, type Part, type Reel } from "@/db/schema";
+import { OutdatedError, UserError } from "./errors";
+import { creatorContext } from "./ideas";
+import { oneAtATime } from "./one-at-a-time";
+import type { PartText, Writer } from "./writer/types";
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+export const MAX_PART_SECONDS = 90;
+const MAX_PARTS = 12;
+const MAX_TITLE = 200;
+
+export const listReels = (db: Db, userId: string) =>
+  db.query.reels.findMany({ where: eq(reels.userId, userId), orderBy: desc(reels.updatedAt) });
+
+export async function getReel(
+  db: Db | Tx,
+  userId: string,
+  reelId: string,
+): Promise<{ reel: Reel; parts: Part[] } | null> {
+  const reel = await db.query.reels.findFirst({
+    where: and(eq(reels.id, reelId), eq(reels.userId, userId)),
+  });
+  if (!reel) return null;
+  return {
+    reel,
+    parts: await db.query.parts.findMany({
+      where: eq(parts.reelId, reel.id),
+      orderBy: asc(parts.position),
+    }),
+  };
+}
+
+export const createReel = (db: Db, userId: string, ideaId: string, writer: Writer) =>
+  oneAtATime(db, userId, () => writeReel(db, userId, ideaId, writer));
+
+async function writeReel(db: Db, userId: string, ideaId: string, writer: Writer): Promise<string> {
+  const idea = await db.query.ideas.findFirst({
+    where: and(eq(ideas.id, ideaId), eq(ideas.userId, userId), eq(ideas.status, "accepted")),
+  });
+  if (!idea) throw new UserError("That idea is no longer in your saved ideas.");
+  const { hook, fit } = idea;
+  const script = await writer.writeScript(await creatorContext(db, userId), { hook, fit });
+  const written = script.parts.map(withinLimits).filter(saysSomething).slice(0, MAX_PARTS);
+  if (!written.length) throw new UserError("No script came back. Please try again.");
+
+  return db.transaction(async (tx) => {
+    const [reel] = await tx
+      .insert(reels)
+      .values({ userId, ideaId, title: script.title.trim().slice(0, MAX_TITLE) || hook })
+      .returning({ id: reels.id });
+    await tx
+      .insert(parts)
+      .values(written.map((part, position) => ({ ...part, position, reelId: reel!.id })));
+    return reel!.id;
+  });
+}
+
+/** Changes one part with its reel locked, so two changes can't mix up the order. */
+async function changePart<T>(
+  db: Db,
+  userId: string,
+  partId: string,
+  change: (tx: Tx, part: Part, siblings: Part[]) => Promise<T>,
+): Promise<T> {
+  return db.transaction(async (tx) => {
+    const [owned] = await tx
+      .select({ reelId: reels.id })
+      .from(parts)
+      .innerJoin(reels, eq(parts.reelId, reels.id))
+      .where(and(eq(parts.id, partId), eq(reels.userId, userId)))
+      .for("update", { of: reels });
+    const siblings = owned ? (await getReel(tx, userId, owned.reelId))!.parts : [];
+    const part = siblings.find((sibling) => sibling.id === partId);
+    if (!part) throw new UserError("That part no longer exists.");
+    const result = await change(tx, part, siblings);
+    await tx.update(reels).set({ updatedAt: new Date() }).where(eq(reels.id, part.reelId));
+    return result;
+  });
+}
+
+/** Replaces a part's text, but only the version the change was based on. */
+async function replaceText(
+  db: Db,
+  userId: string,
+  { partId, version }: PartVersion,
+  text: PartText,
+  edit: { source: "user" } | { source: "rewrite"; request: string },
+  outdated: string,
+): Promise<number> {
+  return changePart(db, userId, partId, async (tx, part) => {
+    const [before, after] = [partText(part), partText(text)];
+    if (sameText(before, after)) return part.version;
+    if (part.version !== version) throw new OutdatedError(outdated);
+    await tx
+      .update(parts)
+      .set({ ...after, version: version + 1 })
+      .where(eq(parts.id, partId));
+    await tx.insert(scriptEdits).values({ userId, before, after, ...edit });
+    return version + 1;
+  });
+}
+
+export type PartVersion = { partId: string; version: number };
+
+/** Returns the version that is now saved. */
+export async function savePart(db: Db, userId: string, part: PartVersion, text: PartText) {
+  if (!saysSomething(text))
+    throw new UserError("Write what to say, or what to film if nobody speaks.");
+  if (text.targetSeconds < 1 || text.targetSeconds > MAX_PART_SECONDS)
+    throw new UserError(`A part can be 1 to ${MAX_PART_SECONDS} seconds long.`);
+  const outdated =
+    "This part was changed somewhere else, so nothing was saved. What you typed is still here. Save again to replace the other change, or reload to see it.";
+  return replaceText(db, userId, part, text, { source: "user" }, outdated);
+}
+
+export const rewritePart = (
+  db: Db,
+  userId: string,
+  part: PartVersion,
+  request: string,
+  writer: Writer,
+) =>
+  oneAtATime(db, userId, async () => {
+    const [row] = await db
+      .select({ reelId: parts.reelId })
+      .from(parts)
+      .innerJoin(reels, eq(parts.reelId, reels.id))
+      .where(and(eq(parts.id, part.partId), eq(reels.userId, userId)));
+    const script = row && (await getReel(db, userId, row.reelId));
+    if (!script) throw new UserError("That part no longer exists.");
+    const rewritten = withinLimits(
+      await writer.rewritePart(
+        await creatorContext(db, userId),
+        { title: script.reel.title, parts: script.parts.map(partText) },
+        script.parts.findIndex(({ id }) => id === part.partId),
+        request,
+      ),
+    );
+    if (!saysSomething(rewritten)) throw new UserError("No rewrite came back. Please try again.");
+    const outdated =
+      "This part was changed somewhere else during the rewrite, so the rewrite was dropped. Reload to see the change.";
+    await replaceText(db, userId, part, rewritten, { source: "rewrite", request }, outdated);
+  });
+
+export async function movePart(db: Db, userId: string, partId: string, by: -1 | 1) {
+  await changePart(db, userId, partId, async (tx, part, siblings) => {
+    const neighbour = siblings[siblings.indexOf(part) + by];
+    if (!neighbour) return;
+    await tx.update(parts).set({ position: neighbour.position }).where(eq(parts.id, part.id));
+    await tx.update(parts).set({ position: part.position }).where(eq(parts.id, neighbour.id));
+  });
+}
+
+export async function deletePart(db: Db, userId: string, partId: string) {
+  await changePart(db, userId, partId, async (tx, _part, siblings) => {
+    if (siblings.length === 1)
+      throw new UserError("A reel needs at least one part. You can delete the whole reel instead.");
+    await tx.delete(parts).where(eq(parts.id, partId));
+  });
+}
+
+export async function deleteReel(db: Db, userId: string, reelId: string) {
+  await db.delete(reels).where(and(eq(reels.id, reelId), eq(reels.userId, userId)));
+}
+
+const partText = ({ words, shot, framing, targetSeconds }: PartText): PartText => ({
+  words,
+  shot,
+  framing,
+  targetSeconds,
+});
+
+const sameText = (a: PartText, b: PartText) =>
+  a.words === b.words &&
+  a.shot === b.shot &&
+  a.framing === b.framing &&
+  a.targetSeconds === b.targetSeconds;
+
+const saysSomething = (part: PartText) => Boolean(part.words || part.shot);
+
+/** The most a person can type in each field. */
+export const MAX_LENGTH = { words: 2000, shot: 1000, framing: 1000 };
+
+/** What the app writes itself is brought within the limits instead of refused. */
+const withinLimits = (part: PartText): PartText => ({
+  words: part.words.trim().slice(0, MAX_LENGTH.words),
+  shot: part.shot.trim().slice(0, MAX_LENGTH.shot),
+  framing: part.framing.trim().slice(0, MAX_LENGTH.framing),
+  targetSeconds: Math.min(Math.max(Math.round(part.targetSeconds), 1), MAX_PART_SECONDS),
+});

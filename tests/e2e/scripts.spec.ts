@@ -1,0 +1,129 @@
+import { expect, test } from "@playwright/test";
+import { expectAccessible, startReel } from "./support";
+
+test("a script can be edited, rewritten, reordered and cut", async ({ page }) => {
+  await startReel(page);
+  const parts = page.getByRole("main").locator("ol > li");
+  await expect(parts).toHaveCount(3);
+  await expect(page.getByText("3 parts, about 13 seconds")).toBeVisible();
+  await expectAccessible(page);
+
+  await parts.nth(1).getByLabel("Say").fill("I work in blocks now.");
+  await parts.nth(1).getByRole("button", { name: "Save part 2" }).click();
+  await expect(parts.nth(1).getByText("Saved.")).toBeVisible();
+
+  await parts.nth(2).getByLabel("Film").fill("Typed but not saved");
+  await page.getByRole("button", { name: "Move part 2 up" }).click();
+  await expect(parts.first().getByLabel("Say")).toHaveValue("I work in blocks now.");
+  await expect(parts.nth(2).getByLabel("Film")).toHaveValue("Typed but not saved");
+
+  await parts.first().getByText("Rewrite part 1").click();
+  await parts.first().getByLabel("What should change?").fill("add a joke");
+  await parts.first().getByRole("button", { name: "Rewrite", exact: true }).click();
+  await expect(parts.first().getByLabel("Say")).toHaveValue("Rewritten: add a joke");
+
+  await parts.nth(1).getByText("Delete part 2").click();
+  await parts.nth(1).getByRole("button", { name: "Delete part" }).click();
+  await expect(parts).toHaveCount(2);
+  await page.reload();
+  await expect(parts).toHaveCount(2);
+  await expect(parts.first().getByLabel("Say")).toHaveValue("Rewritten: add a joke");
+});
+
+test("unfinished reels wait on the home screen until deleted", async ({ page }) => {
+  await startReel(page, "My morning reset");
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/reels$/);
+  await expectAccessible(page);
+  await page.getByRole("link", { name: "My morning reset" }).click();
+  await page.getByText("Delete this reel").click();
+  await page.getByRole("button", { name: "Delete reel" }).click();
+  await expect(page.getByText("Nothing in progress")).toBeVisible();
+});
+
+test("a reel that isn't yours is not found", async ({ page, browser }) => {
+  await startReel(page);
+  const other = await (await browser.newContext()).newPage();
+  await startReel(other, "Someone else's reel");
+  const response = await page.goto(new URL(other.url()).pathname);
+  expect(response!.status()).toBe(404);
+});
+
+test("a failed rewrite keeps the edit and the request", async ({ page }) => {
+  await startReel(page);
+  const part = page.getByRole("main").locator("ol > li").first();
+  await part.getByLabel("Say").fill("My edit");
+  await part.getByText("Rewrite part 1").click();
+  await part.getByLabel("What should change?").fill("fail");
+  await part.getByRole("button", { name: "Rewrite", exact: true }).click();
+  await expect(part.getByRole("alert")).toContainText("Claude didn't answer");
+  await expect(part.getByLabel("What should change?")).toHaveValue("fail");
+  await expect(part.getByLabel("Say")).toHaveValue("My edit");
+  await part.getByLabel("What should change?").fill("try again");
+  await part.getByRole("button", { name: "Rewrite", exact: true }).click();
+  await expect(part.getByLabel("Say")).toHaveValue("Rewritten: try again");
+});
+
+test("an old tab keeps its typing and learns about the newer version", async ({ page }) => {
+  await startReel(page);
+  const old = await page.context().newPage();
+  await old.goto(page.url());
+  await page.getByLabel("Say").first().fill("From the first tab");
+  await page.getByRole("button", { name: "Save part 1" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  await old.getByLabel("Film").first().fill("Garden");
+  await old.getByRole("button", { name: "Save part 1" }).click();
+  await expect(old.getByText("changed somewhere else")).toBeVisible();
+  await expect(old.getByLabel("Say").first()).toHaveValue("From the first tab");
+  await expect(old.getByLabel("Film").first()).toHaveValue("Garden");
+  await old.getByRole("button", { name: "Save part 1" }).click();
+  await expect(old.getByText("Saved.")).toBeVisible();
+});
+
+test("typing in an old tab can't replace a newer edit unnoticed", async ({ page }) => {
+  await startReel(page);
+  const old = await page.context().newPage();
+  await old.goto(page.url());
+  const part = old.getByRole("main").locator("ol > li").first();
+  await part.getByLabel("Say").fill("From the old tab");
+  await page.getByLabel("Say").first().fill("From the new tab");
+  await page.getByRole("button", { name: "Save part 1" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  // Saving something else refreshes the old tab, but not what is being typed there.
+  await old.getByLabel("Film").nth(1).fill("Garden");
+  await old.getByRole("button", { name: "Save part 2" }).click();
+  await expect(old.getByText("Saved.")).toBeVisible();
+  await part.getByRole("button", { name: "Save part 1" }).click();
+  await expect(part.getByText("changed somewhere else")).toBeVisible();
+  await expect(part.getByLabel("Say")).toHaveValue("From the old tab");
+  await page.reload();
+  await expect(page.getByLabel("Say").first()).toHaveValue("From the new tab");
+  await part.getByRole("button", { name: "Save part 1" }).click();
+  await expect(part.getByText("Saved.")).toBeVisible();
+});
+
+test("a rewrite that fails can't replace what another tab saved meanwhile", async ({ page }) => {
+  await startReel(page);
+  const part = page.getByRole("main").locator("ol > li").first();
+  await part.getByLabel("Say").fill("From the first tab");
+  await part.getByText("Rewrite part 1").click();
+  await part.getByLabel("What should change?").fill("slow fail");
+  await part.getByRole("button", { name: "Rewrite", exact: true }).click();
+
+  const other = await page.context().newPage();
+  await expect(async () => {
+    await other.goto(page.url());
+    await expect(other.getByLabel("Say").first()).toHaveValue("From the first tab", { timeout: 1 });
+  }).toPass();
+  await other.getByLabel("Say").first().fill("From the second tab");
+  await other.getByRole("button", { name: "Save part 1" }).click();
+  await expect(other.getByText("Saved.")).toBeVisible();
+
+  await expect(part.getByRole("alert")).toContainText("Claude didn't answer");
+  await part.getByRole("button", { name: "Save part 1" }).click();
+  await expect(part.getByRole("alert")).toContainText("changed somewhere else");
+  await other.reload();
+  await expect(other.getByLabel("Say").first()).toHaveValue("From the second tab");
+});

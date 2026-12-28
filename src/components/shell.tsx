@@ -8,6 +8,7 @@ export function Shell({ title, children }: { title: string; children: React.Reac
           Reel Director
         </Link>
         <nav aria-label="Main">
+          <Link href="/reels">Reels</Link>
           <Link href="/ideas">Ideas</Link>
           <Link href="/profile">Profile</Link>
         </nav>

@@ -281,3 +281,19 @@ summary {
   padding: 0.5rem 0;
   cursor: pointer;
 }
+
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spread {
+  justify-content: space-between;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6rem;
+  gap: 1rem;
+}

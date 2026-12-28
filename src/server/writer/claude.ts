@@ -35,6 +35,18 @@ const suggestionsSchema = z.object({
   ),
 });
 
+const partSchema = z.object({
+  words: z.string().describe("Exactly what to say. Empty if nobody speaks in this part"),
+  shot: z.string().describe("What to film: place, action, anything to hold or show"),
+  framing: z.string().describe("Where the phone is and how much of the person is in frame"),
+  targetSeconds: z.int().describe("Length in whole seconds, about 2.5 spoken words a second"),
+});
+
+const scriptSchema = z.object({
+  title: z.string().describe("A short name for the creator's own list, under eight words"),
+  parts: z.array(partSchema),
+});
+
 /** `<` is written as an escape, so nothing inside can close the block early. */
 const data = (value: unknown) =>
   `<data>\n${JSON.stringify(value, null, 1).replaceAll("<", "\\u003c")}\n</data>`;
@@ -48,26 +60,31 @@ function parseJson(text: string): unknown {
   }
 }
 
-export function claudeWriter(client: Anthropic): Writer {
+/** `totalMs` includes a retry and however long Claude asks to wait before it. */
+export function claudeWriter(client: Anthropic, totalMs = 270_000): Writer {
   async function ask<Schema extends z.ZodType>(
     schema: Schema,
     prompt: string,
   ): Promise<z.output<Schema>> {
     let message;
     try {
-      message = await client.beta.messages.create({
-        model: MODEL,
-        max_tokens: 16_000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        system: SYSTEM,
-        messages: [{ role: "user", content: prompt }],
-        output_config: { effort: "medium", format: betaZodOutputFormat(schema) },
-      });
+      message = await client.beta.messages.create(
+        {
+          model: MODEL,
+          max_tokens: 16_000,
+          betas: ["server-side-fallback-2026-07-01"],
+          fallbacks: "default",
+          system: SYSTEM,
+          messages: [{ role: "user", content: prompt }],
+          output_config: { effort: "medium", format: betaZodOutputFormat(schema) },
+        },
+        { signal: AbortSignal.timeout(totalMs) },
+      );
     } catch (error) {
       if (error instanceof Anthropic.RateLimitError)
         throw new UserError("Claude is busy or the spending limit is reached. Try again later.");
       if (
+        error instanceof Anthropic.APIUserAbortError ||
         error instanceof Anthropic.APIConnectionError ||
         error instanceof Anthropic.InternalServerError
       )
@@ -101,5 +118,17 @@ export function claudeWriter(client: Anthropic): Writer {
       );
       return { ...answer, ideas: answer.ideas.slice(0, count) };
     },
+
+    writeScript: (context, idea) =>
+      ask(
+        scriptSchema,
+        `Write the script for the idea below, in the creator's own style. Split it into three to seven parts that are each filmed as one clip, 20 to 60 seconds in all. The first part opens with the hook. Every shot must be possible alone with a phone on a stand, and should change between parts so the cuts feel deliberate. Learn from how earlier scripts were edited.\n\n${data({ idea, creator: context })}`,
+      ),
+
+    rewritePart: (context, script, index, request) =>
+      ask(
+        partSchema,
+        `Rewrite part ${index + 1} of this script so that it still fits the parts around it. Do what the creator asks. With no request, make it clearer and shorter.\n\n${data({ request, script, creator: context })}`,
+      ),
   };
 }

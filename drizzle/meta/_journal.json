@@ -15,6 +15,13 @@
       "when": 1798444888621,
       "tag": "0001_ideas",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798445008898,
+      "tag": "0002_scripts",
+      "breakpoints": true
     }
   ]
 }

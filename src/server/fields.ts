@@ -20,3 +20,9 @@ export function idFrom(form: FormData, name: string): string {
   if (!isId(value)) throw new Error(`Bad ${name}`);
   return value;
 }
+
+export function wholeNumber(form: FormData, name: string): number {
+  const value = Number(text(form, name) || NaN);
+  if (!Number.isInteger(value)) throw new UserError("Please enter a whole number.");
+  return value;
+}

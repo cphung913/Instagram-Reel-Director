@@ -1,6 +1,7 @@
 import {
   boolean,
   index,
+  integer,
   jsonb,
   pgEnum,
   pgTable,
@@ -10,6 +11,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { ReelResults } from "@/server/instagram/types";
+import type { PartText } from "@/server/writer/types";
 
 const id = () => uuid("id").primaryKey().defaultRandom();
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -82,7 +84,56 @@ export const ideas = pgTable(
   (t) => [index().on(t.userId, t.status)],
 );
 
+export const reels = pgTable(
+  "reels",
+  {
+    id: id(),
+    userId: userId(),
+    ideaId: uuid("idea_id").references(() => ideas.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.userId)],
+);
+
+export const parts = pgTable(
+  "parts",
+  {
+    id: id(),
+    reelId: uuid("reel_id")
+      .notNull()
+      .references(() => reels.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    words: text("words").notNull(),
+    shot: text("shot").notNull(),
+    framing: text("framing").notNull(),
+    targetSeconds: integer("target_seconds").notNull(),
+    /** Goes up with every change to the text, to notice that a page is out of date. */
+    version: integer("version").notNull().default(1),
+  },
+  (t) => [index().on(t.reelId)],
+);
+
+/** Every script change is kept, because later scripts learn from them. */
+export const scriptEdits = pgTable(
+  "script_edits",
+  {
+    id: id(),
+    userId: userId(),
+    source: text("source", { enum: ["user", "rewrite"] }).notNull(),
+    /** What the user asked for, when the app did the rewriting. */
+    request: text("request"),
+    before: jsonb("before").$type<PartText>().notNull(),
+    after: jsonb("after").$type<PartText>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.userId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Profile = typeof profiles.$inferSelect;
 export type PastReelRow = typeof pastReels.$inferSelect;
 export type Idea = typeof ideas.$inferSelect;
+export type Reel = typeof reels.$inferSelect;
+export type Part = typeof parts.$inferSelect;

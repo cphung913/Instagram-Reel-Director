@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { UserError, userMessage } from "@/server/errors";
-import { idFrom, text } from "@/server/fields";
+import { idFrom, text, wholeNumber } from "@/server/fields";
 
 function form(name: string, value: string) {
   const data = new FormData();
@@ -25,4 +25,10 @@ test("only messages written for people are shown to them", () => {
   expect(userMessage(new UserError("Too long"))).toBe("Too long");
   expect(userMessage(new Error("db password wrong"))).toContain("went wrong on our side");
   expect(log).toHaveBeenCalledOnce();
+});
+
+test("seconds must be a whole number", () => {
+  expect(wholeNumber(form("seconds", " 12 "), "seconds")).toBe(12);
+  for (const bad of ["", "1.5", "ten"])
+    expect(() => wholeNumber(form("seconds", bad), "seconds")).toThrow("whole number");
 });

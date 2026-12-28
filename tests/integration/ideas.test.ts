@@ -72,6 +72,12 @@ test("an empty answer or idea says so", async () => {
   await expect(addTypedIdea(db, id, "")).rejects.toThrow("Type your idea");
 });
 
+test("typing the same idea again doesn't save it twice", async () => {
+  const { id } = await createUser(db);
+  expect(await addTypedIdea(db, id, "Same")).toBe(await addTypedIdea(db, id, "Same"));
+  expect(await listIdeas(db, id, "accepted")).toHaveLength(1);
+});
+
 test("a second request while Claude is working is turned away, and works afterwards", async () => {
   const { id } = await createUser(db);
   const [first, second] = await Promise.allSettled([
