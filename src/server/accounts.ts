@@ -1,5 +1,6 @@
+import { eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { users } from "@/db/schema";
+import { users, type User } from "@/db/schema";
 import { encrypt } from "./crypto";
 import type { InstagramAccount } from "./instagram";
 
@@ -27,4 +28,14 @@ export async function signInAccount(
     .onConflictDoUpdate({ target: users.instagramId, set: details })
     .returning({ id: users.id });
   return user!.id;
+}
+
+/** Checked on every request, so taking someone off the list locks them out at once. */
+export async function findAllowedUser(
+  db: Db,
+  userId: string,
+  allowed: Allowed,
+): Promise<User | null> {
+  const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
+  return user && isAllowed(user.instagramId, allowed) ? user : null;
 }

@@ -5,15 +5,13 @@ const GRAPH = "https://graph.instagram.com";
 const VERSION = "v26.0";
 const SCOPES = ["instagram_business_basic", "instagram_business_manage_insights"];
 
-const id = z.union([z.string(), z.number()]).transform(String);
 const shortToken = z.object({ access_token: z.string() });
-// Meta's docs show this answer wrapped in `data`; accept it unwrapped too.
-const codeAnswer = z.union([
-  z.object({ data: z.array(shortToken).min(1) }).transform((v) => v.data[0]!),
-  shortToken,
-]);
+/** Meta's docs show some answers wrapped in a list. Both forms are accepted. */
+const maybeWrapped = <T extends z.ZodType>(answer: T) =>
+  z.union([z.object({ data: z.array(answer).min(1) }).transform((v) => v.data[0]!), answer]);
 const longToken = z.object({ access_token: z.string(), expires_in: z.number() });
-const me = z.object({ user_id: id, username: z.string() });
+// Text only: as a number, an ID this long would be rounded to someone else's.
+const account = z.object({ user_id: z.string(), username: z.string() });
 
 export class InstagramError extends Error {}
 
@@ -54,28 +52,32 @@ export function liveInstagram(config: Config): Instagram {
     },
 
     async signIn(code) {
-      const short = await call(codeAnswer, "https://api.instagram.com/oauth/access_token", {
-        method: "POST",
-        body: new URLSearchParams({
-          client_id: config.appId,
-          client_secret: config.appSecret,
-          grant_type: "authorization_code",
-          redirect_uri: redirectUri,
-          code,
-        }),
-      });
+      const short = await call(
+        maybeWrapped(shortToken),
+        "https://api.instagram.com/oauth/access_token",
+        {
+          method: "POST",
+          body: new URLSearchParams({
+            client_id: config.appId,
+            client_secret: config.appSecret,
+            grant_type: "authorization_code",
+            redirect_uri: redirectUri,
+            code,
+          }),
+        },
+      );
       const long = await get(longToken, "access_token", {
         grant_type: "ig_exchange_token",
         client_secret: config.appSecret,
         access_token: short.access_token,
       });
-      const account = await get(me, `${VERSION}/me`, {
+      const found = await get(maybeWrapped(account), `${VERSION}/me`, {
         fields: "user_id,username",
         access_token: long.access_token,
       });
       return {
-        id: account.user_id,
-        username: account.username,
+        id: found.user_id,
+        username: found.username,
         accessToken: long.access_token,
         expiresAt: new Date(Date.now() + long.expires_in * 1000),
       };
