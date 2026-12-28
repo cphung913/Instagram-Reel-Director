@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, expect, test } from "vitest";
 import { connect } from "@/db/client";
 import { users } from "@/db/schema";
-import { findAllowedUser, signInAccount } from "@/server/accounts";
+import { allowedAccounts, findAllowedUser, signInAccount } from "@/server/accounts";
 import { decrypt } from "@/server/crypto";
 import { testDatabaseUrl } from "../support/database";
 
@@ -52,4 +52,12 @@ test("someone taken off the list is locked out", async () => {
   expect((await findAllowedUser(db, userId, [id]))?.id).toBe(userId);
   expect(await findAllowedUser(db, userId, ["someone-else"])).toBeNull();
   expect(await findAllowedUser(db, randomUUID(), "anyone")).toBeNull();
+});
+
+test("a live app lets in only the accounts on its list, and nobody when it is empty", () => {
+  const live = (ALLOWED_INSTAGRAM_IDS: string[]) =>
+    allowedAccounts({ FAKE_SERVICES: false, ALLOWED_INSTAGRAM_IDS });
+  expect(live(["1"])).toEqual(["1"]);
+  expect(live([])).toEqual([]);
+  expect(allowedAccounts({ FAKE_SERVICES: true, ALLOWED_INSTAGRAM_IDS: [] })).toBe("anyone");
 });
