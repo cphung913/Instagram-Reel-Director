@@ -16,6 +16,23 @@ test("past reels draft a profile, and the creator corrects it", async ({ page })
   await expect(page.getByLabel("Topics")).toHaveValue("Chess openings");
 });
 
+test("typing survives a draft that arrives meanwhile", async ({ page }) => {
+  await signIn(page);
+  await page.getByLabel("Topics").fill("My own words");
+  await page.getByRole("button", { name: "Read my reels" }).click();
+  await expect(page.getByLabel("Your style")).toHaveValue(/Calm/);
+  await expect(page.getByLabel("Topics")).toHaveValue("My own words");
+});
+
+test("a dropped connection says so and keeps what was typed", async ({ page }) => {
+  await signInWithProfile(page);
+  await page.getByLabel("What's the reel about?").fill("Why I stopped using timers");
+  await page.route("**/ideas", (route) => route.abort());
+  await page.getByRole("button", { name: "Save idea" }).click();
+  await expect(page.getByText("The connection dropped.")).toBeVisible();
+  await expect(page.getByLabel("What's the reel about?")).toHaveValue("Why I stopped using timers");
+});
+
 test("accepts and rejects shape the next ideas", async ({ page }) => {
   await signInWithProfile(page);
   await page.getByRole("button", { name: "Show five ideas" }).click();
@@ -28,6 +45,7 @@ test("accepts and rejects shape the next ideas", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Saved ideas" })).toContainText(hook);
   await expect(cards).toHaveCount(4);
   await cards.first().getByLabel("Why? (optional)").fill("Too salesy");
+  await cards.first().getByLabel("Why? (optional)").press("Enter");
   await cards.first().getByRole("button", { name: "Reject" }).click();
   await expect(cards).toHaveCount(3);
 

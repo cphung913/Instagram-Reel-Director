@@ -48,3 +48,35 @@ test("a reel that isn't yours is not found", async ({ page, browser }) => {
   const response = await page.goto(new URL(other.url()).pathname);
   expect(response!.status()).toBe(404);
 });
+
+test("a failed rewrite keeps the edit and the request", async ({ page }) => {
+  await startReel(page);
+  const part = page.getByRole("main").locator("ol > li").first();
+  await part.getByLabel("Say").fill("My edit");
+  await part.getByText("Rewrite part 1").click();
+  await part.getByLabel("What should change?").fill("fail");
+  await part.getByRole("button", { name: "Rewrite", exact: true }).click();
+  await expect(part.getByRole("alert")).toContainText("Claude didn't answer");
+  await expect(part.getByLabel("What should change?")).toHaveValue("fail");
+  await expect(part.getByLabel("Say")).toHaveValue("My edit");
+  await part.getByLabel("What should change?").fill("try again");
+  await part.getByRole("button", { name: "Rewrite", exact: true }).click();
+  await expect(part.getByLabel("Say")).toHaveValue("Rewritten: try again");
+});
+
+test("an old tab keeps its typing and learns about the newer version", async ({ page }) => {
+  await startReel(page);
+  const old = await page.context().newPage();
+  await old.goto(page.url());
+  await page.getByLabel("Say").first().fill("From the first tab");
+  await page.getByRole("button", { name: "Save part 1" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  await old.getByLabel("Film").first().fill("Garden");
+  await old.getByRole("button", { name: "Save part 1" }).click();
+  await expect(old.getByText("changed somewhere else")).toBeVisible();
+  await expect(old.getByLabel("Say").first()).toHaveValue("From the first tab");
+  await expect(old.getByLabel("Film").first()).toHaveValue("Garden");
+  await old.getByRole("button", { name: "Save part 1" }).click();
+  await expect(old.getByText("Saved.")).toBeVisible();
+});

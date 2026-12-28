@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { env } from "@/env";
 import { signInAccount } from "@/server/accounts";
 import { instagram } from "@/server/instagram";
+import { logError } from "@/server/log";
 import { allowedAccounts, session } from "@/server/session";
 
 // Built from APP_URL, because behind a proxy request.url holds an internal address.
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
     await current.save();
     return home();
   } catch (error) {
-    console.error("Instagram sign-in failed", error);
+    logError("Instagram sign-in failed", error);
     return home({ problem: "failed" });
   }
 }

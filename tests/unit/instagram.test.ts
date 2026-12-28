@@ -38,6 +38,18 @@ test.each([
   expect(String(send.mock.calls[1]![0])).toContain("access_token=short");
 });
 
+test("the account answer may be wrapped, but its ID must be exact", async () => {
+  const signIn = (answer: unknown) =>
+    answering({
+      "/oauth/access_token": { access_token: "short" },
+      ...long,
+      "/v26.0/me": answer,
+    }).instagram.signIn("code");
+  const wrapped = { data: [{ user_id: "17841400000000001", username: "creator" }] };
+  expect(await signIn(wrapped)).toMatchObject({ id: "17841400000000001" });
+  await expect(signIn({ user_id: 178, username: "creator" })).rejects.toThrow("Unexpected answer");
+});
+
 test("errors never carry the token or app secret", async () => {
   const { instagram } = answering({ "/oauth/access_token": { access_token: "short" } });
   const error = await instagram.signIn("code").catch((e: Error) => e);

@@ -1,5 +1,5 @@
 {
-  "id": "f4ec4b13-374e-4d40-a098-624d46b3ac90",
+  "id": "1869d97c-16a6-4616-81af-83583f1b0d04",
   "prevId": "9bb0531e-70ec-4a4b-8914-a502478f82fd",
   "version": "7",
   "dialect": "postgresql",
@@ -308,6 +308,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "busy_since": {
+          "name": "busy_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

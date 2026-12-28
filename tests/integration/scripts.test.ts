@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "vitest";
+import { afterAll, expect, test, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { connect, type Db } from "@/db/client";
 import { scriptEdits } from "@/db/schema";
@@ -51,6 +51,9 @@ test("a script with odd lengths is brought within limits, and an empty one refus
       parts: targetSeconds.map((seconds) => ({ ...text, targetSeconds: seconds })),
     }),
   });
+  const blank = { words: " ", shot: "", framing: "", targetSeconds: 3 };
+  const blankWriter = { ...fakeWriter, writeScript: async () => ({ title: "", parts: [blank] }) };
+  await expect(createReel(db, id, idea, blankWriter)).rejects.toThrow("No script came back");
   await expect(createReel(db, id, idea, answer([]))).rejects.toThrow("No script came back");
   const reel = await getReel(db, id, await createReel(db, id, idea, answer([0, 500, 4.6])));
   expect(reel!.reel.title).toBe("Hook");
@@ -60,9 +63,9 @@ test("a script with odd lengths is brought within limits, and an empty one refus
 test("edits and rewrites are saved and remembered, and saving no change isn't an edit", async () => {
   const { userId, read } = await start(db);
   const part = (await read())[1]!;
-  await savePart(db, userId, part.id, text);
-  await savePart(db, userId, part.id, text);
-  await rewritePart(db, userId, part.id, "warmer", fakeWriter);
+  await savePart(db, userId, { partId: part.id, version: 1 }, text);
+  await savePart(db, userId, { partId: part.id, version: 1 }, text);
+  await rewritePart(db, userId, { partId: part.id, version: 2 }, "warmer", fakeWriter);
   expect((await read())[1]).toMatchObject({ words: "Rewritten: warmer", shot: "Desk" });
 
   const { scriptEdits: edits } = await creatorContext(db, userId);
@@ -74,11 +77,13 @@ test("edits and rewrites are saved and remembered, and saving no change isn't an
 
 test("a part needs something to say or film, and a sensible length", async () => {
   const { userId, read } = await start(db);
-  const id = (await read())[0]!.id;
-  await expect(savePart(db, userId, id, { ...text, words: "", shot: "" })).rejects.toThrow("Write");
+  const part = { partId: (await read())[0]!.id, version: 1 };
+  await expect(savePart(db, userId, part, { ...text, words: "", shot: "" })).rejects.toThrow(
+    "Write",
+  );
   for (const targetSeconds of [0, 91])
-    await expect(savePart(db, userId, id, { ...text, targetSeconds })).rejects.toThrow("1 to 90");
-  await savePart(db, userId, id, { ...text, words: "" });
+    await expect(savePart(db, userId, part, { ...text, targetSeconds })).rejects.toThrow("1 to 90");
+  await savePart(db, userId, part, { ...text, words: "" });
 });
 
 test("parts move within the reel and stop at the ends", async () => {
@@ -107,8 +112,12 @@ test("nobody can read or change someone else's reel", async () => {
   const before = await read();
   const part = before[0]!.id;
   expect(await getReel(db, stranger, reelId)).toBeNull();
-  await expect(savePart(db, stranger, part, text)).rejects.toThrow("no longer exists");
-  await expect(rewritePart(db, stranger, part, "", fakeWriter)).rejects.toThrow("no longer exists");
+  await expect(savePart(db, stranger, { partId: part, version: 1 }, text)).rejects.toThrow(
+    "no longer exists",
+  );
+  await expect(
+    rewritePart(db, stranger, { partId: part, version: 1 }, "", fakeWriter),
+  ).rejects.toThrow("no longer exists");
   await expect(movePart(db, stranger, part, 1)).rejects.toThrow("no longer exists");
   await expect(deletePart(db, stranger, part)).rejects.toThrow("no longer exists");
   await deleteReel(db, stranger, reelId);
@@ -117,4 +126,48 @@ test("nobody can read or change someone else's reel", async () => {
   await deleteReel(db, userId, reelId);
   expect(await getReel(db, userId, reelId)).toBeNull();
   expect(await db.$count(scriptEdits, eq(scriptEdits.userId, stranger))).toBe(0);
+});
+
+test("a rewrite never replaces a change made while it was being written", async () => {
+  const { userId, read } = await start(db);
+  const part = { partId: (await read())[0]!.id, version: 1 };
+  const slowWriter = {
+    ...fakeWriter,
+    rewritePart: async () => {
+      await savePart(db, userId, part, text);
+      return { ...text, words: "Rewritten" };
+    },
+  };
+  await expect(rewritePart(db, userId, part, "", slowWriter)).rejects.toThrow("change was kept");
+  expect((await read())[0]).toMatchObject(text);
+});
+
+test("saving from an old page is refused until the page has caught up", async () => {
+  const { userId, read } = await start(db);
+  const { id: partId, ...original } = (await read())[0]!;
+  await savePart(db, userId, { partId, version: 1 }, text);
+  const old = { ...original, shot: "Garden" };
+  await expect(savePart(db, userId, { partId, version: 1 }, old)).rejects.toThrow("somewhere else");
+  expect((await read())[0]).toMatchObject(text);
+  expect(await savePart(db, userId, { partId, version: 2 }, old)).toBe(3);
+});
+
+test("a rewrite is kept within what a person could type, and a blank one is refused", async () => {
+  const { userId, read } = await start(db);
+  const part = { partId: (await read())[0]!.id, version: 1 };
+  const answer = (words: string, shot: string) => ({
+    ...fakeWriter,
+    rewritePart: async () => ({ ...text, words, shot }),
+  });
+  await expect(rewritePart(db, userId, part, "", answer("", " "))).rejects.toThrow("No rewrite");
+  await rewritePart(db, userId, part, "", answer("w".repeat(3000), "s".repeat(3000)));
+  const [saved] = await read();
+  expect([saved!.words.length, saved!.shot.length]).toEqual([2000, 1000]);
+});
+
+test("Claude is told about the idea, not the account behind it", async () => {
+  const { id } = await createUser(db);
+  const writeScript = vi.fn(fakeWriter.writeScript);
+  await createReel(db, id, await addTypedIdea(db, id, "Hook"), { ...fakeWriter, writeScript });
+  expect(writeScript.mock.calls[0]![1]).toEqual({ hook: "Hook", fit: "" });
 });

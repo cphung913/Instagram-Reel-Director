@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { ActionForm } from "@/components/action-form";
+import { ActionForm, SavedText } from "@/components/action-form";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
 import { listIdeas } from "@/server/ideas";
@@ -32,7 +32,8 @@ export default async function IdeasPage() {
                   <input type="hidden" name="idea" value={idea.id} />
                   <label>
                     Why? (optional)
-                    <input name="reason" maxLength={1000} autoComplete="off" />
+                    {/* Not an input, where Enter would press Accept. */}
+                    <textarea name="reason" rows={1} maxLength={1000} />
                   </label>
                   <div className="row">
                     <button className="button" name="decision" value="accepted">
@@ -63,7 +64,7 @@ export default async function IdeasPage() {
         >
           <label>
             What&apos;s the reel about?
-            <textarea name="hook" rows={2} required maxLength={1000} />
+            <SavedText name="hook" rows={2} required maxLength={1000} saved="" />
           </label>
           <div className="row">
             <button className="button" name="next" value="write">

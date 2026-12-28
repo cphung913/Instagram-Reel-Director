@@ -9,7 +9,7 @@ function form(name: string, value: string) {
 }
 
 test("text is trimmed, limited, and keeps the line breaks that were typed", () => {
-  expect(text(form("note", "  one\r\ntwo  "), "note")).toBe("one\ntwo");
+  expect(text(form("note", "  one\r\ntwo\0  "), "note")).toBe("one\ntwo");
   expect(text(new FormData(), "note")).toBe("");
   expect(() => text(form("note", "x".repeat(11)), "note", 10)).toThrow("under 10 characters");
 });

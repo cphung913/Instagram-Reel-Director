@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { UserError } from "@/server/errors";
+import { logError } from "@/server/log";
 import type { CreatorContext, Writer } from "./types";
 
 const MODEL = "claude-opus-5-6";
@@ -46,7 +47,9 @@ const scriptSchema = z.object({
   parts: z.array(partSchema),
 });
 
-const data = (value: unknown) => `<data>\n${JSON.stringify(value, null, 1)}\n</data>`;
+/** `<` is written as an escape, so nothing inside can close the block early. */
+const data = (value: unknown) =>
+  `<data>\n${JSON.stringify(value, null, 1).replaceAll("<", "\\u003c")}\n</data>`;
 
 export function claudeWriter(client: Anthropic): Writer {
   async function ask<Schema extends z.ZodType>(
@@ -55,7 +58,7 @@ export function claudeWriter(client: Anthropic): Writer {
   ): Promise<z.output<Schema>> {
     let message;
     try {
-      message = await client.beta.messages.parse({
+      message = await client.beta.messages.create({
         model: MODEL,
         max_tokens: 16_000,
         betas: ["server-side-fallback-2026-07-01"],
@@ -76,9 +79,15 @@ export function claudeWriter(client: Anthropic): Writer {
     }
     if (message.stop_reason === "refusal")
       throw new UserError("Claude declined to write about this. Try wording it differently.");
-    if (message.stop_reason !== "end_turn" || !message.parsed_output)
-      throw new Error(`No usable answer from Claude: ${message.stop_reason}`);
-    return message.parsed_output as z.output<Schema>;
+    // Read only now, because an answer that stopped early is often half a JSON object.
+    try {
+      if (message.stop_reason !== "end_turn") throw new Error(`Stopped: ${message.stop_reason}`);
+      const text = message.content.map((block) => (block.type === "text" ? block.text : ""));
+      return schema.parse(JSON.parse(text.join("")));
+    } catch (error) {
+      logError("Unusable answer from Claude", error);
+      throw new UserError("Claude's answer couldn't be used. Please try again.");
+    }
   }
 
   return {

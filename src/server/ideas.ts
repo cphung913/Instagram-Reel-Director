@@ -2,6 +2,7 @@ import { and, desc, eq, ne } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { ideas, profiles, scriptEdits, type Idea } from "@/db/schema";
 import { UserError } from "./errors";
+import { oneAtATime } from "./one-at-a-time";
 import { getPastReels, getProfile } from "./profiles";
 import type { CreatorContext, Writer } from "./writer";
 
@@ -52,13 +53,17 @@ export async function creatorContext(db: Db, userId: string): Promise<CreatorCon
   };
 }
 
-export async function suggestIdeas(db: Db, userId: string, writer: Writer) {
+export const suggestIdeas = (db: Db, userId: string, writer: Writer) =>
+  oneAtATime(db, userId, () => suggest(db, userId, writer));
+
+async function suggest(db: Db, userId: string, writer: Writer) {
   const context = await creatorContext(db, userId);
   if (context.undecidedHooks.length >= MAX_UNDECIDED)
     throw new UserError(
       "Accept or reject some of these first, so the next ideas can learn from it.",
     );
-  const { tasteSummary, ideas: suggested } = await writer.suggestIdeas(context, BATCH);
+  const { ideas: suggested, ...answer } = await writer.suggestIdeas(context, BATCH);
+  const tasteSummary = answer.tasteSummary.trim();
   if (!suggested.length) throw new UserError("No new ideas came back. Please try again.");
 
   await db.transaction(async (tx) => {

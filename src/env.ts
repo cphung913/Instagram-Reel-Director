@@ -26,6 +26,11 @@ const schema = z
   .superRefine((env, ctx) => {
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
+    if (env.RAILWAY_ENVIRONMENT_NAME) {
+      if (!env.APP_URL.startsWith("https://")) issue("APP_URL", "must start with https://");
+      for (const key of ["SESSION_SECRET", "TOKEN_ENCRYPTION_KEY"] as const)
+        if (env[key].includes("change-me")) issue(key, "is still the example value");
+    }
     if (env.FAKE_SERVICES) {
       // Fake sign-in lets anyone in, so it must never reach a deployed app.
       if (env.RAILWAY_ENVIRONMENT_NAME)
