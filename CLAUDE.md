@@ -22,6 +22,8 @@ A website that takes one creator from a reel idea to a finished vertical video.
 - This repository is public. No secrets, personal details or real clips in code, tests or fixtures.
 - Work on a branch and open a pull request; `main` only changes through one. Keep each pull request
   to one piece of work.
+- No pull request merges before an agent reviewer approves its latest commit. See
+  `.github/review/README.md`. Never approve a change you wrote yourself without a fresh reviewer.
 - New behaviour comes with a test that fails without it. Never skip or loosen a test to get green.
 - Anything read or written for a user is looked up by that user's ID, never by its own ID alone.
 - Instagram tokens are stored encrypted, and never logged, sent to the browser or put in an error.
