@@ -1,0 +1,46 @@
+# Deploying to Railway
+
+`main` deploys itself. After a merge:
+
+1. CI runs again on `main`. Railway waits for it and skips the deploy if anything fails.
+2. Railway builds the `Dockerfile` and applies database migrations. A failed migration stops here.
+3. The new version takes over only once `/api/health` answers, which needs valid settings and a
+   working database. Until then the old one keeps running.
+4. "Verify deploy" checks the live site: it runs this commit, and sign-in leads to Instagram.
+
+To undo a release, choose "Rollback" on an earlier deployment in Railway, or revert the pull request.
+Migrations are not undone, which is why each must also work with the version before it.
+
+## Set up once
+
+1. Install the [Railway CLI](https://docs.railway.com/cli), then create the project from this folder:
+
+   ```sh
+   railway login
+   railway init --name reel-director
+   railway config apply
+   ```
+
+   This reads [.railway/railway.ts](../.railway/railway.ts). Railway may ask you to give its GitHub
+   app access to this repository. The first deploy fails its health check until step 3 is done.
+
+2. In Railway, open the `web` service, then Settings, Networking, and choose "Generate Domain".
+3. Under Variables, fill in:
+
+   | Variable                                   | Value                                                              |
+   | ------------------------------------------ | ------------------------------------------------------------------ |
+   | `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`   | Two different results of `openssl rand -hex 32`                    |
+   | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | From the Meta app, under Instagram, API setup with Instagram login |
+   | `ALLOWED_INSTAGRAM_IDS`                    | Leave out for now                                                  |
+
+4. In the Meta app's business login settings, add this redirect address, with your own domain:
+   `https://YOUR-DOMAIN/api/auth/instagram/callback`
+5. In GitHub, under Settings, Secrets and variables, Actions, Variables, set `APP_URL` to
+   `https://YOUR-DOMAIN`. This turns on "Verify deploy".
+6. Open the site and continue with Instagram. It turns you away and shows your account ID. Put that
+   in `ALLOWED_INSTAGRAM_IDS`, let it redeploy, and sign in again.
+
+Changing `TOKEN_ENCRYPTION_KEY` later makes saved Instagram access unreadable, so everyone has to
+sign in again.
+
+After a change to `.railway/railway.ts` is merged, run `railway config apply` again.

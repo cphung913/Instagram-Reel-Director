@@ -76,6 +76,42 @@ jobs:
             test-results
           retention-days: 7
 
+  image:
+    name: Production image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: reel, POSTGRES_PASSWORD: reel, POSTGRES_DB: reel_dev }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      SMOKE_URL: http://localhost:3000
+      SMOKE_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: docker build --tag reel-director .
+      - name: Migrate and start it the way Railway does
+        run: |
+          cat > "$RUNNER_TEMP/app.env" <<EOF
+          DATABASE_URL=postgres://reel:reel@localhost:5432/reel_dev
+          APP_URL=$SMOKE_URL
+          SESSION_SECRET=continuous-integration-session-secret
+          TOKEN_ENCRYPTION_KEY=continuous-integration-encryption-key
+          INSTAGRAM_APP_ID=1
+          INSTAGRAM_APP_SECRET=not-a-real-secret
+          RAILWAY_GIT_COMMIT_SHA=$SMOKE_COMMIT
+          EOF
+          run=(docker run --network host --env-file "$RUNNER_TEMP/app.env")
+          "${run[@]}" --rm reel-director node_modules/.bin/tsx src/db/migrate.ts
+          "${run[@]}" --detach --name web reel-director
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:smoke
+      - if: ${{ failure() }}
+        run: docker logs web
+
   dependencies:
     name: Dependency audit
     runs-on: ubuntu-latest
@@ -89,7 +125,7 @@ jobs:
   passed:
     name: CI passed
     if: always()
-    needs: [static, unit, e2e, dependencies]
+    needs: [static, unit, e2e, image, dependencies]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
