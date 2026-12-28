@@ -13,7 +13,7 @@ Two agents can also run on GitHub, when asked. They need the optional setup belo
 
 - Mention `@claude` in an issue or pull request to ask a question or request a change.
 - Add the `autofix` label to a pull request to let Claude fix failing CI. It stops after two
-  attempts in a row.
+  attempts in a row. Add it before CI finishes, or re-run the failed CI afterwards.
 
 Dependabot opens weekly update pull requests. They need an agent review like any other.
 
@@ -21,7 +21,7 @@ Dependabot opens weekly update pull requests. They need an agent review like any
 
 **Branch rules.** In Settings, Rules, Rulesets, choose "Import a ruleset" and pick
 [.github/ruleset-main.json](../.github/ruleset-main.json). `main` then changes only through a pull
-request that passed CI and the agent review.
+request that passed CI and the agent review, with every review thread resolved.
 
 Only for `@claude` and `autofix`:
 
