@@ -28,11 +28,12 @@ Migrations are not undone, which is why each must also work with the version bef
 2. In Railway, open the `web` service, then Settings, Networking, and choose "Generate Domain".
 3. Under Variables, fill in:
 
-   | Variable                                   | Value                                                              |
-   | ------------------------------------------ | ------------------------------------------------------------------ |
-   | `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`   | Two different results of `openssl rand -hex 32`                    |
-   | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | From the Meta app, under Instagram, API setup with Instagram login |
-   | `ALLOWED_INSTAGRAM_IDS`                    | Leave out for now                                                  |
+   | Variable                                   | Value                                                                                                        |
+   | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+   | `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`   | Two different results of `openssl rand -hex 32`                                                              |
+   | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | From the Meta app, under Instagram, API setup with Instagram login                                           |
+   | `ANTHROPIC_API_KEY`                        | From the [Claude Console](https://platform.claude.com/settings/keys). Set a monthly spending limit there too |
+   | `ALLOWED_INSTAGRAM_IDS`                    | Leave out for now                                                                                            |
 
    Railway keeps changes to variables waiting. Press "Deploy" and wait until the deployment is
    active.
@@ -48,3 +49,6 @@ Changing `TOKEN_ENCRYPTION_KEY` later makes saved Instagram access unreadable, s
 sign in again.
 
 After a change to `.railway/railway.ts` is merged, run `railway config apply` again.
+
+When a release needs a new variable, add it in Railway before merging. Without it the new version fails
+its health check and the old one keeps running.

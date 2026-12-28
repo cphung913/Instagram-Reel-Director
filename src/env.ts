@@ -20,6 +20,7 @@ const schema = z
     ),
     INSTAGRAM_APP_ID: optional,
     INSTAGRAM_APP_SECRET: optional,
+    ANTHROPIC_API_KEY: optional,
     RAILWAY_ENVIRONMENT_NAME: optional,
   })
   .superRefine((env, ctx) => {
@@ -36,7 +37,7 @@ const schema = z
         issue("FAKE_SERVICES", "cannot be used on a deployed environment");
       return;
     }
-    for (const key of ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"] as const)
+    for (const key of ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET", "ANTHROPIC_API_KEY"] as const)
       if (!env[key]) issue(key, "is required unless FAKE_SERVICES=true");
   });
 

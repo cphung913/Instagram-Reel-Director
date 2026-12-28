@@ -7,7 +7,12 @@ const base = {
   SESSION_SECRET: "s".repeat(32),
   TOKEN_ENCRYPTION_KEY: "k".repeat(32),
 };
-const live = { ...base, INSTAGRAM_APP_ID: "1", INSTAGRAM_APP_SECRET: "secret" };
+const live = {
+  ...base,
+  INSTAGRAM_APP_ID: "1",
+  INSTAGRAM_APP_SECRET: "secret",
+  ANTHROPIC_API_KEY: "key",
+};
 
 test("reads a live setup", () => {
   const env = parseEnv({ ...live, ALLOWED_INSTAGRAM_IDS: "12, 34," });
@@ -17,7 +22,9 @@ test("reads a live setup", () => {
 });
 
 test("names what is missing", () => {
-  expect(() => parseEnv(base)).toThrow(/INSTAGRAM_APP_ID.*\n.*INSTAGRAM_APP_SECRET/);
+  expect(() => parseEnv(base)).toThrow(
+    /INSTAGRAM_APP_ID.*\n.*INSTAGRAM_APP_SECRET.*\n.*ANTHROPIC_API_KEY/,
+  );
 });
 
 test("an empty allow list lets nobody in", () => {

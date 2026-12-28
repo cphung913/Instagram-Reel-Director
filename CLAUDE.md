@@ -13,8 +13,8 @@ A website that takes one creator from a reel idea to a finished vertical video.
 ## Layout
 
 - `src/app` pages and routes, kept thin. `src/server` the logic, taking the database as an argument.
-- `src/server/instagram` an interface with a live and a fake version. `FAKE_SERVICES=true` picks the
-  fake one, which can't run on a deployed environment.
+- `src/server/instagram` and `src/server/writer` (Claude) are interfaces with a live and a fake
+  version. `FAKE_SERVICES=true` picks the fakes, which can't run on a deployed environment.
 - `src/env.ts` every setting, checked at startup.
 
 ## Rules

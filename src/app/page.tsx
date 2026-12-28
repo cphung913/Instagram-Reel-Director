@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { currentUser } from "@/server/session";
 
 const problems: Record<string, string> = {
@@ -8,18 +9,7 @@ const problems: Record<string, string> = {
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const user = await currentUser();
-  if (user)
-    return (
-      <main className="welcome">
-        <h1>Reel Director</h1>
-        <p>
-          Signed in as <strong>@{user.username}</strong>. Reel ideas are coming next.
-        </p>
-        <form action="/api/auth/sign-out" method="post">
-          <button className="button quiet">Sign out</button>
-        </form>
-      </main>
-    );
+  if (user) redirect("/ideas");
 
   const { problem, account } = await searchParams;
   const accountId = typeof account === "string" && /^\d{1,30}$/.test(account) ? account : null;
