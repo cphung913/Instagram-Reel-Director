@@ -8,7 +8,6 @@ const HEIGHT = 1920;
 export const FORMAT = [
   ...["-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-profile:v", "high"],
   ...["-pix_fmt", "yuv420p", "-r", "30", "-g", "60", "-video_track_timescale", "30000"],
-  ...["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"],
   ...["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"],
   // Leaves out names and locations the phone stored in the original.
   ...["-map_metadata", "-1", "-map_chapters", "-1", "-movflags", "+faststart", "-f", "mp4"],
@@ -30,7 +29,8 @@ export async function convert(input: string, output: string, clip: Measured) {
     `crop=${WIDTH}:${HEIGHT}`,
     "fps=30",
     ...colour,
-    "format=yuv420p,setsar=1",
+    // Newer versions of ffmpeg label the file with what the picture says, not with options.
+    "format=yuv420p,setsar=1,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709",
   ].join(",");
   await run("ffmpeg", [
     ...["-y", "-nostats", "-loglevel", "error", ...upload(input)],

@@ -49,8 +49,9 @@ test("a deployed app needs a complete bucket", () => {
 test("a deployed app needs https and its own secrets", () => {
   const deployed = { ...live, RAILWAY_ENVIRONMENT_NAME: "production" };
   expect(() => parseEnv({ ...deployed, APP_URL: "http://reels.example" })).toThrow("https");
-  const example = "local-only-session-secret-change-me";
-  expect(() => parseEnv({ ...deployed, SESSION_SECRET: example })).toThrow("example value");
+  const example = "local-only-secret-value-change-me";
+  for (const key of ["SESSION_SECRET", "TOKEN_ENCRYPTION_KEY"])
+    expect(() => parseEnv({ ...deployed, [key]: example })).toThrow(`${key} is still the example`);
 });
 
 test("the worker needs only its files and database", () => {

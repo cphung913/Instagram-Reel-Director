@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ActionForm, SavedInput, SavedText } from "@/components/action-form";
+import { ActionForm, SavedInput, SavedText, SavedVersion } from "@/components/action-form";
 import { ReelSteps } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
@@ -103,7 +103,7 @@ function PartEditor({ part, index, last, takes }: PartProps) {
         pending="Working on it. A rewrite can take a minute."
       >
         <input type="hidden" name="part" value={part.id} />
-        <input type="hidden" name="version" value={version} />
+        <SavedVersion name="version" saved={version} />
         <label>
           Say
           <SavedText name="words" rows={2} maxLength={MAX_LENGTH.words} saved={words} />

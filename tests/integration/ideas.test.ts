@@ -103,7 +103,7 @@ test("a claim left behind by a crash runs out", async () => {
   await expect(suggestIdeas(db, id, fakeWriter)).rejects.toThrow("Still working");
   await db
     .update(users)
-    .set({ busySince: minutesAgo(7) })
+    .set({ busySince: minutesAgo(11) })
     .where(eq(users.id, id));
   await suggestIdeas(db, id, fakeWriter);
 });

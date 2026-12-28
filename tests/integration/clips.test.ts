@@ -1,13 +1,16 @@
-import { writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
+import { MAX_CLIP_BYTES, PIECE_BYTES, pieceSizes } from "@/clip-size";
 import { connect } from "@/db/client";
 import { clips } from "@/db/schema";
 import {
-  addClip,
+  addPiece,
   chooseClip,
+  finishUpload,
   getClip,
   listClips,
   processClip,
@@ -30,6 +33,21 @@ beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => {}));
 const good = await makeClip();
 const silent = await makeClip({ sound: null });
 
+type Services = Parameters<typeof finishUpload>[1];
+
+/** What the page does with a chosen file. */
+async function upload(services: Services, userId: string, partId: string, file: string) {
+  const clipId = randomUUID();
+  const content = await readFile(file);
+  for (const [i, size] of pieceSizes(content.length).entries()) {
+    const piece = content.subarray(i * PIECE_BYTES, i * PIECE_BYTES + size);
+    const body = Readable.from([piece]);
+    await addPiece(db, services.storage, userId, { partId, clipId }, i, body);
+  }
+  await finishUpload(db, services, userId, { partId, clipId, bytes: content.length });
+  return clipId;
+}
+
 async function start() {
   const { id: userId } = await createUser(db);
   const reelId = await createReel(db, userId, await addTypedIdea(db, userId, "Hook"), fakeWriter);
@@ -37,8 +55,7 @@ async function start() {
   const queue = recordingQueue();
   const parts = async () => (await getReel(db, userId, reelId))!.parts;
   const part = (await parts())[0]!;
-  const add = (file = good, partId = part.id) =>
-    addClip(db, { storage, queue }, userId, partId, read(file));
+  const add = (file = good, partId = part.id) => upload({ storage, queue }, userId, partId, file);
   const film = async (file = good, partId = part.id) => {
     const id = await add(file, partId);
     await process(id);
@@ -62,7 +79,7 @@ test("a good take is queued, converted, kept with its original and chosen", asyn
   expect(await listReels(db, userId)).toMatchObject([{ step: "film" }]);
 
   const files = await storage.files();
-  expect(files.map((file) => path.basename(file)).sort()).toEqual(["original", "video.mp4"]);
+  expect(files.map((file) => path.basename(file)).sort()).toEqual(["000", "video.mp4"]);
   const { video, audio } = await inspect(files.find((file) => file.endsWith(".mp4"))!);
   expect(video).toMatchObject({ width: 1080, height: 1920, avg_frame_rate: "30/1" });
   expect(audio).toMatchObject({ codec_name: "aac", sample_rate: "48000", channels: 2 });
@@ -130,7 +147,7 @@ test("a take stuck for an hour can be tried again", async () => {
 test("a take that can't be queued says so instead of waiting forever", async () => {
   const { userId, part, storage, clip } = await start();
   const queue = { send: () => Promise.reject(new Error("no connection")) };
-  const id = await addClip(db, { storage, queue }, userId, part.id, read(good));
+  const id = await upload({ storage, queue }, userId, part.id, good);
   expect((await clip(id)).status).toBe("failed");
 });
 
@@ -142,7 +159,11 @@ test("an upload that breaks off leaves nothing behind", async () => {
       throw new Error("connection lost");
     })(),
   );
-  await expect(addClip(db, { storage, queue }, userId, part.id, broken)).rejects.toThrow("lost");
+  const piece = { partId: part.id, clipId: randomUUID() };
+  await expect(addPiece(db, storage, userId, piece, 0, broken)).rejects.toThrow("lost");
+  await expect(
+    finishUpload(db, { storage, queue }, userId, { ...piece, bytes: 5 }),
+  ).rejects.toThrow("didn't arrive");
   expect(await listClips(db, [part.id])).toEqual([]);
   expect(await storage.files()).toEqual([]);
 });
@@ -154,9 +175,11 @@ test("nobody can add to, see or change someone else's takes", async () => {
   expect(await getClip(db, stranger, id)).toBeNull();
   await expect(chooseClip(db, stranger, id)).rejects.toThrow("isn't ready");
   await expect(retryClip(db, queue, stranger, id)).rejects.toThrow("no longer exists");
-  await expect(addClip(db, { storage, queue }, stranger, part.id, read(good))).rejects.toThrow(
-    "no longer exists",
-  );
+  const services = { storage, queue };
+  await expect(upload(services, stranger, part.id, good)).rejects.toThrow("no longer exists");
+  await expect(
+    finishUpload(db, services, stranger, { partId: part.id, clipId: randomUUID(), bytes: 1 }),
+  ).rejects.toThrow("no longer exists");
 });
 
 test("deleting a part needs the user to know about its takes, and removes their files", async () => {
@@ -232,5 +255,62 @@ test("a reel's files go even when its ID is sent in capitals", async () => {
   const { userId, reelId, storage, film } = await start();
   await film();
   await deleteReel(db, storage, userId, reelId.toUpperCase());
+  expect(await storage.files()).toEqual([]);
+});
+
+test("a clip larger than one piece is put back together", async () => {
+  const { storage, add, process, clip } = await start();
+  // An MP4 may carry filler, which makes this one as large as three pieces.
+  const filler = Buffer.alloc(PIECE_BYTES * 2);
+  filler.writeUInt32BE(filler.length);
+  filler.write("free", 4);
+  const large = path.join(path.dirname(good), "large.mp4");
+  const content = Buffer.concat([await readFile(good), filler]);
+  await writeFile(large, content);
+  const id = await add(large);
+  const stored = (await storage.files()).sort();
+  expect(stored.map((file) => path.basename(file))).toEqual(["000", "001", "002"]);
+  expect(content.equals(Buffer.concat(await Promise.all(stored.map((f) => readFile(f)))))).toBe(
+    true,
+  );
+  await process(id);
+  expect(await clip(id)).toMatchObject({ status: "ready", seconds: 1 });
+});
+
+test("finishing twice makes one take, which can't be changed afterwards", async () => {
+  const { userId, part, storage, queue, add } = await start();
+  const clipId = await add();
+  const take = { partId: part.id, clipId };
+  await finishUpload(db, { storage, queue }, userId, { ...take, bytes: 1 });
+  expect(queue.jobs).toHaveLength(1);
+  expect(await listClips(db, [part.id])).toHaveLength(1);
+  await expect(addPiece(db, storage, userId, take, 0, read(silent))).rejects.toThrow("already");
+});
+
+test("pieces past the size limit are refused", async () => {
+  const { userId, part, storage, queue } = await start();
+  const take = { partId: part.id, clipId: randomUUID() };
+  const last = pieceSizes(MAX_CLIP_BYTES).length;
+  for (const piece of [last, -1, 0.5, NaN])
+    await expect(addPiece(db, storage, userId, take, piece, read(good))).rejects.toThrow(
+      "isn't expected",
+    );
+  await expect(
+    finishUpload(db, { storage, queue }, userId, { ...take, bytes: MAX_CLIP_BYTES + 1 }),
+  ).rejects.toThrow("over 500 MB");
+  expect(await storage.files()).toEqual([]);
+});
+
+test("a part deleted during an upload leaves no files", async () => {
+  const { userId, reelId, part, storage } = await start();
+  const slow = {
+    ...storage,
+    put: async (...args: Parameters<typeof storage.put>) => {
+      await deleteReel(db, storage, userId, reelId);
+      await storage.put(...args);
+    },
+  };
+  const take = { partId: part.id, clipId: randomUUID() };
+  await expect(addPiece(db, slow, userId, take, 0, read(good))).rejects.toThrow("no longer exists");
   expect(await storage.files()).toEqual([]);
 });

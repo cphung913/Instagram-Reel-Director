@@ -86,3 +86,12 @@ test("a caption can't close the block that marks it as data", async () => {
   await writer.draftProfile([{ caption, postedAt: new Date(), results: {} }]);
   expect(sent().messages[0].content.match(/<\/data>/g)).toHaveLength(1);
 });
+
+test("private text in a broken answer stays out of the logs", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  await expect(answering(200, message("Private words")).writer.draftProfile([])).rejects.toThrow(
+    "couldn't be used",
+  );
+  expect(log.mock.lastCall!.join(" ")).toContain("Not JSON");
+  expect(log.mock.lastCall!.join(" ")).not.toContain("Private");
+});

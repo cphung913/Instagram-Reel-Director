@@ -17,4 +17,4 @@ COPY . .
 COPY --from=build --chown=node:node /app/.next ./.next
 USER node
 EXPOSE 3000
-CMD ["node", "server.mjs"]
+CMD ["node_modules/.bin/next", "start"]

@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { pastReels, profiles, users, type Profile, type User } from "@/db/schema";
+import { pastReels, profiles, users, type PastReelRow, type Profile, type User } from "@/db/schema";
 import { decrypt } from "./crypto";
 import { UserError } from "./errors";
 import { logError } from "./log";
@@ -24,6 +24,13 @@ export const getPastReels = (db: Db, userId: string) =>
     orderBy: desc(pastReels.postedAt),
     limit: REELS_READ,
   });
+
+/** The part of a past reel that Claude is given. */
+export const aboutReel = ({ caption, postedAt, results }: PastReelRow) => ({
+  caption,
+  postedAt,
+  results,
+});
 
 /** Reads recent reels, then drafts a profile unless the user has already confirmed one. */
 export async function importPastReels(
@@ -64,7 +71,9 @@ async function readAndDraft(
     });
 
   if (!(await getProfile(db, user.id)).confirmed) {
-    const draft = await services.writer.draftProfile(await getPastReels(db, user.id));
+    const draft = await services.writer.draftProfile(
+      (await getPastReels(db, user.id)).map(aboutReel),
+    );
     // Checked again here, in case the user confirmed their own words meanwhile.
     await db
       .update(profiles)

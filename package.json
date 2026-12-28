@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "node server.mjs",
+    "start": "next start",
     "worker": "tsx --env-file-if-exists=.env src/worker.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

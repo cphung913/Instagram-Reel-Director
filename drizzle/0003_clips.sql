@@ -3,6 +3,7 @@ CREATE TABLE "clips" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"part_id" uuid NOT NULL,
 	"folder" text NOT NULL,
+	"pieces" integer NOT NULL,
 	"status" "clip_status" DEFAULT 'processing' NOT NULL,
 	"error" text,
 	"problems" jsonb DEFAULT '[]'::jsonb NOT NULL,

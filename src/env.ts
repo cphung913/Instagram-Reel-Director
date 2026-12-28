@@ -52,7 +52,6 @@ const schema = z
     INSTAGRAM_APP_ID: optional,
     INSTAGRAM_APP_SECRET: optional,
     ANTHROPIC_API_KEY: optional,
-    MAX_UPLOAD_MB: z.coerce.number().positive().default(500),
   })
   .superRefine((env, ctx) => {
     const issue = (path: string, message: string) =>

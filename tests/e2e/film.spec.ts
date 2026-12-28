@@ -8,6 +8,8 @@ test("takes are checked, chosen, and noticed when the script changes", async ({ 
   const part = page.getByRole("main").locator("ol > li").first();
   await expect(page.getByText("0 of 3 parts have a take to use.")).toBeVisible();
 
+  // The first piece is lost on the way and sent again.
+  await page.route("**/clips/*?piece=0", (route) => route.abort(), { times: 1 });
   await part.getByLabel("Add a take").setInputFiles(await makeClip());
   await expect(part.getByText("Good to use")).toBeVisible({ timeout: 20_000 });
   await expect(part.getByText("In the reel")).toBeVisible();
@@ -49,7 +51,10 @@ test("a take plays only for its owner", async ({ page, request }) => {
   expect(mine.status()).toBe(206);
   expect((await mine.body()).length).toBe(100);
   expect((await request.get(address)).status()).toBe(404);
-  const upload = await request.put(`/api/parts/${crypto.randomUUID()}/clips`, { data: "x" });
+  const upload = await request.put(
+    `/api/parts/${crypto.randomUUID()}/clips/${crypto.randomUUID()}?piece=0`,
+    { data: "x" },
+  );
   expect(upload.status()).toBe(401);
 });
 

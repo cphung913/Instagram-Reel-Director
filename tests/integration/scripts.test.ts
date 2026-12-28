@@ -59,6 +59,12 @@ test("a script with odd lengths is brought within limits, and an empty one refus
   await expect(createReel(db, id, idea, answer([]))).rejects.toThrow("No script came back");
   const reel = await getReel(db, id, await createReel(db, id, idea, answer([0, 500, 4.6])));
   expect(reel!.reel.title).toBe("Hook");
+  const wordy = {
+    ...fakeWriter,
+    writeScript: async () => ({ title: "t".repeat(900), parts: [text] }),
+  };
+  const long = await getReel(db, id, await createReel(db, id, idea, wordy));
+  expect(long!.reel.title).toHaveLength(200);
   expect(reel!.parts.map((part) => part.targetSeconds)).toEqual([1, 90, 5]);
 });
 

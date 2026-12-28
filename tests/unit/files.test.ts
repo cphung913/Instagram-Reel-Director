@@ -55,11 +55,15 @@ const upload = (body: BodyInit | null, headers = {}) =>
 
 test("an upload stops at the size limit even when its headers lie", async () => {
   const megabyte = new Uint8Array(1024 * 1024);
-  expect(await buffer(limitedBody(upload(megabyte), 1))).toHaveLength(megabyte.length);
-  await expect(buffer(limitedBody(upload(new Uint8Array(megabyte.length + 1)), 1))).rejects.toThrow(
-    "over 1 MB",
+  expect(await buffer(limitedBody(upload(megabyte), megabyte.length))).toHaveLength(
+    megabyte.length,
   );
-  expect(() => limitedBody(upload("x", { "content-length": "2000000" }), 1)).toThrow("over 1 MB");
+  await expect(
+    buffer(limitedBody(upload(new Uint8Array(megabyte.length + 1)), megabyte.length)),
+  ).rejects.toThrow("too large");
+  expect(() => limitedBody(upload("x", { "content-length": "2000000" }), 1000)).toThrow(
+    "too large",
+  );
   expect(() => limitedBody(upload(null), 1)).toThrow("empty");
 });
 

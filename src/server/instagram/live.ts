@@ -51,18 +51,28 @@ const insight = z.object({
 
 export class InstagramError extends Error {}
 
-type Config = { appId: string; appSecret: string; appUrl: string; fetch?: typeof fetch };
+type Config = {
+  appId: string;
+  appSecret: string;
+  appUrl: string;
+  fetch?: typeof fetch;
+  readingMs?: number;
+};
 
 export function liveInstagram(config: Config): Instagram {
   const send = config.fetch ?? fetch;
+  /** For all of someone's reels together. What was read by then is used. */
+  const readingMs = config.readingMs ?? 3 * 60 * 1000;
   const redirectUri = `${config.appUrl}/api/auth/instagram/callback`;
 
   async function call<T>(schema: z.ZodType<T>, url: string, init?: RequestInit): Promise<T> {
     // Messages name only the path: the query string can carry tokens.
     const where = new URL(url).pathname;
+    const limits = [AbortSignal.timeout(30_000), init?.signal].filter((limit) => !!limit);
+    const signal = AbortSignal.any(limits);
     let response: Response;
     try {
-      response = await send(url, { ...init, signal: AbortSignal.timeout(30_000) });
+      response = await send(url, { ...init, signal });
     } catch {
       throw new InstagramError(`Instagram did not answer (${where})`);
     }
@@ -72,8 +82,12 @@ export function liveInstagram(config: Config): Instagram {
     return parsed.data;
   }
 
-  const get = <T>(schema: z.ZodType<T>, path: string, params: Record<string, string>) =>
-    call(schema, `${GRAPH}/${path}?${new URLSearchParams(params)}`);
+  const get = <T>(
+    schema: z.ZodType<T>,
+    path: string,
+    params: Record<string, string>,
+    signal?: AbortSignal,
+  ) => call(schema, `${GRAPH}/${path}?${new URLSearchParams(params)}`, { signal });
 
   /** Asked for one at a time, so a refused field can't hide the rest. */
   async function optional<T>(request: Promise<T>): Promise<T | undefined> {
@@ -130,13 +144,15 @@ export function liveInstagram(config: Config): Instagram {
     },
 
     async recentReels(accessToken, limit) {
+      const deadline = AbortSignal.timeout(readingMs);
+      const read = <T>(schema: z.ZodType<T>, path: string, params: Record<string, string>) =>
+        get(schema, path, { ...params, access_token: accessToken }, deadline);
       const videos: z.output<typeof media>["data"] = [];
       let after: string | undefined;
       for (let page = 0; page < 10 && videos.length < limit; page++) {
-        const answer = await get(media, `${VERSION}/me/media`, {
+        const answer = await read(media, `${VERSION}/me/media`, {
           fields: "id,media_type,permalink,timestamp",
           limit: "50",
-          access_token: accessToken,
           ...(after && { after }),
         });
         videos.push(...answer.data.filter((m) => m.media_type === "VIDEO"));
@@ -147,16 +163,14 @@ export function liveInstagram(config: Config): Instagram {
       const describe = async (video: (typeof videos)[number]): Promise<PastReel> => {
         const [caption, ...values] = await Promise.all([
           optional(
-            get(z.object({ caption: z.string().optional() }), `${VERSION}/${video.id}`, {
+            read(z.object({ caption: z.string().optional() }), `${VERSION}/${video.id}`, {
               fields: "caption",
-              access_token: accessToken,
             }),
           ),
           ...METRICS.map((metric) =>
             optional(
-              get(insight, `${VERSION}/${video.id}/insights`, {
+              read(insight, `${VERSION}/${video.id}/insights`, {
                 metric,
-                access_token: accessToken,
               }),
             ),
           ),

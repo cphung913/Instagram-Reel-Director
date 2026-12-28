@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,6 +5,7 @@ import path from "node:path";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { MAX_CLIP_BYTES, MAX_CLIP_MB, pieceSizes } from "@/clip-size";
 import type { Db } from "@/db/client";
 import { clips, parts, reels, type Clip } from "@/db/schema";
 import { checkClip } from "@/media/checks";
@@ -17,7 +17,8 @@ import { changePart } from "./scripts";
 import { folders } from "./storage/keys";
 import type { Storage } from "./storage/types";
 
-export const originalKey = (clip: Pick<Clip, "folder">) => `${clip.folder}/original`;
+const pieceKey = (clip: Pick<Clip, "folder">, piece: number) =>
+  `${clip.folder}/original/${String(piece).padStart(3, "0")}`;
 export const videoKey = (clip: Pick<Clip, "folder">) => `${clip.folder}/video.mp4`;
 
 export const listClips = (db: Db, partIds: string[]) =>
@@ -41,36 +42,76 @@ export async function getClip(db: Db, userId: string, clipId: string): Promise<C
   return row?.clip ?? null;
 }
 
-/** Stores an upload as a new take of a part and queues it for processing. */
-export async function addClip(
-  db: Db,
-  { storage, queue }: { storage: Storage; queue: Queue },
-  userId: string,
-  partId: string,
-  upload: Readable,
-): Promise<string> {
+async function partToFilm(db: Db, userId: string, partId: string) {
   const [part] = await db
-    .select({ reelId: parts.reelId, words: parts.words, shot: parts.shot })
+    .select({ id: parts.id, reelId: parts.reelId, words: parts.words, shot: parts.shot })
     .from(parts)
     .innerJoin(reels, eq(parts.reelId, reels.id))
     .where(and(eq(parts.id, partId), eq(reels.userId, userId)));
   if (!part) throw new UserError("That part no longer exists.");
+  return part;
+}
 
-  const id = randomUUID();
-  const folder = `${folders.part(userId, part.reelId, partId)}/${id}`;
-  await storage.put(originalKey({ folder }), upload, "application/octet-stream");
+type Upload = { partId: string; clipId: string };
+const uploadFolder = (userId: string, part: { id: string; reelId: string }, clipId: string) =>
+  `${folders.part(userId, part.reelId, part.id)}/${clipId.toLowerCase()}`;
+
+/** Stores one piece of an upload. Nothing shows on the page until `finishUpload`. */
+export async function addPiece(
+  db: Db,
+  storage: Storage,
+  userId: string,
+  { partId, clipId }: Upload,
+  piece: number,
+  body: Readable,
+) {
+  if (!Number.isInteger(piece) || piece < 0 || piece >= pieceSizes(MAX_CLIP_BYTES).length)
+    throw new UserError("That piece of the clip isn't expected.");
+  const folder = uploadFolder(userId, await partToFilm(db, userId, partId), clipId);
+  if (await getClip(db, userId, clipId)) throw new UserError("That take is already uploaded.");
+  await storage.put(pieceKey({ folder }, piece), body, "application/octet-stream");
+  await orForget(storage, folder, partToFilm(db, userId, partId));
+}
+
+/** Turns uploaded pieces into a new take and queues it. Safe to repeat if the answer got lost. */
+export async function finishUpload(
+  db: Db,
+  { storage, queue }: { storage: Storage; queue: Queue },
+  userId: string,
+  { partId, clipId, bytes }: Upload & { bytes: number },
+) {
+  if (await getClip(db, userId, clipId)) return;
+  if (bytes > MAX_CLIP_BYTES)
+    throw new UserError(`That file is over ${MAX_CLIP_MB} MB. Film a shorter take or in 1080p.`);
+  const { words, shot, ...part } = await partToFilm(db, userId, partId);
+  const folder = uploadFolder(userId, part, clipId);
+  const expected = pieceSizes(bytes);
+  const stored = await Promise.all(expected.map((_, i) => storage.size(pieceKey({ folder }, i))));
+  if (!expected.length || expected.some((size, i) => size !== stored[i]))
+    throw new UserError("Part of the clip didn't arrive. Please choose it again.");
+
+  const added = await orForget(
+    storage,
+    folder,
+    changePart(db, userId, partId, (tx) =>
+      tx
+        .insert(clips)
+        .values({ id: clipId, partId, folder, pieces: expected.length, words, shot })
+        .onConflictDoNothing()
+        .returning(),
+    ),
+  );
+  if (added[0]) await enqueue(db, queue, added[0]);
+}
+
+/** When the part was deleted during an upload, its files must go too. */
+async function orForget<T>(storage: Storage, folder: string, change: Promise<T>): Promise<T> {
   try {
-    await changePart(db, userId, partId, async (tx) => {
-      const { words, shot } = part;
-      await tx.insert(clips).values({ id, partId, folder, words, shot });
-    });
+    return await change;
   } catch (error) {
-    // The part was deleted during the upload.
-    await storage.deletePrefix(folder);
+    if (error instanceof UserError) await storage.deletePrefix(folder);
     throw error;
   }
-  await enqueue(db, queue, { id, folder });
-  return id;
 }
 
 async function enqueue(db: Db, queue: Queue, { id, folder }: Pick<Clip, "id" | "folder">) {
@@ -117,6 +158,11 @@ export async function retryClip(db: Db, queue: Queue, userId: string, clipId: st
   if (restarted.length) await enqueue(db, queue, clip);
 }
 
+async function* readOriginal(storage: Storage, clip: Clip) {
+  for (let piece = 0; piece < clip.pieces; piece++)
+    yield* await storage.read(pieceKey(clip, piece));
+}
+
 /** Runs in the worker: checks the take and makes the copy that is played and edited. */
 export async function processClip(
   db: Db,
@@ -133,7 +179,7 @@ export async function processClip(
   try {
     const original = path.join(work, "original");
     const video = path.join(work, "video.mp4");
-    await pipeline(await storage.read(originalKey(clip)), createWriteStream(original));
+    await pipeline(readOriginal(storage, clip), createWriteStream(original));
     const measured = await measure(original);
     await convert(original, video, measured);
     await storage.put(videoKey(clip), createReadStream(video), "video/mp4");

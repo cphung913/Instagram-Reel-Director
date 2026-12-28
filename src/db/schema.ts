@@ -150,6 +150,8 @@ export const clips = pgTable(
       .references((): AnyPgColumn => parts.id, { onDelete: "cascade" }),
     /** Where the files are: the original as uploaded, and the converted copy once ready. */
     folder: text("folder").notNull(),
+    /** The original is kept in the pieces it was uploaded in. */
+    pieces: integer("pieces").notNull(),
     status: clipStatus("status").notNull().default("processing"),
     /** Shown to the user when the status is failed. */
     error: text("error"),

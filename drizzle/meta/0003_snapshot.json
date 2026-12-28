@@ -1,5 +1,5 @@
 {
-  "id": "8019750f-5ddd-452e-a1a0-ad3d0bc12b2c",
+  "id": "a202050f-2b82-4cfd-9a77-0f57e18545ea",
   "prevId": "19563a28-a8a3-4f19-b1e2-3adf2eabebfe",
   "version": "7",
   "dialect": "postgresql",
@@ -24,6 +24,12 @@
         "folder": {
           "name": "folder",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pieces": {
+          "name": "pieces",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },

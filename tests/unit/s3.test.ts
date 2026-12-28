@@ -18,7 +18,7 @@ const server = createServer(async (request, response) => {
     objects.set(key, body);
     response.setHeader("ETag", '"x"').end();
   } else if (request.method === "POST") {
-    for (const [, name] of body.toString().matchAll(/<Key>(.*?)<\/Key>/g)) objects.delete(name!);
+    for (const [, name] of body.toString().matchAll(/<Key>([^<]*)<\/Key>/g)) objects.delete(name!);
     response.end("<DeleteResult/>");
   } else if (url.searchParams.has("list-type")) {
     const found = [...objects.keys()].filter((k) => k.startsWith(url.searchParams.get("prefix")!));

@@ -8,6 +8,9 @@ import { inspect, makeClip } from "../support/media";
 
 beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => {}));
 
+/** The label phones give HDR video. */
+const HLG = "setparams=colorspace=bt2020nc:color_primaries=bt2020:color_trc=arib-std-b67";
+
 async function converted(file: string) {
   const output = path.join(path.dirname(file), "converted.mp4");
   await convert(file, output, await measure(file));
@@ -38,10 +41,7 @@ test("a phone's rotated video counts as upright", async () => {
 test("HDR from a phone becomes standard colour", async () => {
   const hdr = await makeClip({
     name: "hdr.mov",
-    extra: [
-      ...["-pix_fmt", "yuv420p10le", "-color_trc", "arib-std-b67"],
-      ...["-color_primaries", "bt2020", "-colorspace", "bt2020nc"],
-    ],
+    extra: ["-pix_fmt", "yuv420p10le", "-vf", HLG],
   });
   expect((await measure(hdr)).hdr).toBe("arib-std-b67");
   expect((await converted(hdr)).video).toMatchObject(standard);
@@ -52,14 +52,9 @@ test("white in an HDR clip stays bright", async () => {
   const [white, output] = [path.join(folder, "white.mov"), path.join(folder, "white.mp4")];
   await run("ffmpeg", [
     // 721 of 1023 is where HLG puts the white of a sheet of paper.
-    ...[
-      "-f",
-      "lavfi",
-      "-i",
-      "color=size=360x640:rate=25,format=yuv420p10le,geq=lum=721:cb=512:cr=512",
-    ],
-    ...["-t", "0.5", "-c:v", "libx264", "-pix_fmt", "yuv420p10le", "-color_trc", "arib-std-b67"],
-    ...["-color_primaries", "bt2020", "-colorspace", "bt2020nc", white],
+    ...["-f", "lavfi", "-i", "color=size=360x640:rate=25,format=yuv420p10le"],
+    ...["-vf", `geq=lum=721:cb=512:cr=512,${HLG}`],
+    ...["-t", "0.5", "-c:v", "libx264", "-pix_fmt", "yuv420p10le", white],
   ]);
   await convert(white, output, await measure(white));
   const { stdout } = await run("ffprobe", [

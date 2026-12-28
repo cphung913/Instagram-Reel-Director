@@ -25,6 +25,8 @@ export default defineRailway(() => {
     preDeploy: migrate,
     healthcheck: "/api/health",
     healthcheckTimeout: 120,
+    // Time to finish the requests that are under way when a new version replaces this one.
+    deploy: { drainingSeconds: 15 },
     env: {
       ...files,
       DATABASE_URL: database.env.DATABASE_URL,
