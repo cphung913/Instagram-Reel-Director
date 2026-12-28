@@ -1,0 +1,3 @@
+# Build scripts stay off unless a package is listed here.
+onlyBuiltDependencies:
+  - esbuild

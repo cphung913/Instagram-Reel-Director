@@ -1,0 +1,55 @@
+:root {
+  --paper: #f4f5f1;
+  --card: #ffffff;
+  --ink: #16201c;
+  --muted: #56615b;
+  --line: #d5dad3;
+  --pine: #14523f;
+  --rec: #c2331f;
+  --radius: 10px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    400 1rem/1.5 "Archivo Variable",
+    system-ui,
+    sans-serif;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.1;
+  font-stretch: 112%;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2rem, 6vw, 3rem);
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.welcome {
+  display: grid;
+  gap: 1.25rem;
+  align-content: center;
+  justify-items: start;
+  min-height: 100dvh;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem;
+}
