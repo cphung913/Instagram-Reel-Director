@@ -97,11 +97,12 @@ export async function processExport(
     const output = path.join(work, "reel.mp4");
     await build(await fetchTakes(db, storage, made.clipIds, work), work, output);
     await storage.put(exportKey(made), createReadStream(output), "video/mp4");
-    await db
+    const finished = await db
       .update(reelExports)
       .set({ status: "ready" })
-      .where(and(eq(reelExports.id, exportId), eq(reelExports.status, "processing")));
-    await forgetOlder(db, storage, made);
+      .where(and(eq(reelExports.id, exportId), eq(reelExports.status, "processing")))
+      .returning({ id: reelExports.id });
+    if (finished.length) await forgetOlder(db, storage, made);
   } catch (error) {
     await fail(db, exportId, userMessage(error));
   } finally {
@@ -132,11 +133,14 @@ async function fetchTakes(db: Db, storage: Storage, clipIds: string[], work: str
 
 /** Only the newest finished video of a reel is kept. */
 async function forgetOlder(db: Db, storage: Storage, made: ReelExport) {
-  const older = await db
-    .delete(reelExports)
-    .where(and(eq(reelExports.reelId, made.reelId), lt(reelExports.createdAt, made.createdAt)))
-    .returning({ folder: reelExports.folder });
-  for (const { folder } of older) await storage.deletePrefix(folder);
+  const older = await db.query.reelExports.findMany({
+    where: and(eq(reelExports.reelId, made.reelId), lt(reelExports.createdAt, made.createdAt)),
+  });
+  // Files first. If this is cut short, the rows left behind let the next build finish the job.
+  for (const { id, folder } of older) {
+    await storage.deletePrefix(folder);
+    await db.delete(reelExports).where(eq(reelExports.id, id));
+  }
 }
 
 /** A name for the downloaded file that every phone and computer accepts. */

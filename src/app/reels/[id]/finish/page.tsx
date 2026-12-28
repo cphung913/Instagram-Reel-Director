@@ -59,7 +59,11 @@ export default async function FinishPage({ params }: PageProps<"/reels/[id]/fini
             preload="metadata"
             aria-label="Finished reel"
           />
-          <SaveVideo src={`/api/exports/${ready.id}/video`} name={fileName(reel.title)} />
+          <SaveVideo
+            key={ready.id}
+            src={`/api/exports/${ready.id}/video`}
+            name={fileName(reel.title)}
+          />
         </section>
       )}
       {!current &&

@@ -42,12 +42,14 @@ test("from sign-in to a finished video", async ({ page, request }) => {
 });
 
 test("a phone gets its share menu, with the video in it", async ({ page }) => {
+  test.slow(); // Builds two videos.
   await page.addInitScript(() => {
-    const shared: string[] = [];
+    const shared: { name: string; type: string; size: number }[] = [];
     Object.assign(window, { shared });
     navigator.canShare = () => true;
     navigator.share = async ({ files } = {}) => {
-      shared.push(`${files![0]!.name} ${files![0]!.type} ${files![0]!.size > 1000}`);
+      const { name, type, size } = files![0]!;
+      shared.push({ name, type, size });
       if (shared.length === 1) throw new DOMException("Too late", "NotAllowedError");
     };
   });
@@ -59,12 +61,32 @@ test("a phone gets its share menu, with the video in it", async ({ page }) => {
   }
   await page.getByRole("link", { name: "Film", exact: true }).click();
   await page.getByLabel("Add a take").setInputFiles(await makeClip());
+  const film = page.url();
   await page.getByRole("link", { name: "Finish the reel" }).click({ timeout: 20_000 });
   await page.getByRole("button", { name: "Build reel" }).click();
   await page.getByRole("button", { name: "Save or share" }).click({ timeout: 20_000 });
   // The phone refused, because fetching took too long after the tap. A second tap works.
   await page.getByRole("button", { name: "Open the share menu" }).click();
-  await expect
-    .poll(() => page.evaluate(() => (window as unknown as { shared: string[] }).shared))
-    .toEqual(Array(2).fill("short-one.mp4 video/mp4 true"));
+  const shared = () =>
+    page.evaluate(() => (window as unknown as { shared: { size: number }[] }).shared);
+  await expect.poll(async () => (await shared()).length).toBe(2);
+  const old = (await shared())[1]!;
+  expect(old).toMatchObject({ name: "short-one.mp4", type: "video/mp4" });
+  expect(old.size).toBeGreaterThan(1000);
+
+  // After a newer take takes its place and the reel is built again, the new video is shared.
+  const finish = page.url();
+  await page.goto(film);
+  await page.getByLabel("Add another take").setInputFiles(await makeClip({ seconds: 2 }));
+  const second = page.getByRole("heading", { name: "Take 2" }).locator("..");
+  await expect(second.getByText("In the reel")).toBeVisible({ timeout: 20_000 });
+  await page.goto(finish);
+  await page.getByRole("button", { name: "Save or share" }).click();
+  await page.getByRole("button", { name: "Open the share menu" }).click();
+  await page.getByRole("button", { name: "Build it again" }).click();
+  await page.getByRole("button", { name: "Save or share" }).click({ timeout: 20_000 });
+  await expect.poll(async () => (await shared()).length).toBe(3);
+  const [, before, after] = await shared();
+  expect(before).toEqual(old);
+  expect(after!.size).toBeGreaterThan(old.size);
 });

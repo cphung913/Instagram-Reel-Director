@@ -85,6 +85,41 @@ test("changing the order makes it unfinished, and building again replaces the ol
   expect(await storage.size(exportKey(first))).toBeNull();
 });
 
+test("the old video stays when the new one can't replace it", async () => {
+  const { userId, storage, parts, begin, process, latest } = await start();
+  await begin();
+  await process();
+  const first = await latest();
+  await movePart(db, userId, (await parts())[0]!.id, 1);
+  await begin();
+  const { id } = await latest();
+  await process({
+    ...storage,
+    put: async (...args) => {
+      await storage.put(...args);
+      // Another attempt at the same build has failed meanwhile.
+      await db.update(reelExports).set({ status: "failed" }).where(eq(reelExports.id, id));
+    },
+  });
+  expect(await storage.size(exportKey(first))).toBeGreaterThan(0);
+  expect(await listExports(db, first.reelId)).toMatchObject([
+    { status: "failed" },
+    { id: first.id, status: "ready" },
+  ]);
+});
+
+test("an old video whose files couldn't be deleted goes with the next build", async () => {
+  const { userId, storage, parts, begin, process, latest, finished } = await start();
+  const offline = { ...storage, deletePrefix: () => Promise.reject(new Error("bucket is down")) };
+  for (const files of [storage, offline, storage]) {
+    await begin();
+    await process(files);
+    expect((await latest()).status).toBe("ready");
+    await movePart(db, userId, (await parts())[0]!.id, 1);
+  }
+  expect(await finished()).toHaveLength(1);
+});
+
 test("a part without a take, or takes that are far too long, can't be built", async () => {
   await expect((await start(2)).begin()).rejects.toThrow("Every part needs a take");
   await expect((await start(3, 101)).begin()).rejects.toThrow("over 5 minutes");
