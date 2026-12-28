@@ -12,7 +12,9 @@ test("past reels draft a profile, and the creator corrects it", async ({ page })
 
   await page.getByLabel("Topics").fill("Chess openings");
   await page.getByRole("button", { name: "Save and see ideas" }).click();
-  await page.getByRole("link", { name: "Profile" }).click();
+  await expect(page.getByRole("heading", { name: "Pick an idea" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
   await expect(page.getByLabel("Topics")).toHaveValue("Chess openings");
 });
 

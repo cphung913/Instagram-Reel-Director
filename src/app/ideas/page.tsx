@@ -28,7 +28,7 @@ export default async function IdeasPage() {
               <li key={idea.id} className="card stack">
                 <h3>{idea.hook}</h3>
                 <p className="muted">{idea.fit}</p>
-                <ActionForm action={decide} className="decide">
+                <ActionForm action={decide} className="decide" pending="Saving">
                   <input type="hidden" name="idea" value={idea.id} />
                   <label>
                     Why? (optional)

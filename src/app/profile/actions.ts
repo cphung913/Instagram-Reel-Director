@@ -39,8 +39,9 @@ export async function save(_state: FormState, form: FormData): Promise<FormState
         ? { shown: text(form, "tasteShown", 5000), text: text(form, "tasteSummary", 2000) }
         : undefined,
     );
-    if (form.get("next") === "ideas") redirect("/ideas");
+    // Before leaving, or the back button would show the page from before the save.
     revalidatePath("/profile");
+    if (form.get("next") === "ideas") redirect("/ideas");
     return "Saved.";
   });
 }

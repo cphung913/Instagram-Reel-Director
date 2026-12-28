@@ -80,3 +80,26 @@ test("an old tab keeps its typing and learns about the newer version", async ({ 
   await old.getByRole("button", { name: "Save part 1" }).click();
   await expect(old.getByText("Saved.")).toBeVisible();
 });
+
+test("typing in an old tab can't replace a newer edit unnoticed", async ({ page }) => {
+  await startReel(page);
+  const old = await page.context().newPage();
+  await old.goto(page.url());
+  const part = old.getByRole("main").locator("ol > li").first();
+  await part.getByLabel("Say").fill("From the old tab");
+  await page.getByLabel("Say").first().fill("From the new tab");
+  await page.getByRole("button", { name: "Save part 1" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  // Saving something else refreshes the old tab, but not what is being typed there.
+  await old.getByLabel("Film").nth(1).fill("Garden");
+  await old.getByRole("button", { name: "Save part 2" }).click();
+  await expect(old.getByText("Saved.")).toBeVisible();
+  await part.getByRole("button", { name: "Save part 1" }).click();
+  await expect(part.getByText("changed somewhere else")).toBeVisible();
+  await expect(part.getByLabel("Say")).toHaveValue("From the old tab");
+  await page.reload();
+  await expect(page.getByLabel("Say").first()).toHaveValue("From the new tab");
+  await part.getByRole("button", { name: "Save part 1" }).click();
+  await expect(part.getByText("Saved.")).toBeVisible();
+});

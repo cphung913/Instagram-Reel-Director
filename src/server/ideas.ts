@@ -3,7 +3,7 @@ import type { Db } from "@/db/client";
 import { ideas, profiles, scriptEdits, type Idea } from "@/db/schema";
 import { UserError } from "./errors";
 import { oneAtATime } from "./one-at-a-time";
-import { getPastReels, getProfile } from "./profiles";
+import { aboutReel, getPastReels, getProfile } from "./profiles";
 import type { CreatorContext, Writer } from "./writer";
 
 const BATCH = 5;
@@ -37,7 +37,7 @@ export async function creatorContext(db: Db, userId: string): Promise<CreatorCon
   return {
     profile: { topics: profile.topics, audience: profile.audience, style: profile.style },
     tasteSummary: profile.tasteSummary,
-    pastReels: reels.map(({ caption, postedAt, results }) => ({ caption, postedAt, results })),
+    pastReels: reels.map(aboutReel),
     decidedIdeas: decided.map((idea) => ({
       hook: idea.hook,
       accepted: idea.status === "accepted",

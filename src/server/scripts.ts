@@ -1,7 +1,7 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { ideas, parts, reels, scriptEdits, type Part, type Reel } from "@/db/schema";
-import { UserError } from "./errors";
+import { OutdatedError, UserError } from "./errors";
 import { creatorContext } from "./ideas";
 import { oneAtATime } from "./one-at-a-time";
 import type { PartText, Writer } from "./writer/types";
@@ -10,6 +10,7 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export const MAX_PART_SECONDS = 90;
 const MAX_PARTS = 12;
+const MAX_TITLE = 200;
 
 export const listReels = (db: Db, userId: string) =>
   db.query.reels.findMany({ where: eq(reels.userId, userId), orderBy: desc(reels.updatedAt) });
@@ -48,7 +49,7 @@ async function writeReel(db: Db, userId: string, ideaId: string, writer: Writer)
   return db.transaction(async (tx) => {
     const [reel] = await tx
       .insert(reels)
-      .values({ userId, ideaId, title: script.title.trim() || hook })
+      .values({ userId, ideaId, title: script.title.trim().slice(0, MAX_TITLE) || hook })
       .returning({ id: reels.id });
     await tx
       .insert(parts)
@@ -92,7 +93,7 @@ async function replaceText(
   return changePart(db, userId, partId, async (tx, part) => {
     const [before, after] = [partText(part), partText(text)];
     if (sameText(before, after)) return part.version;
-    if (part.version !== version) throw new UserError(outdated);
+    if (part.version !== version) throw new OutdatedError(outdated);
     await tx
       .update(parts)
       .set({ ...after, version: version + 1 })
@@ -111,7 +112,7 @@ export async function savePart(db: Db, userId: string, part: PartVersion, text: 
   if (text.targetSeconds < 1 || text.targetSeconds > MAX_PART_SECONDS)
     throw new UserError(`A part can be 1 to ${MAX_PART_SECONDS} seconds long.`);
   const outdated =
-    "This part was changed somewhere else. Your typing is still here. Check it and save again.";
+    "This part was changed somewhere else, so nothing was saved. What you typed is still here. Save again to replace the other change, or reload to see it.";
   return replaceText(db, userId, part, text, { source: "user" }, outdated);
 }
 

@@ -3,8 +3,8 @@ import type { Db } from "@/db/client";
 import { users } from "@/db/schema";
 import { UserError } from "./errors";
 
-/** Longer than Claude can take, so a claim left behind by a crash runs out. */
-const EXPIRES_MS = 6 * 60 * 1000;
+/** Longer than Instagram and Claude can take together, so a claim left by a crash runs out. */
+const EXPIRES_MS = 10 * 60 * 1000;
 
 /**
  * Runs slow, paid work for a user only if none is running already. Without this, a second tab

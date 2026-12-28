@@ -107,3 +107,17 @@ test("reads further pages only until it has enough", async () => {
   expect(reels).toHaveLength(3);
   expect(pages).toEqual(["0", "1"]);
 });
+
+test("a slow Instagram is given up on, and what it did send is kept", async () => {
+  const send = async (input: string | URL | Request, init?: RequestInit) => {
+    if (new URL(String(input)).pathname.endsWith("/me/media"))
+      return Response.json({ data: [reel("1"), reel("2")] });
+    return new Promise<Response>((_, reject) =>
+      init!.signal!.aborted
+        ? reject(new Error("gave up"))
+        : init!.signal!.addEventListener("abort", () => reject(new Error("gave up"))),
+    );
+  };
+  const instagram = liveInstagram({ ...config, fetch: send as typeof fetch, readingMs: 50 });
+  expect((await instagram.recentReels("t", 20)).map((r) => r.results)).toEqual([{}, {}]);
+});

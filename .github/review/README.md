@@ -3,9 +3,10 @@
 No pull request merges until a Claude reviewer approves it. Reviews run from the Claude app, not in
 CI. The reviewer is a fresh agent that didn't write the change.
 
-The reviewer's comment names the exact commit. A check called "Agent review" reads it and stays red
-until that commit is approved, and the rules on `main` require it. Any push after an approval needs
-another look.
+The reviewer's comment names the exact commit. A status called "Agent approval" follows it: yellow
+while waiting, red if the reviewer found problems, green once approved. The rules on `main` require
+it. Any push after an approval needs another look, and so does moving a pull request to another base
+branch, unless what it changes stays the same.
 
 ## Reviewing
 
@@ -34,6 +35,10 @@ one of these, with the full commit:
 <!-- agent-review:blocking:FULL_COMMIT_SHA -->
 ```
 
-Then re-run the failed "Agent review" check. Write `approved` only after a review of that commit, or
-of the same change before it was only merged with an approved base. The check trusts comments from
-people with write access, so it stops accidents, not someone who writes an approval by hand.
+The status updates by itself when the comment is posted. Until the workflow is on `main`, GitHub
+doesn't start it for comments, so re-run the pull request's "Agent approval" workflow by hand.
+
+Write `approved` only after a review of that commit, or of the same change before it was only merged
+with an approved base. The status trusts comments from people with write access, so it stops
+accidents, not someone who writes an approval by hand. Look closely at any change under `.github`,
+because a pull request runs its own copy of these files.

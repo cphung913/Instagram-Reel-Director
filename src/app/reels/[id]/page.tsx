@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ActionForm, SavedInput, SavedText } from "@/components/action-form";
+import { ActionForm, SavedInput, SavedText, SavedVersion } from "@/components/action-form";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
 import type { Part } from "@/db/schema";
@@ -85,7 +85,7 @@ function PartEditor({ part, index, last }: { part: Part; index: number; last: bo
         pending="Working on it. A rewrite can take a minute."
       >
         <input type="hidden" name="part" value={part.id} />
-        <input type="hidden" name="version" value={version} />
+        <SavedVersion name="version" saved={version} />
         <label>
           Say
           <SavedText name="words" rows={2} maxLength={MAX_LENGTH.words} saved={words} />
