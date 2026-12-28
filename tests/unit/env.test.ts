@@ -37,3 +37,11 @@ test("the fake sign-in can't be deployed", () => {
     parseEnv({ ...base, FAKE_SERVICES: "true", RAILWAY_ENVIRONMENT_NAME: "production" }),
   ).toThrow("cannot be used on a deployed environment");
 });
+
+test("a deployed app needs a complete bucket", () => {
+  const deployed = { ...live, RAILWAY_ENVIRONMENT_NAME: "production" };
+  expect(() => parseEnv(deployed)).toThrow("BUCKET is required on Railway");
+  expect(() => parseEnv({ ...deployed, BUCKET: "b" })).toThrow(/ENDPOINT.*\n.*ACCESS_KEY_ID/);
+  const keys = { ENDPOINT: "https://s3.example", ACCESS_KEY_ID: "i", SECRET_ACCESS_KEY: "s" };
+  expect(parseEnv({ ...deployed, ...keys, BUCKET: "b" }).BUCKET).toBe("b");
+});

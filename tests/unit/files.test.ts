@@ -1,0 +1,74 @@
+import { buffer } from "node:stream/consumers";
+import { expect, test } from "vitest";
+import { parseRange, sendVideo } from "@/server/send-file";
+import { limitedBody } from "@/server/upload";
+import { read, temporaryStorage } from "../support/media";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+test.each([
+  [null, null],
+  ["bytes=0-3", { start: 0, end: 3 }],
+  ["bytes=4-", { start: 4, end: 9 }],
+  ["bytes=-2", { start: 8, end: 9 }],
+  ["bytes=-50", { start: 0, end: 9 }],
+  ["bytes=5-500", { start: 5, end: 9 }],
+  ["bytes=10-", "outside"],
+  ["bytes=5-2", "outside"],
+  ["bytes=-", null],
+  ["items=0-3", null],
+])("range %s of ten bytes", (header, expected) => {
+  expect(parseRange(header, 10)).toEqual(expected);
+});
+
+test("videos are sent whole, in ranges, or not at all", async () => {
+  const storage = await temporaryStorage();
+  const file = path.join(await mkdtemp(path.join(tmpdir(), "send-")), "x");
+  await writeFile(file, "0123456789");
+  await storage.put("a/video.mp4", read(file), "video/mp4");
+  const get = (range?: string, name?: string) =>
+    sendVideo(
+      storage,
+      "a/video.mp4",
+      new Request("http://localhost", { headers: range ? { range } : {} }),
+      name,
+    );
+
+  const whole = await get(undefined, "reel.mp4");
+  expect(whole.status).toBe(200);
+  expect(whole.headers.get("content-disposition")).toContain("reel.mp4");
+  expect(await whole.text()).toBe("0123456789");
+  const some = await get("bytes=2-4");
+  expect([some.status, some.headers.get("content-range"), await some.text()]).toEqual([
+    206,
+    "bytes 2-4/10",
+    "234",
+  ]);
+  expect((await get("bytes=99-")).status).toBe(416);
+  const missing = await sendVideo(storage, "a/none", new Request("http://localhost"));
+  expect(missing.status).toBe(404);
+});
+
+const upload = (body: BodyInit | null, headers = {}) =>
+  new Request("http://localhost", { method: "PUT", body, headers, duplex: "half" } as RequestInit);
+
+test("an upload stops at the size limit even when its headers lie", async () => {
+  const megabyte = new Uint8Array(1024 * 1024);
+  expect(await buffer(limitedBody(upload(megabyte), 1))).toHaveLength(megabyte.length);
+  await expect(buffer(limitedBody(upload(new Uint8Array(megabyte.length + 1)), 1))).rejects.toThrow(
+    "over 1 MB",
+  );
+  expect(() => limitedBody(upload("x", { "content-length": "2000000" }), 1)).toThrow("over 1 MB");
+  expect(() => limitedBody(upload(null), 1)).toThrow("empty");
+});
+
+test("an upload that breaks off fails instead of being kept", async () => {
+  const broken = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(10));
+      controller.error(new Error("connection lost"));
+    },
+  });
+  await expect(buffer(limitedBody(upload(broken), 1))).rejects.toThrow("connection lost");
+});

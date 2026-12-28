@@ -1,0 +1,130 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { ActionForm } from "@/components/action-form";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { ClipUpload } from "@/components/clip-upload";
+import { ReelSteps } from "@/components/reel-steps";
+import { Shell } from "@/components/shell";
+import { db } from "@/db/client";
+import type { Clip, Part } from "@/db/schema";
+import { canRetry, listClips, scriptChanged } from "@/server/clips";
+import { isId } from "@/server/fields";
+import { getReel } from "@/server/scripts";
+import { requireUser } from "@/server/session";
+import { choose, retry } from "./actions";
+
+export const metadata: Metadata = { title: "Film" };
+
+export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">) {
+  const user = await requireUser();
+  const { id } = await params;
+  const script = isId(id) ? await getReel(db(), user.id, id) : null;
+  if (!script) notFound();
+  const { reel, parts } = script;
+  const clips = await listClips(
+    db(),
+    parts.map((part) => part.id),
+  );
+  const chosen = parts.filter((part) => part.chosenClipId).length;
+
+  return (
+    <Shell title={reel.title}>
+      <ReelSteps reelId={reel.id} current="film" />
+      <p>
+        {chosen} of {parts.length} parts have a take to use.
+      </p>
+      {clips.some((clip) => clip.status === "processing") && <AutoRefresh />}
+      <ol className="ideas">
+        {parts.map((part, index) => {
+          const takes = clips.filter((clip) => clip.partId === part.id);
+          return (
+            <li key={part.id} className="card stack" aria-labelledby={`part-${part.id}`}>
+              <h2 id={`part-${part.id}`}>Part {index + 1}</h2>
+              {part.words && <p className="line">{part.words}</p>}
+              <p className="muted">
+                {[part.shot, part.framing, `about ${part.targetSeconds} seconds`]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <ClipUpload
+                partId={part.id}
+                label={takes.length ? "Add another take" : "Add a take"}
+              />
+              {takes.length > 0 && (
+                <ul className="ideas">
+                  {takes.map((clip, i) => (
+                    <li key={clip.id} className="take">
+                      <Take clip={clip} part={part} number={takes.length - i} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </Shell>
+  );
+}
+
+function Take({ clip, part, number }: { clip: Clip; part: Part; number: number }) {
+  const inUse = part.chosenClipId === clip.id;
+  return (
+    <>
+      <div className="row">
+        <h3>Take {number}</h3>
+        {clip.status === "ready" &&
+          (clip.problems.length ? (
+            <span className="badge again">Try again</span>
+          ) : (
+            <span className="badge good">Good to use</span>
+          ))}
+        {scriptChanged(clip, part) && <span className="badge">Script changed</span>}
+        {inUse && <span className="badge">In the reel</span>}
+      </div>
+      {clip.status === "processing" && !canRetry(clip) && (
+        <p className="muted">Checking this take. You can close the page and come back.</p>
+      )}
+      {canRetry(clip) && (
+        <>
+          <p>{clip.error ?? "Checking this take has stalled."}</p>
+          <ActionForm action={retry}>
+            <input type="hidden" name="clip" value={clip.id} />
+            <button className="button quiet">Check it again</button>
+          </ActionForm>
+        </>
+      )}
+      {clip.status === "ready" && (
+        <>
+          {clip.problems.length > 0 && (
+            <ul className="fixes">
+              {clip.problems.map((problem) => (
+                <li key={problem.kind}>{problem.fix}</li>
+              ))}
+            </ul>
+          )}
+          {clip.tips.map((tip) => (
+            <p key={tip} className="muted">
+              Tip: {tip}
+            </p>
+          ))}
+          <video
+            src={`/api/clips/${clip.id}/video`}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={`Take ${number}`}
+          />
+          {!inUse && (
+            <ActionForm action={choose}>
+              <input type="hidden" name="clip" value={clip.id} />
+              <button className="button quiet">
+                {clip.problems.length ? "Use it anyway" : "Use this take"}
+              </button>
+            </ActionForm>
+          )}
+        </>
+      )}
+    </>
+  );
+}

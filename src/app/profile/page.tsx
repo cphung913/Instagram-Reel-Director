@@ -112,8 +112,8 @@ export default async function ProfilePage() {
         <details>
           <summary>Delete account</summary>
           <p>
-            This deletes your profile, ideas and Instagram access from this app. It can&apos;t be
-            undone.
+            This deletes your profile, ideas, reels, clips and Instagram access from this app. It
+            can&apos;t be undone.
           </p>
           <ActionForm action={removeAccount} pending="Deleting">
             <button className="button danger">Delete everything</button>

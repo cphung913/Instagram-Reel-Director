@@ -21,11 +21,23 @@ const schema = z
     INSTAGRAM_APP_ID: optional,
     INSTAGRAM_APP_SECRET: optional,
     ANTHROPIC_API_KEY: optional,
+    /** Where files go when there is no bucket. */
+    STORAGE_DIR: optional.transform((v) => v ?? ".data/storage"),
+    // The names Railway gives a bucket's settings.
+    BUCKET: optional,
+    ENDPOINT: optional,
+    REGION: optional,
+    ACCESS_KEY_ID: optional,
+    SECRET_ACCESS_KEY: optional,
+    MAX_UPLOAD_MB: z.coerce.number().positive().default(500),
     RAILWAY_ENVIRONMENT_NAME: optional,
   })
   .superRefine((env, ctx) => {
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
+    if (env.BUCKET)
+      for (const key of ["ENDPOINT", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"] as const)
+        if (!env[key]) issue(key, "is required with BUCKET");
     if (env.FAKE_SERVICES) {
       // Fake sign-in lets anyone in, so it must never reach a deployed app.
       if (env.RAILWAY_ENVIRONMENT_NAME)
@@ -34,6 +46,8 @@ const schema = z
     }
     for (const key of ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET", "ANTHROPIC_API_KEY"] as const)
       if (!env[key]) issue(key, "is required unless FAKE_SERVICES=true");
+    if (env.RAILWAY_ENVIRONMENT_NAME && !env.BUCKET)
+      issue("BUCKET", "is required on Railway, where local files are lost on each deploy");
   });
 
 export type Env = z.output<typeof schema>;

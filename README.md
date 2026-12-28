@@ -7,7 +7,7 @@ This is an early version, being built one pull request at a time.
 
 ## Run it
 
-You need Node 24 (or 22), pnpm and Docker (or your own Postgres).
+You need Node 24 (or 22), pnpm, ffmpeg and Docker (or your own Postgres).
 
 ```sh
 pnpm install
@@ -16,6 +16,8 @@ docker compose up -d
 pnpm db:migrate
 pnpm dev
 ```
+
+Run `pnpm worker` in a second terminal. It checks and converts the clips you upload.
 
 The example settings use a stand-in for Instagram, so "Continue with Instagram" signs straight in.
 Integration tests use a second database: `docker compose exec postgres createdb -U reel reel_test`.
