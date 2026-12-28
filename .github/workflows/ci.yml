@@ -24,7 +24,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - name: Check the workflow files
-        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.9 -color
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.9@sha256:a0383f60d92601e2694e24b24d37df7b6a40bed7cedbc447611c50009bf02d94 -color
 
   unit:
     name: Unit tests
