@@ -4,6 +4,7 @@ import type { ReelStep } from "@/server/scripts";
 const steps: { step: ReelStep; label: string }[] = [
   { step: "script", label: "Script" },
   { step: "film", label: "Film" },
+  { step: "finish", label: "Finish" },
 ];
 
 export const stepPath = (reelId: string, step: ReelStep) =>

@@ -11,7 +11,10 @@ const problems: Record<string, string> = {
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const user = await currentUser();
-  if (user) redirect((await listReels(db(), user.id)).length ? "/reels" : "/ideas");
+  if (user) {
+    const reels = await listReels(db(), user.id);
+    redirect(reels.some((reel) => !reel.finished) ? "/reels" : "/ideas");
+  }
 
   const { problem, account } = await searchParams;
   const accountId = typeof account === "string" && /^\d{1,30}$/.test(account) ? account : null;

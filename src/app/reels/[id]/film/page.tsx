@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ClipUpload } from "@/components/clip-upload";
-import { ReelSteps } from "@/components/reel-steps";
+import { ReelSteps, stepPath } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
 import type { Clip, Part } from "@/db/schema";
@@ -63,6 +64,11 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
           );
         })}
       </ol>
+      {chosen === parts.length && (
+        <Link href={stepPath(reel.id, "finish")} className="button">
+          Finish the reel
+        </Link>
+      )}
     </Shell>
   );
 }

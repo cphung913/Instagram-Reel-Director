@@ -167,6 +167,28 @@ export const clips = pgTable(
   (t) => [index().on(t.partId)],
 );
 
+export const exportStatus = pgEnum("export_status", ["processing", "ready", "failed"]);
+
+/** Finished reels. Named `reelExports` because `exports` means something else in some tools. */
+export const reelExports = pgTable(
+  "reel_exports",
+  {
+    id: id(),
+    reelId: uuid("reel_id")
+      .notNull()
+      .references(() => reels.id, { onDelete: "cascade" }),
+    /** The takes it is made of, in order. */
+    clipIds: jsonb("clip_ids").$type<string[]>().notNull(),
+    folder: text("folder").notNull(),
+    status: exportStatus("status").notNull().default("processing"),
+    /** Shown to the user when the status is failed. */
+    error: text("error"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.reelId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Profile = typeof profiles.$inferSelect;
 export type PastReelRow = typeof pastReels.$inferSelect;
@@ -174,3 +196,4 @@ export type Idea = typeof ideas.$inferSelect;
 export type Reel = typeof reels.$inferSelect;
 export type Part = typeof parts.$inferSelect;
 export type Clip = typeof clips.$inferSelect;
+export type ReelExport = typeof reelExports.$inferSelect;

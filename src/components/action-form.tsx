@@ -2,6 +2,7 @@
 
 import { createContext, startTransition, useActionState, useContext, useState } from "react";
 import type { FormState } from "@/server/form";
+import { useReady } from "./use-ready";
 
 type Props = {
   action: (state: FormState, form: FormData) => Promise<FormState>;
@@ -23,6 +24,7 @@ const Form = createContext({
 
 /** A form that keeps what was typed when something fails, and blocks double sends. */
 export function ActionForm({ action, children, className, pending }: Props) {
+  const ready = useReady();
   const [typed, setTyped] = useState(false);
   const [state, dispatch, busy] = useActionState(
     async (previous: Result, form: FormData) => {
@@ -55,7 +57,7 @@ export function ActionForm({ action, children, className, pending }: Props) {
       }}
       aria-busy={busy}
     >
-      <fieldset disabled={busy}>
+      <fieldset disabled={busy || !ready}>
         <Form value={{ result: state, typed, setTyped }}>{children}</Form>
       </fieldset>
       <p className="form-status" role="status">

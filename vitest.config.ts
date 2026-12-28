@@ -12,6 +12,8 @@ export default defineConfig({
         test: {
           name: "integration",
           include: ["tests/integration/**/*.test.ts"],
+          // Some of these make and convert real video.
+          testTimeout: 20_000,
           globalSetup: "tests/support/database.ts",
         },
       },

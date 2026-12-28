@@ -4,14 +4,19 @@ import { run, upload } from "./run";
 const WIDTH = 1080;
 const HEIGHT = 1920;
 
-/** Every converted clip has exactly this format, so the finished reel can join them as they are. */
-export const FORMAT = [
+/** The format of every converted clip and of the finished reel. */
+export const VIDEO = [
   ...["-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-profile:v", "high"],
   ...["-pix_fmt", "yuv420p", "-r", "30", "-g", "60", "-video_track_timescale", "30000"],
-  ...["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"],
+];
+export const AUDIO = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"];
+export const MP4 = [
   // Leaves out names and locations the phone stored in the original.
   ...["-map_metadata", "-1", "-map_chapters", "-1", "-movflags", "+faststart", "-f", "mp4"],
 ];
+
+/** Newer versions of ffmpeg label a file with what the picture says, not with options. */
+export const COLOUR = "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709";
 
 /** Makes an upright 1080 by 1920 copy at 30 frames a second in standard colour. */
 export async function convert(input: string, output: string, clip: Measured) {
@@ -29,14 +34,13 @@ export async function convert(input: string, output: string, clip: Measured) {
     `crop=${WIDTH}:${HEIGHT}`,
     "fps=30",
     ...colour,
-    // Newer versions of ffmpeg label the file with what the picture says, not with options.
-    "format=yuv420p,setsar=1,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709",
+    `format=yuv420p,setsar=1,${COLOUR}`,
   ].join(",");
   await run("ffmpeg", [
     ...["-y", "-nostats", "-loglevel", "error", ...upload(input)],
     ...(clip.hasSound ? [] : ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]),
     ...["-map", "0:V:0", "-map", clip.hasSound ? "0:a:0" : "1:a:0"],
     ...["-vf", video, "-af", "aresample=48000:async=1:first_pts=0,apad"],
-    ...["-t", String(clip.seconds), ...FORMAT, output],
+    ...["-t", String(clip.seconds), ...VIDEO, ...AUDIO, ...MP4, output],
   ]);
 }

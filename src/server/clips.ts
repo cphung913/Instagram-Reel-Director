@@ -12,7 +12,7 @@ import { checkClip } from "@/media/checks";
 import { convert } from "@/media/convert";
 import { measure } from "@/media/measure";
 import { UserError, userMessage } from "./errors";
-import { JOB_MINUTES, type Queue } from "./queue";
+import { isStuck, STUCK_MINUTES, type Queue } from "./queue";
 import { changePart } from "./scripts";
 import { folders } from "./storage/keys";
 import type { Storage } from "./storage/types";
@@ -131,12 +131,7 @@ const fail = (db: Db, clipId: string, error: string) =>
     .set({ status: "failed", error })
     .where(and(eq(clips.id, clipId), eq(clips.status, "processing")));
 
-/** A worker that dies again and again never reports back, so a take can be stuck. */
-const STUCK_MINUTES = JOB_MINUTES * 4;
-export const canRetry = (clip: Clip) =>
-  clip.status === "failed" ||
-  (clip.status === "processing" &&
-    clip.updatedAt.getTime() < Date.now() - STUCK_MINUTES * 60 * 1000);
+export const canRetry = (clip: Clip) => clip.status === "failed" || isStuck(clip);
 
 export async function retryClip(db: Db, queue: Queue, userId: string, clipId: string) {
   const clip = await getClip(db, userId, clipId);

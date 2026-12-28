@@ -1,6 +1,7 @@
 import { connect } from "@/db/client";
 import { parseWorkerEnv } from "@/env";
 import { processClip } from "@/server/clips";
+import { processExport } from "@/server/exports";
 import { QUEUE, startBoss, type Job } from "@/server/queue";
 import { openStorage } from "@/server/storage";
 
@@ -12,7 +13,8 @@ const boss = await startBoss(settings.DATABASE_URL, "worker");
 await boss.work<Job>(QUEUE, { pollingIntervalSeconds: 1 }, async ([job]) => {
   if (!job) return;
   const started = Date.now();
-  await processClip(db, storage, job.data);
+  if (job.data.type === "clip") await processClip(db, storage, job.data);
+  else await processExport(db, storage, job.data);
   console.log(`Finished ${job.data.type} in ${Date.now() - started} ms`);
 });
 console.log("Worker is ready");
