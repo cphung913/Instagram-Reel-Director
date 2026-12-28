@@ -1,0 +1,9 @@
+# The database for local development and tests.
+services:
+  postgres:
+    image: postgres:16-alpine
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_USER: reel
+      POSTGRES_PASSWORD: reel
+      POSTGRES_DB: reel_dev

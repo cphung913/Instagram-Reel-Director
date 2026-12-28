@@ -1,11 +1,11 @@
 # What happens to a pull request
 
-| Check                      | What it does                                                                                                                                       | Blocks a merge                                            |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| CI passed                  | Formatting, lint, types, workflow lint, unit tests with coverage limits, Playwright on desktop Chrome and iPhone Safari's engine, dependency audit | Yes                                                       |
-| Agent review (correctness) | Claude reads the change for bugs, races and missing tests                                                                                          | Yes, when it finds a blocking problem or gives no verdict |
-| Agent review (security)    | Claude reads it for leaks, missing ownership checks and unsafe input                                                                               | Same                                                      |
-| CodeQL                     | GitHub's own code scanning                                                                                                                         | Reports in the Security tab                               |
+| Check                      | What it does                                                                                                                                                                                       | Blocks a merge                                            |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| CI passed                  | Formatting, lint, types, migrations matching the schema, workflow lint, unit and integration tests with coverage limits, Playwright on desktop Chrome and iPhone Safari's engine, dependency audit | Yes                                                       |
+| Agent review (correctness) | Claude reads the change for bugs, races and missing tests                                                                                                                                          | Yes, when it finds a blocking problem or gives no verdict |
+| Agent review (security)    | Claude reads it for leaks, missing ownership checks and unsafe input                                                                                                                               | Same                                                      |
+| CodeQL                     | GitHub's own code scanning                                                                                                                                                                         | Reports in the Security tab                               |
 
 The reviewers comment on lines and keep one summary comment each, updated on every push. What they
 look for is in [.github/review](../.github/review), so changing the review means editing those files.
