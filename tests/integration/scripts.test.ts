@@ -144,7 +144,9 @@ test("a rewrite never replaces a change made while it was being written", async 
       return { ...text, words: "Rewritten" };
     },
   };
-  await expect(rewritePart(db, userId, part, "", slowWriter)).rejects.toThrow("change was kept");
+  await expect(rewritePart(db, userId, part, "", slowWriter)).rejects.toThrow(
+    "rewrite was dropped",
+  );
   expect((await read())[0]).toMatchObject(text);
 });
 

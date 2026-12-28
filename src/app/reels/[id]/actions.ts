@@ -18,12 +18,12 @@ import { writer } from "@/server/writer";
 const refresh = () => revalidatePath("/reels", "layout");
 
 export async function save(_state: FormState, form: FormData): Promise<FormState> {
-  let saved = false;
+  let saved: number | undefined;
   const state = await withUser(async (user) => {
     // Also when it fails, so that a page that was out of date catches up.
     refresh();
     const partId = idFrom(form, "part");
-    const version = await savePart(
+    saved = await savePart(
       db(),
       user.id,
       { partId, version: wholeNumber(form, "version") },
@@ -34,13 +34,12 @@ export async function save(_state: FormState, form: FormData): Promise<FormState
         targetSeconds: wholeNumber(form, "targetSeconds"),
       },
     );
-    saved = true;
     if (form.get("intent") !== "rewrite") return "Saved.";
-    await rewritePart(db(), user.id, { partId, version }, text(form, "request"), writer());
+    await rewritePart(db(), user.id, { partId, version: saved }, text(form, "request"), writer());
     return "Rewritten.";
   });
-  // The typing is saved even when the rewrite after it fails.
-  return saved ? { ...state, caughtUp: true } : state;
+  // When only the rewrite failed, the typing was saved, and as exactly this version.
+  return saved === undefined ? state : { ...state, version: saved };
 }
 
 export async function move(_state: FormState, form: FormData): Promise<FormState> {

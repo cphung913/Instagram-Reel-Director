@@ -140,7 +140,8 @@ export const rewritePart = (
       ),
     );
     if (!saysSomething(rewritten)) throw new UserError("No rewrite came back. Please try again.");
-    const outdated = "This part was changed while it was being rewritten, so your change was kept.";
+    const outdated =
+      "This part was changed somewhere else during the rewrite, so the rewrite was dropped. Reload to see the change.";
     await replaceText(db, userId, part, rewritten, { source: "rewrite", request }, outdated);
   });
 

@@ -11,21 +11,28 @@ type Props = {
   pending?: string;
 };
 
-/** How often the surrounding form was saved, and whether something was typed in it since. */
-const Form = createContext({ saves: 0, catchUps: 0, typed: false });
+type Result = FormState & { saves: number; answers: number };
+
+/** What fields need to know about the form around them. */
+const Form = createContext({
+  result: { saves: 0, answers: 0 } as Result,
+  /** Whether a saved field was changed since the form was last saved. */
+  typed: false,
+  setTyped: (() => {}) as (typed: boolean) => void,
+});
 
 /** A form that keeps what was typed when something fails, and blocks double sends. */
 export function ActionForm({ action, children, className, pending }: Props) {
   const [typed, setTyped] = useState(false);
   const [state, dispatch, busy] = useActionState(
-    async (previous: FormState & { saves: number; catchUps: number }, form: FormData) => {
+    async (previous: Result, form: FormData) => {
       try {
         const next = await action(previous, form);
         if (!next.error) setTyped(false);
         return {
           ...next,
           saves: previous.saves + (next.error ? 0 : 1),
-          catchUps: previous.catchUps + (next.caughtUp ? 1 : 0),
+          answers: previous.answers + 1,
         };
       } catch (error) {
         // What a browser throws when it can't reach the server. Redirects pass through.
@@ -33,7 +40,7 @@ export function ActionForm({ action, children, className, pending }: Props) {
         return { ...previous, done: undefined, error: "The connection dropped. Please try again." };
       }
     },
-    { saves: 0, catchUps: 0 },
+    { saves: 0, answers: 0 },
   );
   return (
     <form
@@ -46,11 +53,10 @@ export function ActionForm({ action, children, className, pending }: Props) {
         const form = new FormData(event.currentTarget, submitter);
         startTransition(() => dispatch(form));
       }}
-      onInput={() => setTyped(true)}
       aria-busy={busy}
     >
       <fieldset disabled={busy}>
-        <Form value={{ saves: state.saves, catchUps: state.catchUps, typed }}>{children}</Form>
+        <Form value={{ result: state, typed, setTyped }}>{children}</Form>
       </fieldset>
       <p className="form-status" role="status">
         {busy ? pending : state.done}
@@ -69,7 +75,8 @@ export function ActionForm({ action, children, className, pending }: Props) {
  * something else. Saving the form makes it follow again.
  */
 function useSaved(saved: string) {
-  const { saves } = useContext(Form);
+  const { result, setTyped } = useContext(Form);
+  const { saves } = result;
   const [field, setField] = useState({ text: saved, saved, saves });
   if (field.saved !== saved || field.saves !== saves) {
     const typed = field.text !== field.saved && field.saves === saves;
@@ -77,8 +84,10 @@ function useSaved(saved: string) {
   }
   return {
     value: field.text,
-    onChange: (event: { target: { value: string } }) =>
-      setField({ ...field, text: event.target.value }),
+    onChange: (event: { target: { value: string } }) => {
+      setTyped(true);
+      setField({ ...field, text: event.target.value });
+    },
   };
 }
 
@@ -96,13 +105,16 @@ export function SavedInput({ saved, ...props }: Saved<"input">) {
 }
 
 /**
- * The version of what is being edited. It stands still while there is unsaved typing, even
- * when the page refreshes, so the server can tell that the typing began from an older one.
+ * The version that what is in the form builds on. While there is unsaved typing it stands still,
+ * even when the page refreshes, so the server can tell that something newer was saved meanwhile.
  */
 export function SavedVersion({ name, saved }: { name: string; saved: number }) {
-  const { catchUps, typed } = useContext(Form);
-  const [base, setBase] = useState({ version: saved, catchUps });
-  if ((!typed && base.version !== saved) || base.catchUps !== catchUps)
-    setBase({ version: saved, catchUps });
-  return <input type="hidden" name={name} value={base.version} />;
+  const { result, typed } = useContext(Form);
+  const { answers, version } = result;
+  const [base, setBase] = useState({ version: saved, answers });
+  let current = typed ? base.version : saved;
+  if (base.answers !== answers && version !== undefined)
+    current = version === "newest" ? saved : version;
+  if (base.version !== current || base.answers !== answers) setBase({ version: current, answers });
+  return <input type="hidden" name={name} value={current} />;
 }

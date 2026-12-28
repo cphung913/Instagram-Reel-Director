@@ -95,3 +95,10 @@ test("private text in a broken answer stays out of the logs", async () => {
   expect(log.mock.lastCall!.join(" ")).toContain("Not JSON");
   expect(log.mock.lastCall!.join(" ")).not.toContain("Private");
 });
+
+test("a long wait before a retry is cut short", async () => {
+  const busy = async () =>
+    Response.json({ type: "error" }, { status: 529, headers: { "retry-after": "30" } });
+  const client = new Anthropic({ apiKey: "test", maxRetries: 1, fetch: busy as typeof fetch });
+  await expect(claudeWriter(client, 100).draftProfile([])).rejects.toThrow("Claude didn't answer");
+});

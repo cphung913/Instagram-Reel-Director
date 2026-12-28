@@ -47,7 +47,9 @@ export const fakeWriter: Writer = {
   },
 
   async rewritePart(_context, { parts }, index, request) {
-    if (request === "fail") throw new UserError("Claude didn't answer. Please try again.");
+    // Leaves tests time to do something else meanwhile.
+    if (request.startsWith("slow")) await new Promise((resolve) => setTimeout(resolve, 3000));
+    if (request.endsWith("fail")) throw new UserError("Claude didn't answer. Please try again.");
     return { ...parts[index]!, words: `Rewritten: ${request || "simpler"}` };
   },
 };

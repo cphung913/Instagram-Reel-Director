@@ -103,3 +103,27 @@ test("typing in an old tab can't replace a newer edit unnoticed", async ({ page 
   await part.getByRole("button", { name: "Save part 1" }).click();
   await expect(part.getByText("Saved.")).toBeVisible();
 });
+
+test("a rewrite that fails can't replace what another tab saved meanwhile", async ({ page }) => {
+  await startReel(page);
+  const part = page.getByRole("main").locator("ol > li").first();
+  await part.getByLabel("Say").fill("From the first tab");
+  await part.getByText("Rewrite part 1").click();
+  await part.getByLabel("What should change?").fill("slow fail");
+  await part.getByRole("button", { name: "Rewrite", exact: true }).click();
+
+  const other = await page.context().newPage();
+  await expect(async () => {
+    await other.goto(page.url());
+    await expect(other.getByLabel("Say").first()).toHaveValue("From the first tab", { timeout: 1 });
+  }).toPass();
+  await other.getByLabel("Say").first().fill("From the second tab");
+  await other.getByRole("button", { name: "Save part 1" }).click();
+  await expect(other.getByText("Saved.")).toBeVisible();
+
+  await expect(part.getByRole("alert")).toContainText("Claude didn't answer");
+  await part.getByRole("button", { name: "Save part 1" }).click();
+  await expect(part.getByRole("alert")).toContainText("changed somewhere else");
+  await other.reload();
+  await expect(other.getByLabel("Say").first()).toHaveValue("From the second tab");
+});
