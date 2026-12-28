@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { db } from "@/db/client";
 import { idFrom, text } from "@/server/fields";
 import { withUser, type FormState } from "@/server/form";
 import { addTypedIdea, decideIdea, suggestIdeas } from "@/server/ideas";
+import { createReel } from "@/server/scripts";
 import { writer } from "@/server/writer";
 
 export async function suggest(): Promise<FormState> {
@@ -24,8 +26,16 @@ export async function decide(_state: FormState, form: FormData): Promise<FormSta
 
 export async function addOwn(_state: FormState, form: FormData): Promise<FormState> {
   return withUser(async (user) => {
-    await addTypedIdea(db(), user.id, text(form, "hook"));
+    const idea = await addTypedIdea(db(), user.id, text(form, "hook"));
     revalidatePath("/ideas");
+    if (form.get("next") === "write")
+      redirect(`/reels/${await createReel(db(), user.id, idea, writer())}`);
     return "Added to your saved ideas.";
+  });
+}
+
+export async function write(_state: FormState, form: FormData): Promise<FormState> {
+  return withUser(async (user) => {
+    redirect(`/reels/${await createReel(db(), user.id, idFrom(form, "idea"), writer())}`);
   });
 }

@@ -6,7 +6,7 @@ import { db } from "@/db/client";
 import { listIdeas } from "@/server/ideas";
 import { getProfile } from "@/server/profiles";
 import { requireUser } from "@/server/session";
-import { addOwn, decide, suggest } from "./actions";
+import { addOwn, decide, suggest, write } from "./actions";
 
 export const metadata: Metadata = { title: "Ideas" };
 
@@ -56,12 +56,21 @@ export default async function IdeasPage() {
 
       <section aria-labelledby="own-idea" className="stack">
         <h2 id="own-idea">Your own idea</h2>
-        <ActionForm action={addOwn} className="card stack">
+        <ActionForm
+          action={addOwn}
+          className="card stack"
+          pending="Working on it. A script can take a minute."
+        >
           <label>
             What&apos;s the reel about?
             <textarea name="hook" rows={2} required maxLength={1000} />
           </label>
-          <button className="button quiet">Save idea</button>
+          <div className="row">
+            <button className="button" name="next" value="write">
+              Write script
+            </button>
+            <button className="button quiet">Save idea</button>
+          </div>
         </ActionForm>
       </section>
 
@@ -70,7 +79,13 @@ export default async function IdeasPage() {
         {saved.length ? (
           <ul className="rows card">
             {saved.map((idea) => (
-              <li key={idea.id}>{idea.hook}</li>
+              <li key={idea.id}>
+                <span>{idea.hook}</span>
+                <ActionForm action={write} pending="Writing. This can take a minute.">
+                  <input type="hidden" name="idea" value={idea.id} />
+                  <button className="button quiet">Write script</button>
+                </ActionForm>
+              </li>
             ))}
           </ul>
         ) : (

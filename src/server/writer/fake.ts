@@ -23,4 +23,29 @@ export const fakeWriter: Writer = {
       })),
     };
   },
+
+  async writeScript(_context, { hook }) {
+    return {
+      title: hook,
+      parts: [
+        {
+          words: hook,
+          shot: "Talk to camera at your desk",
+          framing: "Head and shoulders",
+          targetSeconds: 4,
+        },
+        {
+          words: "Here is what changed.",
+          shot: "Show your notebook",
+          framing: "Close-up",
+          targetSeconds: 6,
+        },
+        { words: "", shot: "Close the laptop", framing: "Wide, from the side", targetSeconds: 3 },
+      ],
+    };
+  },
+
+  async rewritePart(_context, { parts }, index, request) {
+    return { ...parts[index]!, words: `Rewritten: ${request || "simpler"}` };
+  },
 };

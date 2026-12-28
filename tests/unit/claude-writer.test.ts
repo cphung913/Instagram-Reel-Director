@@ -27,6 +27,7 @@ const context: CreatorContext = {
   pastReels: [],
   decidedIdeas: [{ hook: "Old hook", accepted: false, reason: "too long" }],
   undecidedHooks: [],
+  scriptEdits: [],
 };
 
 test("sends the creator's data and returns no more ideas than asked for", async () => {
@@ -54,4 +55,23 @@ test.each([
   ["a cut-off answer", 200, message(undefined, "max_tokens"), "No usable answer"],
 ])("%s is reported", async (_name, status, body, expected) => {
   await expect(answering(status, body).writer.draftProfile([])).rejects.toThrow(expected);
+});
+
+test("a rewrite names the part, the request and the script around it", async () => {
+  const part = { words: "Hi", shot: "Desk", framing: "Close", targetSeconds: 4 };
+  const { writer, sent } = answering(200, message({ ...part, words: "Hello" }));
+  const script = { title: "T", parts: [{ ...part, words: "Opening" }, part] };
+  expect(await writer.rewritePart(context, script, 1, "warmer")).toMatchObject({ words: "Hello" });
+  for (const text of ["part 2", "warmer", "Opening"])
+    expect(sent().messages[0].content).toContain(text);
+});
+
+test("a script answer is returned as written", async () => {
+  const script = {
+    title: "T",
+    parts: [{ words: "", shot: "Desk", framing: "Wide", targetSeconds: 3 }],
+  };
+  const { writer, sent } = answering(200, message(script));
+  expect(await writer.writeScript(context, { hook: "New hook", fit: "" })).toEqual(script);
+  expect(sent().messages[0].content).toContain("New hook");
 });

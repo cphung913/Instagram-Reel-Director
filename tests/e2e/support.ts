@@ -25,3 +25,11 @@ export async function expectAccessible(page: Page) {
   await expect(page).toHaveTitle(/./);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 }
+
+/** Leaves the page on the script of a new three-part reel. */
+export async function startReel(page: Page, idea = "Why I stopped using timers") {
+  await signInWithProfile(page);
+  await page.getByLabel("What's the reel about?").fill(idea);
+  await page.getByRole("button", { name: "Write script" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: idea })).toBeVisible();
+}

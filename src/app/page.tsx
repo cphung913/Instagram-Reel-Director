@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { db } from "@/db/client";
+import { listReels } from "@/server/scripts";
 import { currentUser } from "@/server/session";
 
 const problems: Record<string, string> = {
@@ -9,7 +11,7 @@ const problems: Record<string, string> = {
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const user = await currentUser();
-  if (user) redirect("/ideas");
+  if (user) redirect((await listReels(db(), user.id)).length ? "/reels" : "/ideas");
 
   const { problem, account } = await searchParams;
   const accountId = typeof account === "string" && /^\d{1,30}$/.test(account) ? account : null;

@@ -34,6 +34,18 @@ const suggestionsSchema = z.object({
   ),
 });
 
+const partSchema = z.object({
+  words: z.string().describe("Exactly what to say. Empty if nobody speaks in this part"),
+  shot: z.string().describe("What to film: place, action, anything to hold or show"),
+  framing: z.string().describe("Where the phone is and how much of the person is in frame"),
+  targetSeconds: z.int().describe("Length in whole seconds, about 2.5 spoken words a second"),
+});
+
+const scriptSchema = z.object({
+  title: z.string().describe("A short name for the creator's own list, under eight words"),
+  parts: z.array(partSchema),
+});
+
 const data = (value: unknown) => `<data>\n${JSON.stringify(value, null, 1)}\n</data>`;
 
 export function claudeWriter(client: Anthropic): Writer {
@@ -83,5 +95,17 @@ export function claudeWriter(client: Anthropic): Writer {
       );
       return { ...answer, ideas: answer.ideas.slice(0, count) };
     },
+
+    writeScript: (context, idea) =>
+      ask(
+        scriptSchema,
+        `Write the script for the idea below, in the creator's own style. Split it into three to seven parts that are each filmed as one clip, 20 to 60 seconds in all. The first part opens with the hook. Every shot must be possible alone with a phone on a stand, and should change between parts so the cuts feel deliberate. Learn from how earlier scripts were edited.\n\n${data({ idea, creator: context })}`,
+      ),
+
+    rewritePart: (context, script, index, request) =>
+      ask(
+        partSchema,
+        `Rewrite part ${index + 1} of this script so that it still fits the parts around it. Do what the creator asks. With no request, make it clearer and shorter.\n\n${data({ request, script, creator: context })}`,
+      ),
   };
 }

@@ -69,3 +69,9 @@ test("an empty answer or idea says so", async () => {
   await expect(suggestIdeas(db, id, empty)).rejects.toThrow("No new ideas");
   await expect(addTypedIdea(db, id, "")).rejects.toThrow("Type your idea");
 });
+
+test("typing the same idea again doesn't save it twice", async () => {
+  const { id } = await createUser(db);
+  expect(await addTypedIdea(db, id, "Same")).toBe(await addTypedIdea(db, id, "Same"));
+  expect(await listIdeas(db, id, "accepted")).toHaveLength(1);
+});
