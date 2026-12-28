@@ -1,11 +1,16 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { users, type User } from "@/db/schema";
+import type { Env } from "@/env";
 import { encrypt } from "./crypto";
 import type { InstagramAccount } from "./instagram";
 
 /** Who may use this copy of the app. "anyone" is only for the fake sign-in. */
 export type Allowed = "anyone" | string[];
+
+export const allowedAccounts = (
+  settings: Pick<Env, "FAKE_SERVICES" | "ALLOWED_INSTAGRAM_IDS">,
+): Allowed => (settings.FAKE_SERVICES ? "anyone" : settings.ALLOWED_INSTAGRAM_IDS);
 
 export const isAllowed = (instagramId: string, allowed: Allowed) =>
   allowed === "anyone" || allowed.includes(instagramId);
