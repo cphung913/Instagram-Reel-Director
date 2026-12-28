@@ -60,26 +60,31 @@ function parseJson(text: string): unknown {
   }
 }
 
-export function claudeWriter(client: Anthropic): Writer {
+/** `totalMs` includes a retry and however long Claude asks to wait before it. */
+export function claudeWriter(client: Anthropic, totalMs = 270_000): Writer {
   async function ask<Schema extends z.ZodType>(
     schema: Schema,
     prompt: string,
   ): Promise<z.output<Schema>> {
     let message;
     try {
-      message = await client.beta.messages.create({
-        model: MODEL,
-        max_tokens: 16_000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        system: SYSTEM,
-        messages: [{ role: "user", content: prompt }],
-        output_config: { effort: "medium", format: betaZodOutputFormat(schema) },
-      });
+      message = await client.beta.messages.create(
+        {
+          model: MODEL,
+          max_tokens: 16_000,
+          betas: ["server-side-fallback-2026-07-01"],
+          fallbacks: "default",
+          system: SYSTEM,
+          messages: [{ role: "user", content: prompt }],
+          output_config: { effort: "medium", format: betaZodOutputFormat(schema) },
+        },
+        { signal: AbortSignal.timeout(totalMs) },
+      );
     } catch (error) {
       if (error instanceof Anthropic.RateLimitError)
         throw new UserError("Claude is busy or the spending limit is reached. Try again later.");
       if (
+        error instanceof Anthropic.APIUserAbortError ||
         error instanceof Anthropic.APIConnectionError ||
         error instanceof Anthropic.InternalServerError
       )
