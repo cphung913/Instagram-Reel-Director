@@ -16,7 +16,7 @@ trap 'rm -rf "$work"' EXIT
 
 git init --quiet "$work/repo"
 git -C "$work/repo" fetch --quiet --depth 1 https://github.com/cursor/plugins "$commit"
-git -C "$work/repo" archive FETCH_HEAD harness/pstack/claude-code | tar -x -C "$work"
+git -C "$work/repo" archive FETCH_HEAD harness/pstack/claude-code | tar -xf - -C "$work"
 source=$work/harness/pstack/claude-code
 
 # Not needed to use the skills: pictures, one tool's own tests, and the plugin's manifests.
@@ -25,23 +25,33 @@ rm -rf "$source"/docs/guide/images "$source"/skills/*/scripts/test \
 mv "$source/LICENSE" "$source/LICENSE-pstack"
 (cd "$source" && find . -type f | sed 's|^\./||' | LC_ALL=C sort) > "$work/files"
 
-# Only what pstack brought last time is removed, so the project's own skills stay.
-if [ -f "$list" ]; then
-  grep -v '^#' "$list" | while IFS= read -r file; do rm -f "$target/$file"; done
-  find "$target" -type d -empty -delete
+# Settings and hooks would run by themselves, so they are never taken over unseen.
+if grep -E '(^|/)(settings[^/]*\.json|hooks/.*|\.mcp\.json)$' "$work/files" >&2; then
+  echo "This version of pstack brings the settings or hooks above. Nothing was changed." >&2
+  exit 1
 fi
+
+touch "$work/old"
+if [ -f "$list" ]; then sed '/^#/d' "$list" > "$work/old"; fi
+# Checked before anything is removed, so that a refusal changes nothing.
 while IFS= read -r file; do
-  if [ -e "$target/$file" ]; then
+  if [ -e "$target/$file" ] && ! grep -qxF -- "$file" "$work/old"; then
     echo "$target/$file is not from pstack and would be overwritten. Rename it first." >&2
     exit 1
   fi
 done < "$work/files"
 
-mkdir -p "$target"
-cp -R "$source/." "$target/"
-{
+write_list() {
   echo "# Written by scripts/update-pstack.sh. cursor/plugins commit:"
   echo "# $commit"
-  cat "$work/files"
-} > "$list"
+  cat "$@"
+}
+mkdir -p "$target"
+# Names old and new files until the end, so that an interrupted run can be repeated.
+write_list "$work/old" "$work/files" > "$list"
+# Only what pstack brought last time is removed, so the project's own skills stay.
+while IFS= read -r file; do rm -f "$target/$file"; done < "$work/old"
+find "$target" -type d -empty -delete
+cp -R "$source/." "$target/"
+write_list "$work/files" > "$list"
 echo "pstack is at $commit"

@@ -6,19 +6,30 @@ import tseslint from "typescript-eslint";
 // Rules of this project that a check can enforce live here, not in CLAUDE.md.
 // Each message says what to do instead.
 
+// Paths match with the `@/` alias and as relative ones.
 const database = {
-  name: "@/db/client",
+  regex: "^(@|\\.\\.?)(/.*)?/db/client$",
   importNames: ["db"],
   message: "Take the database as an argument (`db: Db`), so tests can pass their own.",
 };
 const programs = {
-  name: "node:child_process",
+  regex: "^(node:)?child_process$",
   message: "Use run() from src/media/run.ts, which keeps the app's secrets from the program.",
 };
-const website = {
-  group: ["@/app/*", "@/components/*", "next", "next/*", "react"],
+const pages = {
+  regex: "^(@|\\.\\.?)(/.*)?/(app|components)/",
+  message: "This code also runs in the worker and in tests. Keep pages in src/app.",
+};
+const framework = {
+  regex: "^(next|react|react-dom)(/|$)",
   message: "This code also runs in the worker and in tests. Keep Next.js and React in src/app.",
 };
+const environment = {
+  regex: "^(node:)?process$",
+  message: "Read settings with env() from src/env.ts.",
+};
+const imports = (...patterns) => ({ "no-restricted-imports": ["error", { patterns }] });
+
 const logging = {
   name: "console",
   message: "Use logError() from src/server/log.ts, which leaves private values out.",
@@ -65,14 +76,12 @@ export default defineConfig([
     rules: {
       "no-restricted-globals": ["error", logging],
       "no-restricted-properties": ["error", settings],
-      "no-restricted-imports": ["error", { paths: [programs] }],
+      ...imports(programs, environment),
     },
   },
   {
-    files: ["src/server/**", "src/media/**", "src/db/**"],
-    rules: {
-      "no-restricted-imports": ["error", { paths: [programs, database], patterns: [website] }],
-    },
+    files: ["src/server/**", "src/media/**", "src/db/**", "src/worker.ts"],
+    rules: imports(programs, environment, database, pages, framework),
   },
   {
     files: ["src/components/**"],
@@ -82,7 +91,7 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ["@/server/*", "@/db/*", "@/media/*", "@/env"],
+              regex: "^(@|\\.\\.?)(/.*)?/(server|db|media|env)(/|$)",
               allowTypeImports: true,
               message: "Components can reach the browser. Import only types from here.",
             },
@@ -96,14 +105,15 @@ export default defineConfig([
     files: ["src/env.ts", "src/db/migrate.ts", "src/worker.ts", "src/media/run.ts"],
     rules: { "no-restricted-properties": "off" },
   },
+  { files: ["src/server/log.ts"], rules: { "no-restricted-globals": "off" } },
   {
-    files: ["src/server/log.ts", "src/db/migrate.ts", "src/worker.ts"],
-    rules: { "no-restricted-globals": "off" },
+    // Progress only. Errors still go through logError().
+    files: ["src/db/migrate.ts", "src/worker.ts"],
+    rules: { "no-restricted-globals": "off", "no-console": ["error", { allow: ["log"] }] },
   },
-  {
-    files: ["src/media/run.ts", "src/server/session.ts", "src/server/form.ts"],
-    rules: { "no-restricted-imports": "off" },
-  },
+  { files: ["src/media/run.ts"], rules: imports(environment, database, pages, framework) },
+  { files: ["src/server/session.ts"], rules: imports(programs, environment, pages) },
+  { files: ["src/server/form.ts"], rules: imports(programs, environment, database, pages) },
   {
     files: ["tests/**"],
     rules: {
@@ -120,7 +130,7 @@ export default defineConfig([
         "error",
         {
           selector:
-            "MemberExpression[property.name=/^(skip|skipIf|only|todo|fixme|fails)$/]:has(Identifier[name=/^(test|it|describe)$/])",
+            "MemberExpression[property.name=/^(skip|skipIf|runIf|only|todo|fixme|fails)$/]:has(Identifier[name=/^(test|it|describe)$/])",
           message: "Fix the test or the code. Every test runs, every time.",
         },
       ],
