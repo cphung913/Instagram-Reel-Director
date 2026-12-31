@@ -825,7 +825,8 @@ summary {
 .critique,
 .critique ul,
 .critique li {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.75rem;
 }
 
