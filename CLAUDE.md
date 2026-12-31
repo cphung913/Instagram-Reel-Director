@@ -6,6 +6,7 @@ A website that takes one creator from a reel idea to a finished vertical video.
 
 - `pnpm check` runs format, lint, types and all tests except the browser ones, with
   coverage. It needs Postgres (see README). Run it before every commit.
+- `pnpm test:fail-first` runs your new and edited unit tests on the code from before the change.
 - `pnpm test:e2e` builds the app and runs Playwright.
 - `pnpm db:generate --name <what-changed>` writes a migration after `src/db/schema.ts` changes.
 - `pnpm format` fixes formatting.
@@ -56,7 +57,9 @@ Turn a rule off only on the line that needs it, with the reason.
   `.github/review/README.md`. Never approve a change you wrote yourself without a fresh reviewer.
 - Merge a pull request into `main` yourself once its latest commit has both "Agent approval" and
   "CI passed" and includes everything on `main`. Don't ask the owner first.
-- New behaviour comes with a test that fails without it. Never skip or loosen a test to get green.
+- Write the test first and watch it fail. Every new or edited unit test must fail on the code from
+  before the change and pass after it. `pnpm test:fail-first` checks this, and so does CI. See "Tests
+  that fail first" in `docs/conventions.md`. Never skip or loosen a test to get green.
 - Anything read or written for a user is looked up by that user's ID, never by its own ID alone.
 - Instagram tokens are stored encrypted, and never logged, sent to the browser or put in an error.
   Log errors with `logError`, because database errors carry the values being saved.
