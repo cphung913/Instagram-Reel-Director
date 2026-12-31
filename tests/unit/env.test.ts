@@ -23,7 +23,7 @@ test("reads a live setup", () => {
 
 test("names what is missing", () => {
   expect(() => parseEnv(base)).toThrow(
-    /INSTAGRAM_APP_ID.*\n.*INSTAGRAM_APP_SECRET.*\n.*ANTHROPIC_API_KEY/,
+    /INSTAGRAM_APP_ID.*true or instagram\n.*INSTAGRAM_APP_SECRET.*\n.*ANTHROPIC_API_KEY/,
   );
 });
 
@@ -32,10 +32,21 @@ test("an empty allow list lets nobody in", () => {
 });
 
 test("the fake sign-in can't be deployed", () => {
-  expect(parseEnv({ ...base, FAKE_SERVICES: "true" }).FAKE_SERVICES).toBe(true);
-  expect(() =>
-    parseEnv({ ...base, FAKE_SERVICES: "true", RAILWAY_ENVIRONMENT_NAME: "production" }),
-  ).toThrow("cannot be used on a deployed environment");
+  expect(parseEnv({ ...base, FAKE_SERVICES: "true" }).FAKE_SERVICES).toBe("all");
+  for (const FAKE_SERVICES of ["true", "instagram"])
+    expect(() =>
+      parseEnv({ ...live, FAKE_SERVICES, RAILWAY_ENVIRONMENT_NAME: "production" }),
+    ).toThrow("cannot be used on a deployed environment");
+});
+
+test("the real Claude works with the fake sign-in, and needs only its own key", () => {
+  const FAKE_SERVICES = "instagram";
+  expect(parseEnv({ ...base, FAKE_SERVICES, ANTHROPIC_API_KEY: "key" }).FAKE_SERVICES).toBe(
+    "instagram",
+  );
+  expect(() => parseEnv({ ...base, FAKE_SERVICES })).toThrow(
+    /^Invalid environment:\n- ANTHROPIC_API_KEY is required with FAKE_SERVICES=instagram$/,
+  );
 });
 
 test("a deployed app needs a complete bucket", () => {
