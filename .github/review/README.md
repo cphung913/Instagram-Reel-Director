@@ -45,6 +45,12 @@ because a pull request runs its own copy of these files.
 
 ## Merging
 
-Once the latest commit has both "Agent approval" and "CI passed", the agent working on the pull
-request squash merges it into `main`, without asking the owner. A pull request that builds on another
-waits for that one, then moves to `main`.
+Once the latest commit has both "Agent approval" and "CI passed" and every review thread is resolved,
+the agent working on the pull request squash merges it into `main`, without asking the owner.
+
+If `main` has moved since the checks ran, bring it into the branch first and let them run again. Two
+changes can each pass alone and fail together, and GitHub doesn't look for that. The approval carries
+over to the new commit if `main` came in without conflicts and what the pull request changes stayed
+the same. Otherwise it needs another look.
+
+A pull request that builds on another waits for that one, then moves to `main` in the same way.
