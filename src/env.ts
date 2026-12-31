@@ -41,7 +41,10 @@ const schema = z
     ...shared,
     APP_URL: z.url().transform((v) => v.replace(/\/$/, "")),
     SESSION_SECRET: z.string().min(32),
-    FAKE_SERVICES: optional.transform((v) => v === "true"),
+    /** "true" swaps Instagram and Claude for stand-ins. "instagram" keeps the real Claude. */
+    FAKE_SERVICES: optional.transform((v) =>
+      v === "true" ? "all" : v === "instagram" ? "instagram" : false,
+    ),
     TOKEN_ENCRYPTION_KEY: z.string().min(32),
     ALLOWED_INSTAGRAM_IDS: optional.transform((v) =>
       (v ?? "")
@@ -68,10 +71,13 @@ const schema = z
       // Fake sign-in lets anyone in, so it must never reach a deployed app.
       if (env.RAILWAY_ENVIRONMENT_NAME)
         issue("FAKE_SERVICES", "cannot be used on a deployed environment");
+      if (env.FAKE_SERVICES === "instagram" && !env.ANTHROPIC_API_KEY)
+        issue("ANTHROPIC_API_KEY", "is required with FAKE_SERVICES=instagram");
       return;
     }
-    for (const key of ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET", "ANTHROPIC_API_KEY"] as const)
-      if (!env[key]) issue(key, "is required unless FAKE_SERVICES=true");
+    for (const key of ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"] as const)
+      if (!env[key]) issue(key, "is required unless FAKE_SERVICES is true or instagram");
+    if (!env.ANTHROPIC_API_KEY) issue("ANTHROPIC_API_KEY", "is required unless FAKE_SERVICES=true");
   });
 
 export type Env = z.output<typeof schema>;
