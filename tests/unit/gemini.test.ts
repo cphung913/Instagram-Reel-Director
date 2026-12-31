@@ -112,6 +112,7 @@ test("an overloaded Gemini is asked once more, then reported", async () => {
   expect(send).toHaveBeenCalledTimes(2);
 });
 
+// Passes before: only how it gets its client changed.
 test("no connection and no answer in time are reported", async () => {
   vi.stubGlobal("fetch", () => Promise.reject(new TypeError("fetch failed")));
   await expect(ask()).rejects.toThrow("Gemini didn't answer");
