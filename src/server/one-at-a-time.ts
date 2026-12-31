@@ -7,8 +7,8 @@ import { UserError } from "./errors";
 const EXPIRES_MS = 10 * 60 * 1000;
 
 /**
- * Runs slow work that costs money or uses up a limit for a user only if none is running already. Without this, a second tab
- * or a reload spends twice and gets two of everything.
+ * Runs slow work that costs money or uses up a limit, unless the user already has some running.
+ * Without this, a second tab or a reload spends twice and gets two of everything.
  */
 export async function oneAtATime<T>(db: Db, userId: string, work: () => Promise<T>): Promise<T> {
   const busySince = new Date();

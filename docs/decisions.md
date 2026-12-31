@@ -49,8 +49,8 @@ it.
 ### Only listed Instagram accounts can sign in
 
 December 28, 2026. Meta must approve an app before strangers can use it, and every user costs
-money or uses up the free limit for Gemini. `ALLOWED_INSTAGRAM_IDS` is checked on each request, so someone taken off the list is
-locked out as soon as the changed setting is live
+money or uses up the free limit for Gemini. `ALLOWED_INSTAGRAM_IDS` is checked on each
+request, so someone taken off the list is locked out as soon as the changed setting is live
 ([#2](https://github.com/cphung913/instagram-reel-director/pull/2)). Reopen this together with
 Meta's app review.
 
