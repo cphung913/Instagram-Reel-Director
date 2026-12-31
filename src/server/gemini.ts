@@ -4,13 +4,20 @@ import { UserError } from "./errors";
 import { logError } from "./log";
 
 /** A key and the model to use it with. Free limits are counted for each model separately. */
-export type Gemini = { client: GoogleGenAI; model: string };
+export type Gemini = {
+  client: GoogleGenAI;
+  model: string;
+  /** The setting that changes the model, for messages. */
+  setting: "GEMINI_MODEL" | "GEMINI_CRITIQUE_MODEL";
+};
 
 type Question<Schema extends z.ZodType> = {
   system: string;
   parts: Part[];
   /** The shape of the answer. Descriptions in it reach the model. */
   schema: Schema;
+  /** Said when Gemini won't answer. */
+  ifDeclined?: string;
 };
 
 const DECLINED = new Set<FinishReason | undefined>([
@@ -33,10 +40,19 @@ export const geminiClient = (apiKey: string, attemptMs = 120_000) =>
     },
   });
 
+/** `<` is written as an escape, so nothing inside can close the block early. */
+export const data = (value: unknown) =>
+  `<data>\n${JSON.stringify(value, null, 1).replaceAll("<", "\\u003c")}\n</data>`;
+
 /** `totalMs` includes a retry and the wait before it. */
 export async function askGemini<Schema extends z.ZodType>(
-  { client, model }: Gemini,
-  { system, parts, schema }: Question<Schema>,
+  { client, model, setting }: Gemini,
+  {
+    system,
+    parts,
+    schema,
+    ifDeclined = "Gemini declined to answer this. Try wording it differently.",
+  }: Question<Schema>,
   totalMs = 270_000,
 ): Promise<z.output<Schema>> {
   let response;
@@ -53,13 +69,12 @@ export async function askGemini<Schema extends z.ZodType>(
       },
     });
   } catch (error) {
-    if (error instanceof ApiError) throw new UserError(refusal(error, model));
+    if (error instanceof ApiError) throw new UserError(refusal(error, { model, setting }));
     logError("No answer from Gemini", error);
     throw new UserError(NO_ANSWER);
   }
   const finish = response.candidates?.[0]?.finishReason;
-  if (response.promptFeedback?.blockReason || DECLINED.has(finish))
-    throw new UserError("Gemini declined to answer this. Try wording it differently.");
+  if (response.promptFeedback?.blockReason || DECLINED.has(finish)) throw new UserError(ifDeclined);
   // Read only now, because an answer that stopped early is often half a JSON object.
   try {
     if (finish !== FinishReason.STOP) throw new Error(`Stopped: ${finish}`);
@@ -88,25 +103,25 @@ const failureSchema = z.object({
 });
 
 /** Says what to fix. The log gets only codes, because Google's message can repeat the key. */
-function refusal({ status, message }: ApiError, model: string): string {
+function refusal({ status, message }: ApiError, used: Pick<Gemini, "model" | "setting">): string {
   const answer = failureSchema.safeParse(tryJson(message));
   const failure = answer.success ? answer.data.error : undefined;
   const reasons = failure?.details.flatMap(({ reason }) => reason ?? []) ?? [];
   logError("Gemini refused a request", [status, failure?.status, ...reasons].join(" "));
 
   if (status >= 500) return NO_ANSWER;
-  if (status === 429) return limitReached(failure, model);
+  if (status === 429) return limitReached(failure, used);
   if (status === 401 || status === 403 || reasons.includes("API_KEY_INVALID"))
-    return "Gemini didn't accept the API key. Correct GEMINI_API_KEY and restart the app.";
+    return "Gemini didn't accept the API key. Correct GEMINI_API_KEY and restart the app and the worker.";
   return `Gemini turned the request down (${status}): ${failure?.message ?? "No reason was given."}`;
 }
 
 function limitReached(
   failure: z.output<typeof failureSchema>["error"] | undefined,
-  model: string,
+  { model, setting }: Pick<Gemini, "model" | "setting">,
 ): string {
   const quotas = failure?.details.flatMap(({ violations }) => violations ?? []) ?? [];
-  const other = "set GEMINI_MODEL to another model and restart the app";
+  const other = `set ${setting} to another model and restart the app and the worker`;
   if (/limit: 0\b/.test(failure?.message ?? ""))
     return `This Gemini key can't use ${model} for free. To go on, ${other}.`;
   if (quotas.some(({ quotaId }) => quotaId?.includes("PerDay")))

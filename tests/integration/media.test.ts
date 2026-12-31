@@ -1,9 +1,10 @@
-import { writeFile } from "node:fs/promises";
+import { stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import { run } from "@/media/run";
 import { convert } from "@/media/convert";
 import { measure } from "@/media/measure";
+import { shrink } from "@/media/shrink";
 import { inspect, makeClip } from "../support/media";
 
 beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => {}));
@@ -110,4 +111,16 @@ test("a playlist posing as a video isn't followed", async () => {
   await expect(measure(file)).rejects.toThrow("couldn't be read");
   await writeFile(file, `ffconcat version 1.0\nfile clip.mp4\n`);
   await expect(measure(file)).rejects.toThrow("couldn't be read");
+});
+
+test("the copy sent to the AI stays under the size limit and keeps its sound", async () => {
+  // Noise is the hardest picture to make small.
+  const noisy = await makeClip({ seconds: 6, extra: ["-vf", "noise=alls=100:allf=t"] });
+  const small = `${noisy}.small.mp4`;
+  await shrink(noisy, small, 6, 500_000);
+  expect((await stat(small)).size).toBeLessThan(500_000);
+  const { video, audio, seconds } = await inspect(small);
+  expect(video).toMatchObject({ width: 720, height: 1280 });
+  expect(audio.codec_name).toBe("aac");
+  expect(seconds).toBeCloseTo(6, 0);
 });

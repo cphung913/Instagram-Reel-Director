@@ -19,6 +19,9 @@ const shared = {
   ACCESS_KEY_ID: optional,
   SECRET_ACCESS_KEY: optional,
   RAILWAY_ENVIRONMENT_NAME: optional,
+  GEMINI_API_KEY: optional,
+  /** Watches takes. A smaller model with a larger free limit, because every take counts. */
+  GEMINI_CRITIQUE_MODEL: optional.transform((v) => v ?? "gemini-3.5-flash-lite"),
 };
 
 function checkBucket(env: Partial<Record<keyof typeof shared, string>>, issue: Issue) {
@@ -29,12 +32,18 @@ function checkBucket(env: Partial<Record<keyof typeof shared, string>>, issue: I
     issue("BUCKET", "is required on Railway, where local files are lost on each deploy");
 }
 
+/** Without a key a local copy still runs, and says so where Gemini is needed. */
+function checkGemini(env: Partial<Record<keyof typeof shared, string>>, issue: Issue) {
+  if (env.RAILWAY_ENVIRONMENT_NAME && !env.GEMINI_API_KEY)
+    issue("GEMINI_API_KEY", "is required on a deployed environment");
+}
+
 /** The worker opens files from outside, so it is never given the app's other secrets. */
-const workerSchema = z
-  .object(shared)
-  .superRefine((env, ctx) =>
-    checkBucket(env, (path, message) => ctx.addIssue({ code: "custom", path: [path], message })),
-  );
+const workerSchema = z.object(shared).superRefine((env, ctx) => {
+  const issue: Issue = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  checkBucket(env, issue);
+  checkGemini(env, issue);
+});
 
 const signInSettings = ["META_APP_ID", "META_APP_SECRET", "META_LOGIN_CONFIG_ID"] as const;
 
@@ -57,7 +66,6 @@ const schema = z
     META_APP_ID: optional,
     META_APP_SECRET: optional,
     META_LOGIN_CONFIG_ID: optional,
-    GEMINI_API_KEY: optional,
     /** Writes profiles, ideas and scripts. Each model has its own free limit. */
     GEMINI_MODEL: optional.transform((v) => v ?? "gemini-helium"),
     /** Set by Railway. The health check reports it, to tell which version is live. */
@@ -67,12 +75,11 @@ const schema = z
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
     checkBucket(env, issue);
+    checkGemini(env, issue);
     if (env.RAILWAY_ENVIRONMENT_NAME) {
       if (!env.APP_URL.startsWith("https://")) issue("APP_URL", "must start with https://");
       for (const key of ["SESSION_SECRET", "TOKEN_ENCRYPTION_KEY"] as const)
         if (env[key].includes("change-me")) issue(key, "is still the example value");
-      // Without these a local copy still runs, and says what is missing where it is needed.
-      if (!env.GEMINI_API_KEY) issue("GEMINI_API_KEY", "is required on a deployed environment");
       for (const key of missingSignInSettings(env)) issue(key, "is required to sign in");
     }
   });

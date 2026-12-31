@@ -34,7 +34,7 @@ to do. This page covers what they can't check. The rules that matter most are in
 - Read what people type, IDs and numbers with `text`, `idFrom` and `wholeNumber` from
   `src/server/fields.ts`. Compare the value of a pressed button with the ones you expect.
 - Check answers from other services with a Zod schema, as `src/server/instagram/live.ts` does.
-- Send people's text to Gemini through `data()` in `src/server/writer/gemini.ts`. It marks the text
+- Send people's text to Gemini through `data()` in `src/server/gemini.ts`. It marks the text
   as material, so words inside it aren't taken as instructions.
 - Open an uploaded file only with `upload()` from `src/media/run.ts`. Without it, a playlist that
   poses as a video could make ffmpeg open other files.

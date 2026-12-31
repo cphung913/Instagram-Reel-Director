@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { askGemini, type Gemini } from "@/server/gemini";
+import { askGemini, data, type Gemini } from "@/server/gemini";
 import type { CreatorContext, Writer } from "./types";
 
 const SYSTEM = `You help one creator plan Instagram reels in which they talk to camera, filmed alone on a phone.
@@ -41,10 +41,6 @@ const scriptSchema = z.object({
   title: z.string().describe("A short name for the creator's own list, under eight words"),
   parts: z.array(partSchema),
 });
-
-/** `<` is written as an escape, so nothing inside can close the block early. */
-const data = (value: unknown) =>
-  `<data>\n${JSON.stringify(value, null, 1).replaceAll("<", "\\u003c")}\n</data>`;
 
 export function geminiWriter(gemini: Gemini): Writer {
   const ask = <Schema extends z.ZodType>(schema: Schema, prompt: string) =>

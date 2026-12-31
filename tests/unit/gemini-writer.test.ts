@@ -4,7 +4,11 @@ import { geminiWriter } from "@/server/writer/gemini";
 import type { CreatorContext } from "@/server/writer/types";
 import { answered, stubGemini } from "../support/gemini";
 
-const writer = geminiWriter({ client: geminiClient("test"), model: "gemini-test" });
+const writer = geminiWriter({
+  client: geminiClient("test"),
+  model: "gemini-test",
+  setting: "GEMINI_MODEL",
+});
 
 const context: CreatorContext = {
   profile: { topics: "chess", audience: "beginners", style: "dry" },

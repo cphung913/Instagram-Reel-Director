@@ -43,6 +43,13 @@
       "when": 1798708173024,
       "tag": "0005_token-may-not-expire",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798724610346,
+      "tag": "0006_clip-critique",
+      "breakpoints": true
     }
   ]
 }

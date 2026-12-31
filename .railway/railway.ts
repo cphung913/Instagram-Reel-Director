@@ -53,6 +53,7 @@ export default defineRailway(() => {
     env: {
       ...files,
       DATABASE_URL: database.env.DATABASE_URL,
+      GEMINI_API_KEY: "${{web.GEMINI_API_KEY}}",
     },
   });
 

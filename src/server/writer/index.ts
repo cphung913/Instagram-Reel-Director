@@ -12,5 +12,9 @@ export function writer(): Writer {
     throw new UserError(
       "Gemini isn't set up, so nothing can be written. Add GEMINI_API_KEY to the .env file and restart the app.",
     );
-  return geminiWriter({ client: geminiClient(GEMINI_API_KEY), model: GEMINI_MODEL });
+  return geminiWriter({
+    client: geminiClient(GEMINI_API_KEY),
+    model: GEMINI_MODEL,
+    setting: "GEMINI_MODEL",
+  });
 }
