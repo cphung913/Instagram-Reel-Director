@@ -83,11 +83,10 @@ there. A new name or layout doesn't count as an edit, and in a `test.each` table
   directly above it, such as `// Passes before: nothing covered an empty profile.` Above a `describe`
   the comment covers the group, and above the first import the whole file. A comment left from an
   earlier change doesn't count, and CI refuses one that isn't needed.
-- **It fails in another way**, mostly because it uses a function or file that is new. Any test of a
-  new file fails like that, even an empty one, so this isn't proof. CI lets it through and lists it for
-  the reviewer. Prove it yourself: break the new behaviour, see the test fail, and put it back.
-- **Its file doesn't load**, and not because of a file the change adds. CI refuses it, because then
-  the test never ran.
+- **It fails only because something new is missing**, such as a function, a constant or a file. An
+  empty test of a new file fails like that too, so this isn't proof. CI lets it through and lists it
+  for the reviewer. Prove it yourself: break the new behaviour, see the test fail, and put it back.
+- **It never runs**, and not because something new is missing. CI refuses it.
 
 When only tests changed, there is no older code to compare with, so all of them go to the reviewer.
 The check doesn't notice a changed helper around a test. It leaves out integration and end-to-end

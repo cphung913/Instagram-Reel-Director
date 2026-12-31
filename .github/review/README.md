@@ -43,3 +43,15 @@ Write `approved` only after a review of that commit, or of the same change befor
 with an approved base. The status trusts comments from people with write access, so it stops
 accidents, not someone who writes an approval by hand. Look closely at any change under `.github`,
 because a pull request runs its own copy of these files.
+
+## Merging
+
+Once the latest commit has both "Agent approval" and "CI passed" and every review thread is resolved,
+the agent working on the pull request squash merges it into `main`, without asking the owner.
+
+If `main` has moved since the checks ran, bring it into the branch first and let them run again. Two
+changes can each pass alone and fail together, and GitHub doesn't look for that. If `main` came
+in without conflicts and what the pull request changes stayed the same, post the approval again with
+the new commit, and say that it only brought `main` in. Otherwise it needs another look.
+
+A pull request that builds on another waits for that one, then moves to `main` in the same way.

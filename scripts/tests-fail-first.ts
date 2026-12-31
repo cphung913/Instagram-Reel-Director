@@ -33,6 +33,13 @@ type Outcome = keyof typeof headings;
 export type Result = { test: string; outcome: Outcome; why: string };
 const REFUSED: Outcome[] = ["passed", "unneeded", "broken"];
 
+/**
+ * Failures that say a new function or constant isn't there yet, not that it does the wrong thing.
+ * Vitest cuts long messages, but the name it gives to an import comes early.
+ */
+const MISSING =
+  /__vite_ssr_import_|is not (a function|a constructor|defined|iterable)|properties of undefined|expected undefined to be defined/;
+
 /** One `test(...)` in a file, or one `test.each(...)(...)` with its rows. */
 type Written = {
   start: number;
@@ -56,27 +63,43 @@ function readTests(name: string, text: string) {
   const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true);
   const words = (node: ts.Node): string[] =>
     node.getChildCount(file) ? node.getChildren(file).flatMap(words) : [node.getText(file)];
-  // Formatting adds and removes a comma at the end of a list.
+  // Formatting adds and removes a comma or semicolon at the end of a list or block.
   const plain = (node: ts.Node) =>
     words(node)
       .join(" ")
-      .replace(/ ,(?= [)\]}])/g, "");
+      .replace(/ [,;](?= [)\]}])/g, "");
   const reasonsAbove = (node: ts.Node) =>
     (ts.getLeadingCommentRanges(text, node.getFullStart()) ?? []).flatMap(
       ({ pos, end }) => /^\/\/ Passes before: *(\S.*)/.exec(text.slice(pos, end))?.[1] ?? [],
     );
+  // `test` and `it`, and what a file makes from them with `test.extend`.
+  const own = [...text.matchAll(/\bconst (\w+) = (?:test|it)\.extend\b/g)].map(([, name]) => name);
+  const isTest = new RegExp(`^(${["test", "it", ...own].join("|")})\\b(?!\\.extend\\b)`);
+  const lists = new Map<string, ts.Expression>();
+  function rowsOf(table: ts.Expression): string[] | undefined {
+    if (ts.isIdentifier(table)) {
+      const list = lists.get(table.text);
+      return list && !ts.isIdentifier(list) ? rowsOf(list) : undefined;
+    }
+    if (ts.isAsExpression(table) || ts.isSatisfiesExpression(table))
+      return rowsOf(table.expression);
+    return ts.isArrayLiteralExpression(table) ? table.elements.map(plain) : undefined;
+  }
   const tests: Written[] = [];
   function visit(node: ts.Node, reasons: string[]) {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer)
+      lists.set(node.name.text, node.initializer);
     if (ts.isStatement(node)) reasons = [...reasons, ...reasonsAbove(node)];
-    if (ts.isCallExpression(node) && /^(test|it)\b/.test(node.expression.getText(file))) {
+    if (ts.isCallExpression(node) && isTest.test(node.expression.getText(file))) {
       const [title, ...rest] = node.arguments;
       const table = ts.isCallExpression(node.expression) ? node.expression.arguments[0] : undefined;
+      const rows = table && rowsOf(table);
       tests.push({
         start: node.getStart(file),
         end: node.getEnd(),
         title: title && ts.isStringLiteralLike(title) ? title.text : "a test",
-        body: rest.map(plain).join(),
-        rows: table && ts.isArrayLiteralExpression(table) ? table.elements.map(plain) : undefined,
+        body: [...rest.map(plain), table && !rows ? plain(table) : ""].join(),
+        rows,
         reasons,
       });
       return;
@@ -87,6 +110,29 @@ function readTests(name: string, text: string) {
   return { file, tests };
 }
 
+/** The old version of each test that kept its body, also under a new name or in another file. */
+function match(before: (Written & { name: string })[], now: { name: string; tests: Written[] }[]) {
+  const left = new Set(before);
+  const found = new Map<Written, Written>();
+  const titles = new Set(now.flatMap(({ name, tests }) => tests.map((t) => `${name} ${t.title}`)));
+  const isGone = (old: Written & { name: string }) => !titles.has(`${old.name} ${old.title}`);
+  const passes: ((old: Written & { name: string }, test: Written, name: string) => boolean)[] = [
+    (old, test, name) => old.name === name && old.title === test.title,
+    (old, _, name) => old.name === name && isGone(old),
+    isGone,
+  ];
+  for (const fits of passes)
+    for (const { name, tests } of now)
+      for (const test of tests) {
+        if (found.has(test)) continue;
+        const old = [...left].find((old) => old.body === test.body && fits(old, test, name));
+        if (!old) continue;
+        found.set(test, old);
+        left.delete(old);
+      }
+  return found;
+}
+
 /** What each new or edited unit test in `root` does on the code of the commit `base`. */
 export function checkTests(root: string, base: string): Result[] {
   const git = (...args: string[]) =>
@@ -95,19 +141,23 @@ export function checkTests(root: string, base: string): Result[] {
 
   const before = lines(git("ls-tree", "-r", "--name-only", base, "tests"))
     .filter((name) => name.endsWith(".test.ts"))
-    .flatMap((name) => readTests(name, git("show", `${base}:${name}`)).tests);
+    .flatMap((name) =>
+      readTests(name, git("show", `${base}:${name}`)).tests.map((test) => ({ ...test, name })),
+    );
   const oldReasons = new Set(before.flatMap((test) => test.reasons));
-  const changed = globSync("tests/unit/**/*.test.ts", { cwd: root })
+  const now = globSync("tests/**/*.test.ts", { cwd: root })
     .sort()
-    .map((name) => {
-      const { file, tests } = readTests(name, readFileSync(path.join(root, name), "utf8"));
+    .map((name) => ({ name, ...readTests(name, readFileSync(path.join(root, name), "utf8")) }));
+  const oldVersions = match(before, now);
+  const changed = now
+    .filter(({ name }) => name.startsWith("tests/unit/"))
+    .map(({ name, file, tests }) => {
       const edited = tests.flatMap((test) => {
-        const same = before.filter((old) => old.body === test.body);
-        const oldRows = new Set(same.flatMap((old) => old.rows ?? []));
-        const isNew = (row: string) => !oldRows.has(row);
-        if (test.rows ? !test.rows.some(isNew) : same.length > 0) return [];
+        const old = oldVersions.get(test);
+        const isNew = (row: string) => !old?.rows?.includes(row);
+        if (old && !test.rows?.some(isNew)) return [];
         const reason = test.reasons.findLast((text) => !oldReasons.has(text));
-        return [{ ...test, isNew, reason }];
+        return [{ ...test, isNew, reason, staleReason: !reason && test.reasons.length > 0 }];
       });
       return { name, file, edited };
     })
@@ -142,11 +192,13 @@ export function checkTests(root: string, base: string): Result[] {
     const result = ran.get(name);
     if (!result?.assertionResults.length) {
       const message = result?.message || "Vitest didn't report this file.";
-      const expected = wantsNewFile(message);
+      const expected = wantsNewFile(message) || MISSING.test(message);
       return edited.map(({ title, reason }): Result => ({
         test: `${name} > ${title}`,
         outcome: expected ? "unproven" : reason ? "allowed" : "broken",
-        why: expected ? "It uses a file that this change adds." : (reason ?? firstLine(message)),
+        why: expected
+          ? `It needs code that this change adds. ${firstLine(message)}`
+          : (reason ?? firstLine(message)),
       }));
     }
     const checked = edited.map((test) => {
@@ -154,33 +206,41 @@ export function checkTests(root: string, base: string): Result[] {
         const at = file.getPositionOfLineAndCharacter(location.line - 1, location.column - 1);
         return test.start <= at && at < test.end;
       });
-      if (runs.length === 0) throw new Error(`Can't find the result of "${test.title}" in ${name}`);
-      const { rows, isNew, reason } = test;
+      const { title, rows, isNew, reason, staleReason } = test;
       return {
+        title,
         reason,
+        staleReason,
         runs: runs.length === rows?.length ? runs.filter((_, i) => isNew(rows[i]!)) : runs,
       };
     });
     // A reason above a group is needed as long as one test in the group passes.
     const needed = new Set(
       checked
-        .filter(({ runs }) => runs.some(({ status }) => status !== "failed"))
+        .filter(({ runs }) => runs.length === 0 || runs.some(({ status }) => status === "passed"))
         .map(({ reason }) => reason),
     );
-    return checked.flatMap(({ runs, reason }) =>
-      runs.map((run): Result => {
+    return checked.flatMap(({ title, runs, reason, staleReason }): Result[] => {
+      if (runs.length === 0) {
+        const outcome = reason ? "allowed" : "broken";
+        return [{ test: `${name} > ${title}`, outcome, why: reason ?? "Vitest didn't run it." }];
+      }
+      return runs.map((run): Result => {
         const test = `${name} > ${run.fullName}`;
+        if (run.status === "passed") {
+          if (reason) return { test, outcome: "allowed", why: reason };
+          const why = staleReason ? 'Its "Passes before" reason is from an earlier change.' : "";
+          return { test, outcome: "passed", why };
+        }
+        // Lint bans skipped tests, so what didn't run had a setup that failed.
         if (run.status !== "failed")
-          return { test, outcome: reason ? "allowed" : "passed", why: reason ?? "" };
+          return { test, outcome: "unproven", why: "Its setup failed, so it didn't run." };
         const why = firstLine(run.failureMessages[0] ?? "");
         if (reason && !needed.has(reason)) return { test, outcome: "unneeded", why };
-        return {
-          test,
-          outcome: /^(Assertion)?Error: expected /.test(why) ? "proven" : "unproven",
-          why,
-        };
-      }),
-    );
+        const proven = /^(Assertion)?Error: expected /.test(why) && !MISSING.test(why);
+        return { test, outcome: proven ? "proven" : "unproven", why };
+      });
+    });
   });
 }
 
