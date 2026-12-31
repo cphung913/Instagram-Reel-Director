@@ -44,6 +44,14 @@ offered for repositories owned by a personal account. So the full run comes righ
 and a failure there opens an issue. Reopen this if `main` breaks often, or if the repository moves
 to an organization. See [ci.md](ci.md).
 
+### Approved pull requests merge without asking
+
+December 31, 2026. Owner. Once the agent review and the checks pass on the latest commit, the agent
+working on a pull request merges it. A merge doesn't reach users while nothing is deployed. Look at
+this again before the first deploy, because `main` then goes live by itself. If `main` has moved, the
+agent brings it in and runs the checks again first. GitHub can require that, but the setting is off,
+and two changes that passed separately have already broken `main` together.
+
 ### Work arrives in several pull requests
 
 December 27, 2026. Owner. Each holds one piece of work and is reviewed by an agent that didn't write
