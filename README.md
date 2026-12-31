@@ -25,7 +25,8 @@ missing the app still runs, and says which one where it is needed. The first sig
 the account ID to put in `ALLOWED_INSTAGRAM_IDS`.
 Integration tests use a second database: `docker compose exec postgres createdb -U reel reel_test`.
 
-`pnpm check` runs the fast checks and `pnpm test:e2e` the browser tests.
+`pnpm check` runs the fast checks, `pnpm test:fail-first` tries new unit tests on the old code, and
+`pnpm test:e2e` runs the browser tests.
 
 ## Find out more
 
