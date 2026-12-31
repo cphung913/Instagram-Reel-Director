@@ -45,6 +45,12 @@ const workerSchema = z.object(shared).superRefine((env, ctx) => {
   checkGemini(env, issue);
 });
 
+const signInSettings = ["META_APP_ID", "META_APP_SECRET", "META_LOGIN_CONFIG_ID"] as const;
+
+export const missingSignInSettings = (
+  env: { FAKE_SERVICES: unknown } & { [key in (typeof signInSettings)[number]]?: string },
+) => (env.FAKE_SERVICES ? [] : signInSettings.filter((key) => !env[key]));
+
 const schema = z
   .object({
     ...shared,
@@ -59,8 +65,9 @@ const schema = z
         .map((s) => s.trim())
         .filter(Boolean),
     ),
-    INSTAGRAM_APP_ID: optional,
-    INSTAGRAM_APP_SECRET: optional,
+    META_APP_ID: optional,
+    META_APP_SECRET: optional,
+    META_LOGIN_CONFIG_ID: optional,
     /** Writes profiles, ideas and scripts. Each model has its own free limit. */
     GEMINI_MODEL: optional.transform((v) => v ?? "gemini-helium"),
     /** Set by Railway. The health check reports it, to tell which version is live. */
@@ -82,8 +89,9 @@ const schema = z
         issue("FAKE_SERVICES", "cannot be used on a deployed environment");
       return;
     }
-    for (const key of ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"] as const)
-      if (!env[key]) issue(key, "is required unless FAKE_SERVICES=true");
+    // A local copy starts without these, and its front page says that sign-in isn't set up.
+    if (env.RAILWAY_ENVIRONMENT_NAME)
+      for (const key of missingSignInSettings(env)) issue(key, "is required to sign in");
   });
 
 export type Env = z.output<typeof schema>;

@@ -31,6 +31,8 @@ const DECLINED = new Set<FinishReason | undefined>([
 export const geminiClient = (apiKey: string, attemptMs = 120_000) =>
   new GoogleGenAI({
     apiKey,
+    // Otherwise a variable in the shell could send calls to Google Cloud, which has other terms.
+    vertexai: false,
     httpOptions: {
       timeout: attemptMs,
       // Not 429. Another try can't help there, and could count against the limit.

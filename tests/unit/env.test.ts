@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseEnv, parseWorkerEnv } from "@/env";
+import { missingSignInSettings, parseEnv, parseWorkerEnv } from "@/env";
 
 const base = {
   DATABASE_URL: "postgres://localhost/x",
@@ -9,8 +9,9 @@ const base = {
 };
 const live = {
   ...base,
-  INSTAGRAM_APP_ID: "1",
-  INSTAGRAM_APP_SECRET: "secret",
+  META_APP_ID: "1",
+  META_APP_SECRET: "secret",
+  META_LOGIN_CONFIG_ID: "2",
   GEMINI_API_KEY: "key",
 };
 
@@ -22,7 +23,9 @@ test("reads a live setup", () => {
 });
 
 test("names what is missing", () => {
-  expect(() => parseEnv(base)).toThrow(/INSTAGRAM_APP_ID.*\n.*INSTAGRAM_APP_SECRET/);
+  expect(() => parseEnv({ ...base, RAILWAY_ENVIRONMENT_NAME: "production" })).toThrow(
+    /META_APP_ID.*\n.*META_APP_SECRET.*\n.*META_LOGIN_CONFIG_ID/,
+  );
 });
 
 test("a local copy starts without a Gemini key, a deployed one doesn't", () => {
@@ -31,6 +34,15 @@ test("a local copy starts without a Gemini key, a deployed one doesn't", () => {
   expect(() => parseEnv({ ...keyless, RAILWAY_ENVIRONMENT_NAME: "production" })).toThrow(
     "GEMINI_API_KEY is required",
   );
+});
+
+test("a local copy starts without Meta's settings and knows which are missing", () => {
+  const env = parseEnv({ ...live, META_APP_SECRET: "", META_LOGIN_CONFIG_ID: undefined });
+  expect(missingSignInSettings(env)).toEqual(["META_APP_SECRET", "META_LOGIN_CONFIG_ID"]);
+  expect(missingSignInSettings(parseEnv(live))).toEqual([]);
+  expect(() =>
+    parseEnv({ ...live, META_APP_ID: "", RAILWAY_ENVIRONMENT_NAME: "production" }),
+  ).toThrow("META_APP_ID is required to sign in");
 });
 
 test("an empty allow list lets nobody in", () => {

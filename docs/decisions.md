@@ -24,6 +24,15 @@ by a script from one exact commit. Reopen this if cloud threads start loading de
 December 31, 2026. The owner asked for lint rules. Agents write most of the code here, and nothing
 fails when one overlooks a line of text. A rule goes into lint, types or a test when it can.
 
+### Unit tests must fail before the change
+
+December 31, 2026. Owner. Agents tend to write the test after the code, and such a test can pass
+without proving anything. CI runs new and edited unit tests on the old code and refuses those that
+pass. A written reason lets one through, because tests for old behaviour and refactors are good work.
+Tests of a new function or file can't be proven this way, so the reviewer looks at them. Changing the
+code at random to see which tests notice would prove more, but it runs the tests many times over.
+Integration tests are left out to keep the check to a few seconds. Reopen that if weak ones get in.
+
 ### Agent reviews run in the Claude app, not on GitHub
 
 December 27, 2026. Owner. Review jobs in CI came first and were removed. GitHub now holds no Claude
@@ -49,8 +58,8 @@ it.
 ### Only listed Instagram accounts can sign in
 
 December 28, 2026. Meta must approve an app before strangers can use it, and every user costs
-money or uses up the free limit for Gemini. `ALLOWED_INSTAGRAM_IDS` is checked on each request, so someone taken off the list is
-locked out as soon as the changed setting is live
+money or uses up the free limit for Gemini. `ALLOWED_INSTAGRAM_IDS` is checked on each
+request, so someone taken off the list is locked out as soon as the changed setting is live
 ([#2](https://github.com/cphung913/instagram-reel-director/pull/2)). Reopen this together with
 Meta's app review.
 
@@ -59,6 +68,13 @@ Meta's app review.
 December 27, 2026. The owner asked for Instagram login. One step both creates the account and links
 it. Meta doesn't offer this login as a sign-in service, and it hasn't been tried with a real
 account. If it fails, the plan is an emailed link, with Instagram connected separately.
+
+### Sign-in uses Meta's Unified Login
+
+December 31, 2026. Meta closed its older Instagram Login to new apps, so the app uses Unified Login
+([#16](https://github.com/cphung913/instagram-reel-director/pull/16)). It needs a Meta app owned by a
+business portfolio, an HTTPS address even locally, and a permission for messages that the app never
+uses. The steps are in [instagram.md](instagram.md).
 
 ### Learning means remembering
 
@@ -154,7 +170,8 @@ No real answer has been judged yet. Reopen this when the app is about to be depl
 These were left open on purpose, or found in review and judged small:
 
 - Nothing has run against real Instagram, the real Gemini, Railway, a real bucket or an iPhone clip.
-- Instagram access lasts 60 days and isn't renewed. Signing in again replaces it.
+- Instagram access isn't renewed. The Meta app's configuration decides whether and when it ends.
+  Signing in again replaces it.
 - Signing out clears one browser. A copied cookie works for up to 30 days, unless the account leaves
   the allowed list.
 - Nothing in the app caps what one person spends on Gemini. The limits of the Google project do.

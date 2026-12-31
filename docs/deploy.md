@@ -8,7 +8,7 @@
 2. Railway builds the `Dockerfile` and applies database migrations. A failed migration stops here.
 3. The new version takes over only once `/api/health` answers, which needs valid settings and a
    working database. Until then the old one keeps running.
-4. "Verify deploy" checks the live site: it runs this commit, and sign-in leads to Instagram.
+4. "Verify deploy" checks the live site: it runs this commit, and sign-in leads to Meta's page.
 
 To undo a release, choose "Rollback" on an earlier deployment in Railway, or revert the pull request.
 Migrations are not undone, which is why each must also work with the version before it.
@@ -31,17 +31,17 @@ Migrations are not undone, which is why each must also work with the version bef
 2. In Railway, open the `web` service, then Settings, Networking, and choose "Generate Domain".
 3. Under Variables, fill in:
 
-   | Variable                                   | Value                                                                                                                                     |
-   | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-   | `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`   | Two different results of `openssl rand -hex 32`                                                                                           |
-   | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | From the Meta app, under Instagram, API setup with Instagram login                                                                        |
-   | `GEMINI_API_KEY`                           | From [Google AI Studio](https://aistudio.google.com/api-keys), in a project with billing on, so Google doesn't train on what people write |
-   | `ALLOWED_INSTAGRAM_IDS`                    | Leave out for now                                                                                                                         |
+   | Variable                                                 | Value                                                                                                                                     |
+   | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+   | `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`                 | Two different results of `openssl rand -hex 32`                                                                                           |
+   | `META_APP_ID`, `META_APP_SECRET`, `META_LOGIN_CONFIG_ID` | From the Meta app, see [instagram.md](instagram.md)                                                                                       |
+   | `GEMINI_API_KEY`                                         | From [Google AI Studio](https://aistudio.google.com/api-keys), in a project with billing on, so Google doesn't train on what people write |
+   | `ALLOWED_INSTAGRAM_IDS`                                  | Leave out for now                                                                                                                         |
 
    Railway keeps changes to variables waiting. Press "Deploy" and wait until the deployment is
    active.
 
-4. In the Meta app's business login settings, add this redirect address, with your own domain:
+4. In the Meta app's Unified login configuration, save this redirect URL, with your own domain:
    `https://YOUR-DOMAIN/api/auth/instagram/callback`
 5. In GitHub, under Settings, Secrets and variables, Actions, Variables, set `APP_URL` to
    `https://YOUR-DOMAIN`. This turns on "Verify deploy".

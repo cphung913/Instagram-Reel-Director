@@ -1,5 +1,5 @@
 {
-  "id": "18495429-c414-4e46-8a9d-3fa5690e455a",
+  "id": "1c9081ed-1959-4aa1-b01c-88a10d31c33e",
   "prevId": "37c677ff-a97f-45c9-b2bb-26b83d385445",
   "version": "7",
   "dialect": "postgresql",
@@ -64,25 +64,6 @@
         "seconds": {
           "name": "seconds",
           "type": "real",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "critique_status": {
-          "name": "critique_status",
-          "type": "clip_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "critique": {
-          "name": "critique",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "critique_error": {
-          "name": "critique_error",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -851,7 +832,7 @@
           "name": "access_token_expires_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "busy_since": {
           "name": "busy_since",
