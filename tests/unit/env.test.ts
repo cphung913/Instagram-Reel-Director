@@ -23,7 +23,7 @@ test("reads a live setup", () => {
 
 test("names what is missing", () => {
   expect(() => parseEnv(base)).toThrow(
-    /INSTAGRAM_APP_ID.*\n.*INSTAGRAM_APP_SECRET.*\n.*ANTHROPIC_API_KEY/,
+    /INSTAGRAM_APP_ID.*true or instagram\n.*INSTAGRAM_APP_SECRET.*\n.*ANTHROPIC_API_KEY/,
   );
 });
 

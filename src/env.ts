@@ -73,8 +73,9 @@ const schema = z
         issue("ANTHROPIC_API_KEY", "is required with FAKE_SERVICES=instagram");
       return;
     }
-    for (const key of ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET", "ANTHROPIC_API_KEY"] as const)
-      if (!env[key]) issue(key, "is required unless FAKE_SERVICES=true");
+    for (const key of ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"] as const)
+      if (!env[key]) issue(key, "is required unless FAKE_SERVICES is true or instagram");
+    if (!env.ANTHROPIC_API_KEY) issue("ANTHROPIC_API_KEY", "is required unless FAKE_SERVICES=true");
   });
 
 export type Env = z.output<typeof schema>;
