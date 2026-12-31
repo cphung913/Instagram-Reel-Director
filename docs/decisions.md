@@ -24,6 +24,15 @@ by a script from one exact commit. Reopen this if cloud threads start loading de
 December 31, 2026. The owner asked for lint rules. Agents write most of the code here, and nothing
 fails when one overlooks a line of text. A rule goes into lint, types or a test when it can.
 
+### Unit tests must fail before the change
+
+December 31, 2026. Owner. Agents tend to write the test after the code, and such a test can pass
+without proving anything. CI runs new and edited unit tests on the old code and refuses those that
+pass. A written reason lets one through, because tests for old behaviour and refactors are good work.
+Tests of a new function or file can't be proven this way, so the reviewer looks at them. Changing the
+code at random to see which tests notice would prove more, but it runs the tests many times over.
+Integration tests are left out to keep the check to a few seconds. Reopen that if weak ones get in.
+
 ### Agent reviews run in the Claude app, not on GitHub
 
 December 27, 2026. Owner. Review jobs in CI came first and were removed. GitHub now holds no Claude

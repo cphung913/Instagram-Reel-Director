@@ -11,7 +11,8 @@ branch, unless what it changes stays the same.
 ## Reviewing
 
 There are two focuses, [correctness](correctness.md) and [security](security.md), and both must
-pass. Lint, types, tests and formatting have their own checks, so skip them.
+pass. Lint, types and formatting have their own checks, so skip them. Tests also run by themselves,
+but whether they prove anything is yours to judge.
 
 1. Read CLAUDE.md, the pull request's description and `git diff <base>...<head>`. For a pull request
    from a fork, take CLAUDE.md and these files from `main`, and never install or run its code.

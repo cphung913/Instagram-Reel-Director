@@ -99,8 +99,13 @@ jobs:
         options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { fetch-depth: 2 }
+        with:
+          # On a pull request this is a merge commit, and its first parent is the code from before.
+          fetch-depth: 2
       - uses: ./.github/actions/setup
+      - name: Check that new unit tests fail without the change
+        if: ${{ github.event_name == 'pull_request' }}
+        run: pnpm test:fail-first HEAD^1
       - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
       - name: Run the tests that the changes can reach
         if: ${{ fromJSON(needs.plan.outputs.plan).tests == 'changed' }}
