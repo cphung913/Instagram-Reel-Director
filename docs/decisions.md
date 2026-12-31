@@ -40,6 +40,19 @@ secret. A status on the pull request reads the reviewer's comment and blocks the
 exact commit is approved ([#1](https://github.com/cphung913/instagram-reel-director/pull/1)). It
 trusts people with write access, so it stops accidents and not a determined person.
 
+### Pull requests run some tests, and main runs all of them
+
+December 31, 2026. The owner asked for CI that stays fast as the project grows, without every test on
+every pull request. A full run took three and a half minutes, two of them browser tests, and both
+grow with the app. The owner also asked for tags on tests and on pull requests. Changed files pick the
+tags and the labels follow, because a label that someone forgets would hide a test. Labels set by
+hand only add tests.
+
+GitHub's merge queue would run everything just before each merge, but it isn't
+offered for repositories owned by a personal account. So the full run comes right after the merge,
+and a failure there opens an issue. Reopen this if `main` breaks often, or if the repository moves
+to an organization. See [ci.md](ci.md).
+
 ### Approved pull requests merge without asking
 
 December 31, 2026. Owner. Once the agent review and the checks pass on the latest commit, the agent
@@ -166,6 +179,12 @@ model on the owner's 16 GB Mac would share its memory with everything else and w
   Switzerland or the UK use the app. Turn on billing before anyone but the owner uses it.
 
 No real answer has been judged yet. Reopen this when the app is about to be deployed.
+
+### Stacked blocks are flex columns, not grids
+
+December 31, 2026. Safari's engine lays out a grid inside a grid many times over. The script page
+nests about six, and one more column rule froze it. As flex columns, a layout takes 2 ms instead of
+about 100. Only the phone tests in CI, which use that engine, notice.
 
 ## Known gaps
 

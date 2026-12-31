@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { covers } from "@/components/covers";
 import { stepPath } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
@@ -40,10 +41,11 @@ export default async function ReelsPage() {
 }
 
 function ReelList({ reels }: { reels: Reels }) {
+  const colours = covers(reels.map((reel) => reel.id));
   return (
-    <ul className="rows card">
-      {reels.map((reel) => (
-        <li key={reel.id}>
+    <ul className="tiles">
+      {reels.map((reel, i) => (
+        <li key={reel.id} className={`tile ${colours[i]}`}>
           <Link href={stepPath(reel.id, reel.step)}>{reel.title}</Link>
           <span className="figure">{day.format(reel.updatedAt)}</span>
         </li>

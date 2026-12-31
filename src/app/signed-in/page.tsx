@@ -11,11 +11,13 @@ export default async function SignedIn({ searchParams }: PageProps<"/signed-in">
   return (
     <main className="welcome">
       <FinishSignIn />
-      <h1>Back to Reel Director</h1>
-      <p>You can close this window, or carry on here.</p>
-      <a className="button" href={`/?${new URLSearchParams(answer)}`}>
-        Carry on here
-      </a>
+      <div className="welcome-text">
+        <h1>Back to Reel Director</h1>
+        <p>You can close this window, or carry on here.</p>
+        <a className="button" href={`/?${new URLSearchParams(answer)}`}>
+          Carry on here
+        </a>
+      </div>
     </main>
   );
 }
