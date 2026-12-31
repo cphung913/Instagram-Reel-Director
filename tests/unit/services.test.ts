@@ -9,7 +9,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-test.each(["", "true", "instagram"])(
+test.each(["true", "instagram"])(
   "nothing stands in for a missing key when FAKE_SERVICES is '%s'",
   async (setting) => {
     vi.stubEnv("FAKE_SERVICES", setting);

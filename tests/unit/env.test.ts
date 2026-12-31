@@ -15,6 +15,7 @@ const live = {
   ANTHROPIC_API_KEY: "key",
 };
 
+// Passes before: only the check of a setting that is gone was taken out.
 test("reads a live setup", () => {
   const env = parseEnv({ ...live, ALLOWED_INSTAGRAM_IDS: "12, 34," });
   expect(env.APP_URL).toBe("https://reels.example");

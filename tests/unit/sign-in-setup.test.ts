@@ -1,3 +1,4 @@
+// Passes before: nothing covered the front page and sign-in route without Meta's settings.
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
