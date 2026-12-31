@@ -60,7 +60,7 @@ async function suggest(db: Db, userId: string, writer: Writer) {
   const context = await creatorContext(db, userId);
   if (context.undecidedHooks.length >= MAX_UNDECIDED)
     throw new UserError(
-      "Accept or reject some of these first, so the next ideas can learn from it.",
+      "Film, save or reject some of these first, so the next ideas can learn from it.",
     );
   const { ideas: suggested, ...answer } = await writer.suggestIdeas(context, BATCH);
   const tasteSummary = answer.tasteSummary.trim();

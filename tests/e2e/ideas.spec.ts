@@ -68,10 +68,20 @@ test("choosing a new idea goes straight to filming it", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: hook })).toBeVisible();
   await expect(page.getByLabel("Add a take").first()).toBeEnabled();
 
-  // It counts as accepted, and can be filmed again from the saved ideas.
+  // It counts as accepted, and its saved idea leads back to the same reel.
+  const film = page.url();
   await page.getByRole("link", { name: "Ideas" }).click();
   const saved = page.getByRole("region", { name: "Saved ideas" }).getByRole("listitem");
   await expect(saved).toHaveText(new RegExp(hook));
+  await saved.getByRole("link", { name: "Open reel" }).click();
+  await expect(page).toHaveURL(film);
+});
+
+test("a saved idea can be filmed later", async ({ page }) => {
+  await signInWithProfile(page);
+  await page.getByLabel("What's the reel about?").fill("Why I stopped using timers");
+  await page.getByRole("button", { name: "Save idea" }).click();
+  const saved = page.getByRole("region", { name: "Saved ideas" });
   await saved.getByRole("button", { name: "Film this" }).click();
   await expect(page).toHaveURL(/\/film$/);
 });

@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ActionForm, SavedText } from "@/components/action-form";
+import { stepPath } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
 import { listIdeas } from "@/server/ideas";
 import { getProfile } from "@/server/profiles";
+import { listReels } from "@/server/scripts";
 import { requireUser } from "@/server/session";
 import { addOwn, decide, suggest } from "./actions";
 
@@ -15,10 +18,15 @@ const working = "Working on it. Writing the script can take a minute.";
 export default async function IdeasPage() {
   const user = await requireUser();
   if (!(await getProfile(db(), user.id)).confirmed) redirect("/profile");
-  const [undecided, saved] = await Promise.all([
+  const [undecided, saved, reels] = await Promise.all([
     listIdeas(db(), user.id, "pending"),
     listIdeas(db(), user.id, "accepted"),
+    listReels(db(), user.id),
   ]);
+  const saves = saved.map((idea) => ({
+    idea,
+    reel: reels.find((reel) => reel.ideaId === idea.id),
+  }));
 
   return (
     <Shell title="Pick an idea">
@@ -80,15 +88,20 @@ export default async function IdeasPage() {
         <h2 id="saved-ideas">Saved ideas</h2>
         {saved.length ? (
           <ul className="rows card">
-            {saved.map((idea) => (
+            {saves.map(({ idea, reel }) => (
               <li key={idea.id}>
                 <span>{idea.hook}</span>
-                <ActionForm action={decide} pending={working}>
-                  <input type="hidden" name="idea" value={idea.id} />
-                  <button className="button quiet" name="decision" value="film">
-                    Film this
-                  </button>
-                </ActionForm>
+                {/* Filming it again would write, and pay for, a second script. */}
+                {reel ? (
+                  <Link href={stepPath(reel.id, reel.step)}>Open reel</Link>
+                ) : (
+                  <ActionForm action={decide} pending={working}>
+                    <input type="hidden" name="idea" value={idea.id} />
+                    <button className="button quiet" name="decision" value="film">
+                      Film this
+                    </button>
+                  </ActionForm>
+                )}
               </li>
             ))}
           </ul>
