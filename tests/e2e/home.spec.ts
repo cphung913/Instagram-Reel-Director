@@ -61,7 +61,7 @@ test("a long title keeps its beginning on its cover", async ({ page }) => {
     link.getBoundingClientRect().top,
     link.closest("li")!.getBoundingClientRect().top,
   ]);
-  expect(top).toBeGreaterThan(tileTop!);
+  expect(top).toBeGreaterThan(tileTop);
 });
 
 async function expectFits(page: Page) {
