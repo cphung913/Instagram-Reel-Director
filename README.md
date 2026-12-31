@@ -20,11 +20,18 @@ pnpm dev
 Run `pnpm worker` in a second terminal. It checks and converts the clips you upload.
 
 The example settings use a stand-in for Instagram, so "Continue with Instagram" signs straight in.
-To try real ideas and scripts with it, set `FAKE_SERVICES=instagram` and `ANTHROPIC_API_KEY` in `.env`.
-Then start the website with `pnpm dev -H localhost`, so nobody else on your network can sign in and
-spend money on your key.
+Claude has no stand-in: ideas and scripts need `ANTHROPIC_API_KEY` in `.env` and cost money. Without
+it, the app says what is missing instead of making something up. While you use the stand-in sign-in
+with a key, start the website with `pnpm dev -H localhost`, so nobody else on your network can sign
+in and spend money on it.
 Integration tests use a second database: `docker compose exec postgres createdb -U reel reel_test`.
 
 `pnpm check` runs the fast checks and `pnpm test:e2e` the browser tests.
-[docs/ci.md](docs/ci.md) explains what happens to a pull request, and
-[docs/deploy.md](docs/deploy.md) how it gets to Railway.
+
+## Find out more
+
+- [How the app is put together](docs/architecture.md)
+- [How code is written here](docs/conventions.md)
+- [Decisions and why](docs/decisions.md)
+- [What happens to a pull request](docs/ci.md)
+- [Deploying to Railway](docs/deploy.md), which is on hold for now

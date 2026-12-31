@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { expectAccessible, startReel } from "./support";
+import { editScript, expectAccessible, startReel } from "./support";
 
 test("a script can be edited, rewritten, reordered and cut", async ({ page }) => {
   await startReel(page);
+  await editScript(page);
   const parts = page.getByRole("main").locator("ol > li");
   await expect(parts).toHaveCount(3);
   await expect(page.getByText("3 parts, about 13 seconds")).toBeVisible();
@@ -36,6 +37,7 @@ test("unfinished reels wait on the home screen until deleted", async ({ page }) 
   await expect(page).toHaveURL(/\/reels$/);
   await expectAccessible(page);
   await page.getByRole("link", { name: "My morning reset" }).click();
+  await editScript(page);
   await page.getByText("Delete this reel").click();
   await page.getByRole("button", { name: "Delete reel" }).click();
   await expect(page.getByText("Nothing in progress")).toBeVisible();
@@ -51,6 +53,7 @@ test("a reel that isn't yours is not found", async ({ page, browser }) => {
 
 test("a failed rewrite keeps the edit and the request", async ({ page }) => {
   await startReel(page);
+  await editScript(page);
   const part = page.getByRole("main").locator("ol > li").first();
   await part.getByLabel("Say").fill("My edit");
   await part.getByText("Rewrite part 1").click();
@@ -66,6 +69,7 @@ test("a failed rewrite keeps the edit and the request", async ({ page }) => {
 
 test("an old tab keeps its typing and learns about the newer version", async ({ page }) => {
   await startReel(page);
+  await editScript(page);
   const old = await page.context().newPage();
   await old.goto(page.url());
   await page.getByLabel("Say").first().fill("From the first tab");
@@ -83,6 +87,7 @@ test("an old tab keeps its typing and learns about the newer version", async ({ 
 
 test("typing in an old tab can't replace a newer edit unnoticed", async ({ page }) => {
   await startReel(page);
+  await editScript(page);
   const old = await page.context().newPage();
   await old.goto(page.url());
   const part = old.getByRole("main").locator("ol > li").first();
@@ -106,6 +111,7 @@ test("typing in an old tab can't replace a newer edit unnoticed", async ({ page 
 
 test("a rewrite that fails can't replace what another tab saved meanwhile", async ({ page }) => {
   await startReel(page);
+  await editScript(page);
   const part = page.getByRole("main").locator("ol > li").first();
   await part.getByLabel("Say").fill("From the first tab");
   await part.getByText("Rewrite part 1").click();

@@ -10,12 +10,21 @@ A website that takes one creator from a reel idea to a finished vertical video.
 - `pnpm db:generate --name <what-changed>` writes a migration after `src/db/schema.ts` changes.
 - `pnpm format` fixes formatting.
 
+## Read first
+
+- `docs/architecture.md` before changing how parts of the app work together.
+- `docs/conventions.md` before writing code.
+- `docs/decisions.md` before undoing something that looks odd. Add an entry when you make a choice
+  like that, and update these pages in the pull request that makes them wrong.
+- Don't deploy, or run `railway` commands, until the owner says the app is done.
+
 ## Layout
 
 - `src/app` pages and routes, kept thin. `src/server` the logic, taking the database as an argument.
-- `src/server/instagram` and `src/server/writer` (Claude) are interfaces with a live and a fake
-  version. `FAKE_SERVICES=true` picks the fakes and `FAKE_SERVICES=instagram` only
-  the Instagram one. Neither can run on a deployed environment.
+- `src/server/instagram` is an interface with a live and a fake version. `FAKE_SERVICES=true` picks
+  the fake one, which can't run on a deployed environment.
+- `src/server/writer` is Claude, always the real one. Its stand-ins are in `tests/support`, out of the
+  app's reach: `fake-writer.ts`, and `outside-world.ts`, which answers network calls in browser tests.
 - `src/worker.ts` a second process that takes video jobs from a queue in Postgres
   (`src/server/queue.ts`). `src/media` holds everything that runs ffmpeg.
 - `src/server/storage` clips in a folder locally and in a bucket when deployed. All files of a user
@@ -52,5 +61,7 @@ Turn a rule off only on the line that needs it, with the reason.
   up.
 - Every change to a reel's parts goes through `changePart`, which locks the reel.
 - Uploaded files are only opened with the `upload()` arguments in `src/media/run.ts`.
+- The app never pretends. When a key is missing or a call fails, it says what is wrong. It never shows
+  made-up content or quietly does something else instead.
 - Tests use no network and no real accounts.
 - Text on screen is plain and says what happened and what to do next.

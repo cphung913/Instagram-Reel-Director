@@ -60,7 +60,7 @@ async function suggest(db: Db, userId: string, writer: Writer) {
   const context = await creatorContext(db, userId);
   if (context.undecidedHooks.length >= MAX_UNDECIDED)
     throw new UserError(
-      "Accept or reject some of these first, so the next ideas can learn from it.",
+      "Film, save or reject some of these first, so the next ideas can learn from it.",
     );
   const { ideas: suggested, ...answer } = await writer.suggestIdeas(context, BATCH);
   const tasteSummary = answer.tasteSummary.trim();
@@ -80,7 +80,7 @@ async function suggest(db: Db, userId: string, writer: Writer) {
 
 /** Deciding twice changes nothing, so a double tap is harmless. */
 export async function decideIdea(
-  db: Db,
+  db: Pick<Db, "update">,
   userId: string,
   ideaId: string,
   decision: "accepted" | "rejected",

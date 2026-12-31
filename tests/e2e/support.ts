@@ -26,10 +26,16 @@ export async function expectAccessible(page: Page) {
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 }
 
-/** Leaves the page on the script of a new three-part reel. */
+/** Leaves the page on the filming step of a new three-part reel. */
 export async function startReel(page: Page, idea = "Why I stopped using timers") {
   await signInWithProfile(page);
   await page.getByLabel("What's the reel about?").fill(idea);
-  await page.getByRole("button", { name: "Write script" }).click();
+  await page.getByRole("button", { name: "Film this" }).click();
   await expect(page.getByRole("heading", { level: 1, name: idea })).toBeVisible();
+  await expect(page).toHaveURL(/\/film$/);
+}
+
+export async function editScript(page: Page) {
+  await page.getByRole("link", { name: "Edit script" }).click();
+  await expect(page.getByLabel("Say").first()).toBeVisible();
 }

@@ -40,10 +40,10 @@ test("every screen fits and is accessible in dark mode", async ({ page }) => {
   await page.goto("/");
   await expectFits(page);
   await startReel(page);
-  const reel = page.url();
+  const reel = page.url().replace(/\/film$/, "");
   await page.goto("/ideas");
   await page.getByRole("button", { name: "Show five" }).click();
-  await expect(page.getByRole("button", { name: "Accept" })).toHaveCount(5);
+  await expect(page.getByRole("button", { name: "Reject" })).toHaveCount(5);
   for (const path of ["/profile", "/ideas", "/reels", reel, `${reel}/film`, `${reel}/finish`]) {
     await page.goto(path);
     await expectFits(page);

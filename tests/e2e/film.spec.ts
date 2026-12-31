@@ -1,17 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { makeClip } from "../support/media";
-import { expectAccessible, startReel } from "./support";
+import { editScript, expectAccessible, startReel } from "./support";
 
 test("takes are checked, chosen, and noticed when the script changes", async ({ page }) => {
   await startReel(page);
-  await page.getByRole("link", { name: "Go to filming" }).click();
   const part = page.getByRole("main").locator("ol > li").first();
   await expect(page.getByText("0 of 3 parts have a take to use.")).toBeVisible();
 
   // The first piece is lost on the way and sent again.
   await page.route("**/clips/*?piece=0", (route) => route.abort(), { times: 1 });
   await part.getByLabel("Add a take").setInputFiles(await makeClip());
-  await expect(part.getByText("Good to use")).toBeVisible({ timeout: 20_000 });
+  await expect(part.getByText("Basic checks passed")).toBeVisible({ timeout: 20_000 });
   await expect(part.getByText("In the reel")).toBeVisible();
   await expect(page.getByText("1 of 3 parts have a take to use.")).toBeVisible();
 
@@ -23,7 +22,7 @@ test("takes are checked, chosen, and noticed when the script changes", async ({ 
   const second = part.getByRole("listitem").filter({ hasText: "Take 2" });
   await expect(second.getByText("In the reel")).toBeVisible();
 
-  await page.getByRole("link", { name: "Script", exact: true }).click();
+  await editScript(page);
   await page.getByLabel("Say").first().fill("Something else");
   await page.getByRole("button", { name: "Save part 1" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
@@ -39,7 +38,6 @@ test("takes are checked, chosen, and noticed when the script changes", async ({ 
 
 test("a take plays only for its owner", async ({ page, request }) => {
   await startReel(page);
-  await page.getByRole("link", { name: "Go to filming" }).click();
   await page
     .getByLabel("Add a take")
     .first()
@@ -60,7 +58,6 @@ test("a take plays only for its owner", async ({ page, request }) => {
 
 test("a file that isn't a video says so and offers another check", async ({ page }) => {
   await startReel(page);
-  await page.getByRole("link", { name: "Go to filming" }).click();
   await page
     .getByLabel("Add a take")
     .first()

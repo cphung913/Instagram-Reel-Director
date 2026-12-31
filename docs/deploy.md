@@ -1,5 +1,7 @@
 # Deploying to Railway
 
+**On hold.** The app runs locally until its owner says it is done. Nothing below has been set up yet.
+
 `main` deploys itself. After a merge:
 
 1. CI runs again on `main`. Railway waits for it and skips the deploy if anything fails.

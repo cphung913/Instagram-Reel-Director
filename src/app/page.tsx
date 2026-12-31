@@ -83,7 +83,7 @@ function Preview() {
         <i />
         <i />
       </span>
-      <span className="preview-check">Good to use</span>
+      <span className="preview-check">Basic checks passed</span>
       <span className="preview-line">Stop saving your best line for last.</span>
     </div>
   );

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, ne } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import {
   clips,
@@ -12,7 +12,7 @@ import {
   type ReelExport,
 } from "@/db/schema";
 import { OutdatedError, UserError } from "./errors";
-import { creatorContext } from "./ideas";
+import { creatorContext, decideIdea } from "./ideas";
 import { oneAtATime } from "./one-at-a-time";
 import { folders } from "./storage/keys";
 import type { Storage } from "./storage/types";
@@ -31,7 +31,7 @@ export const isMadeOf = (made: Pick<ReelExport, "clipIds">, parts: Pick<Part, "c
   made.clipIds.length === parts.length &&
   parts.every((part, i) => part.chosenClipId === made.clipIds[i]);
 
-/** Every reel with the step it is at, and whether the finished video is there. */
+/** Every reel with the step to open it at, and whether the finished video is there. */
 export async function listReels(
   db: Db,
   userId: string,
@@ -39,16 +39,10 @@ export async function listReels(
   const [found, allParts, exports] = await Promise.all([
     db.query.reels.findMany({ where: eq(reels.userId, userId), orderBy: desc(reels.updatedAt) }),
     db
-      .select({
-        reelId: parts.reelId,
-        chosenClipId: parts.chosenClipId,
-        takes: count(clips.id),
-      })
+      .select({ reelId: parts.reelId, chosenClipId: parts.chosenClipId })
       .from(parts)
       .innerJoin(reels, eq(parts.reelId, reels.id))
-      .leftJoin(clips, eq(clips.partId, parts.id))
       .where(eq(reels.userId, userId))
-      .groupBy(parts.id)
       .orderBy(asc(parts.position)),
     db
       .select({ reelId: reelExports.reelId, clipIds: reelExports.clipIds })
@@ -58,11 +52,7 @@ export async function listReels(
   ]);
   return found.map((reel) => {
     const own = allParts.filter((part) => part.reelId === reel.id);
-    const step = own.every((part) => part.chosenClipId)
-      ? "finish"
-      : own.some((part) => part.takes)
-        ? "film"
-        : "script";
+    const step = own.every((part) => part.chosenClipId) ? "finish" : "film";
     const finished = exports.some((made) => made.reelId === reel.id && isMadeOf(made, own));
     return { ...reel, step, finished };
   });
@@ -86,20 +76,34 @@ export async function getReel(
   };
 }
 
-export const createReel = (db: Db, userId: string, ideaId: string, writer: Writer) =>
-  oneAtATime(db, userId, () => writeReel(db, userId, ideaId, writer));
+/** Writes the script of an idea. That also accepts an undecided idea, for the reason given. */
+export const createReel = (
+  db: Db,
+  userId: string,
+  ideaId: string,
+  writer: Writer,
+  reason: string | null = null,
+) => oneAtATime(db, userId, () => writeReel(db, userId, ideaId, writer, reason));
 
-async function writeReel(db: Db, userId: string, ideaId: string, writer: Writer): Promise<string> {
+async function writeReel(
+  db: Db,
+  userId: string,
+  ideaId: string,
+  writer: Writer,
+  reason: string | null,
+): Promise<string> {
   const idea = await db.query.ideas.findFirst({
-    where: and(eq(ideas.id, ideaId), eq(ideas.userId, userId), eq(ideas.status, "accepted")),
+    where: and(eq(ideas.id, ideaId), eq(ideas.userId, userId), ne(ideas.status, "rejected")),
   });
-  if (!idea) throw new UserError("That idea is no longer in your saved ideas.");
+  if (!idea) throw new UserError("That idea is no longer in your list. Reload to see your ideas.");
   const { hook, fit } = idea;
   const script = await writer.writeScript(await creatorContext(db, userId), { hook, fit });
   const written = script.parts.map(withinLimits).filter(saysSomething).slice(0, MAX_PARTS);
   if (!written.length) throw new UserError("No script came back. Please try again.");
 
   return db.transaction(async (tx) => {
+    // Only now, so that an idea whose script failed can still be rejected.
+    await decideIdea(tx, userId, ideaId, "accepted", reason);
     const [reel] = await tx
       .insert(reels)
       .values({ userId, ideaId, title: script.title.trim().slice(0, MAX_TITLE) || hook })
