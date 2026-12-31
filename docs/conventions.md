@@ -24,7 +24,8 @@ to do. This page covers what they can't check. The rules that matter most are in
 - Throw `UserError` when the user can do something about it. Its message is shown as it is.
 - Throw anything else for a fault of the app. The user sees a general message, and the log gets the
   details.
-- Return from server actions through `withUser`. It finds the signed-in user and turns errors into messages.
+- Return from server actions through `withUser`. It finds the signed-in user and turns errors into
+  messages.
 - Never put a token, a query string or text a person wrote into an error message.
 
 ## Input from outside
@@ -84,12 +85,17 @@ It takes two releases:
 2. Once that version is live, run `pnpm db:generate --custom --name drop-fit` and write the
    `DROP COLUMN` in the empty file.
 
-To rename a column, add the new one and fill it first. Then remove the old one this way.
+**Rename a column.** Two versions run side by side during a release, so it takes several:
+
+1. Add the new column and write both, but keep reading the old one.
+2. Once that is live, fill the new column for older rows in a migration and read it. Keep writing
+   both, because the previous version still reads the old one.
+3. Once that is live, remove the old column as above.
 
 **Add a kind of worker job.** Add it to `Job` in `src/server/queue.ts` and handle it in
-`src/worker.ts`. A job can run twice, so check the saved status before doing the work. Release the worker's part
-before the website sends the new job. An older worker takes any job it doesn't know for an export,
-finds no export, and deletes the folder that the job names.
+`src/worker.ts`. A job can run twice, so check the saved status before doing the work. Release the
+worker's part before the website sends the new job. An older worker takes any job it doesn't know for
+an export, finds no export, and deletes the folder that the job names.
 
 **Make a rule.** Add a check to `eslint.config.mjs` or a test, with a message that says what to do
 instead. Write it here only if a check can't hold it.

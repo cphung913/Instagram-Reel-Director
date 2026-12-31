@@ -47,8 +47,9 @@ Lint keeps pages, React and Next.js out of the code that the worker shares, and 
 what the browser gets.
 
 Instagram, Claude and storage each sit behind an interface with two versions. Instagram and Claude
-have a live and a fake one, and `FAKE_SERVICES` picks between them. Storage has a bucket and a local
-folder, and `BUCKET` picks.
+have a live and a fake one. `FAKE_SERVICES=true` picks both fakes, `FAKE_SERVICES=instagram` fakes
+only Instagram, and leaving it empty picks the live ones. Storage has a bucket and a local folder,
+and `BUCKET` picks.
 
 ## What happens to a take
 
