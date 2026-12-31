@@ -408,13 +408,18 @@ html {
   background: var(--card);
 }
 
+/* Not grids: these sit inside each other, and Safari freezes on grids nested this deep. */
 section.card,
 .stack,
-.stack > fieldset {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+.stack > fieldset,
+.ideas {
+  display: flex;
+  flex-direction: column;
   gap: 1rem;
-  align-content: start;
+}
+
+:is(section.card, .stack, .stack > fieldset) > .button {
+  align-self: flex-start;
 }
 
 .row {
@@ -429,8 +434,6 @@ section.card,
 }
 
 .ideas {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
 
