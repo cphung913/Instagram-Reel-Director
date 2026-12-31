@@ -54,6 +54,8 @@ Turn a rule off only on the line that needs it, with the reason.
   to one piece of work.
 - No pull request merges before an agent reviewer approves its latest commit. See
   `.github/review/README.md`. Never approve a change you wrote yourself without a fresh reviewer.
+- Pull requests run only the tests their changes can affect, and `main` runs them all. While the issue
+  "Main is failing its tests" is open, merge only the fix. See `docs/ci.md`.
 - Merge a pull request into `main` yourself once its latest commit has both "Agent approval" and
   "CI passed" and includes everything on `main`. Don't ask the owner first.
 - Write the test first and watch it fail. Every new or edited unit test must fail on the code from

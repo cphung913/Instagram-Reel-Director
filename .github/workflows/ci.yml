@@ -2,43 +2,93 @@ name: CI
 
 on:
   pull_request:
+    # A label such as "tests: film" adds tests, so adding one starts a new run.
+    types: [opened, reopened, synchronize, labeled]
   push:
     branches: [main]
 
 permissions:
   contents: read
 
+# On main, a merge waits for the run before it, and only the newest merge keeps waiting. Many
+# merges in a row then share one full run instead of queueing one each.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Pull requests run what their changes can affect. Main always runs everything.
+  plan:
+    name: Choose what to run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 2 }
+      - id: plan
+        run: node .github/scripts/ci-plan.mjs
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+
+  # Shows on the pull request which tests it runs. Labels set by a workflow start no new run.
+  label:
+    name: Label the pull request
+    needs: plan
+    # Pull requests from forks and Dependabot get no right to set labels.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]' &&
+      fromJSON(needs.plan.outputs.plan).labels[0] != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - run: jq '{labels}' <<< "$PLAN" | gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --input - --silent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ needs.plan.outputs.plan }}
+          PR: ${{ github.event.pull_request.number }}
+
   static:
     name: Format, lint and types
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: pnpm format:check
+      # The choice of what to run rests on this, so it can't be left out by that choice.
+      - name: Check that every browser test has a tag and every area exists
+        if: ${{ fromJSON(needs.plan.outputs.plan).code }}
+        run: pnpm exec vitest run --project unit tests/unit/ci-plan.test.ts
       - run: pnpm lint
+        if: ${{ fromJSON(needs.plan.outputs.plan).code }}
       - run: pnpm typecheck
+        if: ${{ fromJSON(needs.plan.outputs.plan).code }}
       - name: Check that migrations match the schema
+        if: ${{ fromJSON(needs.plan.outputs.plan).code }}
         run: |
           pnpm db:generate --name drift
           git add --intent-to-add drizzle
           git diff --exit-code drizzle
       - name: Check that no migration on main was changed or removed
-        if: ${{ github.event_name == 'pull_request' }}
+        if: ${{ github.event_name == 'pull_request' && fromJSON(needs.plan.outputs.plan).code }}
         run: |
           git fetch --quiet --depth 1 origin main
           git diff --exit-code --no-renames --diff-filter=MDT FETCH_HEAD -- 'drizzle/*.sql' ||
             { echo "::error::Add a new migration instead, because this one may already have run. If you didn't touch it, bring main into this branch."; exit 1; }
       - name: Check the workflow files
+        if: ${{ fromJSON(needs.plan.outputs.plan).code }}
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.9@sha256:a0383f60d92601e2694e24b24d37df7b6a40bed7cedbc447611c50009bf02d94 -color
 
   unit:
     name: Unit and integration tests
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.plan).tests != 'none' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -57,18 +107,30 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         run: pnpm test:fail-first HEAD^1
       - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
-      - run: pnpm test:coverage
+      - name: Run the tests that the changes can reach
+        if: ${{ fromJSON(needs.plan.outputs.plan).tests == 'changed' }}
+        run: pnpm exec vitest run --changed HEAD^1
+      - name: Run all tests and check coverage
+        id: all
+        if: ${{ fromJSON(needs.plan.outputs.plan).tests == 'all' }}
+        run: pnpm test:coverage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.all.outcome != 'skipped' }}
         with:
           name: coverage
           path: coverage
           retention-days: 7
 
   e2e:
-    name: End-to-end tests
+    name: End-to-end tests (${{ matrix.shard }})
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.plan).tags[0] != null }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.plan).shards }}
     services:
       postgres:
         image: postgres:16-alpine
@@ -78,13 +140,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm exec playwright install --with-deps --only-shell chromium webkit
       - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
-      - run: pnpm test:e2e
+      - run: pnpm test:e2e --shard "$SHARD" --grep "$GREP"
+        env:
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          GREP: ${{ fromJSON(needs.plan.outputs.plan).grep }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report
             test-results
@@ -92,6 +157,8 @@ jobs:
 
   image:
     name: Production image
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.plan).image }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -130,13 +197,15 @@ jobs:
           for filter in zscale tonemap ebur128; do grep -q " $filter " "$RUNNER_TEMP/filters.txt"; done
           for _ in $(seq 30); do docker logs worker 2>&1 | grep -q 'Worker is ready' && break; sleep 1; done
           docker logs worker 2>&1 | grep 'Worker is ready'
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm test:smoke
       - if: ${{ failure() }}
         run: docker logs web; docker logs worker
 
   dependencies:
     name: Dependency audit
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.plan).audit }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -148,13 +217,43 @@ jobs:
   passed:
     name: CI passed
     if: always()
-    needs: [static, unit, e2e, image, dependencies]
+    needs: [plan, static, unit, e2e, image, dependencies]
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     steps:
-      - name: Fail unless every job succeeded
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fail unless every job passed or was left out by the plan
+        run: node .github/scripts/ci-plan.mjs
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          JOBS: ${{ toJSON(needs) }}
+          PLAN: ${{ needs.plan.outputs.plan }}
+
+  # Main runs more than its pull requests did, so a failure here must not go unnoticed.
+  report:
+    name: Report whether main works
+    needs: passed
+    if: ${{ !cancelled() && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: Main is failing its tests
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RESULT: ${{ needs.passed.result }}
+    steps:
+      - name: Open an issue when main fails, and close it once main passes
         run: |
-          echo "Results: $RESULTS"
-          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
+          issue=$(gh api "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq "map(select(.title == \"$TITLE\"))[0].number // empty")
+          if [ "$RESULT" = success ]; then
+            [ -z "$issue" ] || gh issue close "$issue" --comment "Passing again at $GITHUB_SHA: $RUN"
+          elif [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "Still failing at $GITHUB_SHA: $RUN"
+          else
+            gh issue create --title "$TITLE" --body "Failed at $GITHUB_SHA: $RUN
+
+          Merge nothing but the fix until this closes. It closes by itself when main passes."
+          fi
