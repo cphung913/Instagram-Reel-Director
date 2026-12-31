@@ -154,10 +154,7 @@ test("reads further pages only until it has enough", async () => {
       paging: { next: "https://next", cursors: { after: String(Number(after) + 1) } },
     });
   };
-  const { reels } = await liveInstagram({ ...config, fetch: send }).recentReels(
-    account,
-    3,
-  );
+  const { reels } = await liveInstagram({ ...config, fetch: send }).recentReels(account, 3);
   expect(reels).toHaveLength(3);
   expect(pages).toEqual(["0", "1"]);
 });
