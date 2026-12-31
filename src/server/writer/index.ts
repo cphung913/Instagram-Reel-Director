@@ -1,16 +1,16 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { env } from "@/env";
 import { UserError } from "@/server/errors";
-import { claudeWriter } from "./claude";
+import { geminiClient } from "@/server/gemini";
+import { geminiWriter } from "./gemini";
 import type { Writer } from "./types";
 
 export type * from "./types";
 
 export function writer(): Writer {
-  const apiKey = env().ANTHROPIC_API_KEY;
-  if (!apiKey)
+  const { GEMINI_API_KEY, GEMINI_MODEL } = env();
+  if (!GEMINI_API_KEY)
     throw new UserError(
-      "Claude isn't set up, so nothing can be written. Add ANTHROPIC_API_KEY to the .env file and restart the app.",
+      "Gemini isn't set up, so nothing can be written. Add GEMINI_API_KEY to the .env file and restart the app.",
     );
-  return claudeWriter(new Anthropic({ apiKey, timeout: 120_000, maxRetries: 1 }));
+  return geminiWriter({ client: geminiClient(GEMINI_API_KEY), model: GEMINI_MODEL });
 }

@@ -1,6 +1,6 @@
 import type { Writer } from "@/server/writer/types";
 
-/** Stands in for Claude in tests: instant, free and predictable. The app can't reach it. */
+/** Stands in for Gemini in tests: instant, free and predictable. The app can't reach it. */
 export const fakeWriter: Writer = {
   async draftProfile(pastReels) {
     return {

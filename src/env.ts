@@ -41,7 +41,7 @@ const schema = z
     ...shared,
     APP_URL: z.url().transform((v) => v.replace(/\/$/, "")),
     SESSION_SECRET: z.string().min(32),
-    /** Swaps Instagram for a stand-in. Nothing stands in for Claude. */
+    /** Swaps Instagram for a stand-in. Nothing stands in for Gemini. */
     FAKE_SERVICES: optional.transform((v) => v === "true" || v === "instagram"),
     TOKEN_ENCRYPTION_KEY: z.string().min(32),
     ALLOWED_INSTAGRAM_IDS: optional.transform((v) =>
@@ -52,7 +52,9 @@ const schema = z
     ),
     INSTAGRAM_APP_ID: optional,
     INSTAGRAM_APP_SECRET: optional,
-    ANTHROPIC_API_KEY: optional,
+    GEMINI_API_KEY: optional,
+    /** Writes profiles, ideas and scripts. Each model has its own free limit. */
+    GEMINI_MODEL: optional.transform((v) => v ?? "gemini-helium"),
     /** Set by Railway. The health check reports it, to tell which version is live. */
     RAILWAY_GIT_COMMIT_SHA: optional,
   })
@@ -64,9 +66,8 @@ const schema = z
       if (!env.APP_URL.startsWith("https://")) issue("APP_URL", "must start with https://");
       for (const key of ["SESSION_SECRET", "TOKEN_ENCRYPTION_KEY"] as const)
         if (env[key].includes("change-me")) issue(key, "is still the example value");
-      // Without it a local copy still runs, and says so where Claude is needed.
-      if (!env.ANTHROPIC_API_KEY)
-        issue("ANTHROPIC_API_KEY", "is required on a deployed environment");
+      // Without it a local copy still runs, and says so where Gemini is needed.
+      if (!env.GEMINI_API_KEY) issue("GEMINI_API_KEY", "is required on a deployed environment");
     }
     if (env.FAKE_SERVICES) {
       // Fake sign-in lets anyone in, so it must never reach a deployed app.

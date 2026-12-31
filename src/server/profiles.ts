@@ -25,7 +25,7 @@ export const getPastReels = (db: Db, userId: string) =>
     limit: REELS_READ,
   });
 
-/** The part of a past reel that Claude is given. */
+/** The part of a past reel that Gemini is given. */
 export const aboutReel = ({ caption, postedAt, results }: PastReelRow) => ({
   caption,
   postedAt,

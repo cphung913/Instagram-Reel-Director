@@ -15,7 +15,7 @@ const env = {
   SESSION_SECRET: "end-to-end-tests-only-session-secret",
   TOKEN_ENCRYPTION_KEY: "end-to-end-tests-only-encryption-key",
   FAKE_SERVICES: "true",
-  ANTHROPIC_API_KEY: "end-to-end-tests-only-key",
+  GEMINI_API_KEY: "end-to-end-tests-only-key",
   STORAGE_DIR: "test-results/storage",
 };
 

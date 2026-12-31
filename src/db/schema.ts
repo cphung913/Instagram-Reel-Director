@@ -32,7 +32,7 @@ export const users = pgTable("users", {
   /** AES-256-GCM, see server/crypto.ts. Never sent to the browser. */
   accessTokenEncrypted: text("access_token_encrypted").notNull(),
   accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }).notNull(),
-  /** Set while Claude works for this user, see server/one-at-a-time.ts. */
+  /** Set while Gemini works for this user, see server/one-at-a-time.ts. */
   busySince: timestamp("busy_since", { withTimezone: true }),
   createdAt: createdAt(),
 });

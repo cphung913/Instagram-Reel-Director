@@ -11,7 +11,7 @@ const live = {
   ...base,
   INSTAGRAM_APP_ID: "1",
   INSTAGRAM_APP_SECRET: "secret",
-  ANTHROPIC_API_KEY: "key",
+  GEMINI_API_KEY: "key",
 };
 
 test("reads a live setup", () => {
@@ -25,11 +25,11 @@ test("names what is missing", () => {
   expect(() => parseEnv(base)).toThrow(/INSTAGRAM_APP_ID.*\n.*INSTAGRAM_APP_SECRET/);
 });
 
-test("a local copy starts without a Claude key, a deployed one doesn't", () => {
-  const keyless = { ...live, ANTHROPIC_API_KEY: "" };
-  expect(parseEnv(keyless).ANTHROPIC_API_KEY).toBeUndefined();
+test("a local copy starts without a Gemini key, a deployed one doesn't", () => {
+  const keyless = { ...live, GEMINI_API_KEY: "" };
+  expect(parseEnv(keyless).GEMINI_API_KEY).toBeUndefined();
   expect(() => parseEnv({ ...keyless, RAILWAY_ENVIRONMENT_NAME: "production" })).toThrow(
-    "ANTHROPIC_API_KEY is required",
+    "GEMINI_API_KEY is required",
   );
 });
 
