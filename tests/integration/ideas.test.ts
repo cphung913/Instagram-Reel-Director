@@ -4,8 +4,8 @@ import { connect } from "@/db/client";
 import { users } from "@/db/schema";
 import { addTypedIdea, creatorContext, decideIdea, listIdeas, suggestIdeas } from "@/server/ideas";
 import { getProfile, saveProfile } from "@/server/profiles";
-import { fakeWriter } from "@/server/writer/fake";
 import { testDatabaseUrl } from "../support/database";
+import { fakeWriter } from "../support/fake-writer";
 import { createUser } from "../support/users";
 
 const { db, close } = connect(testDatabaseUrl);

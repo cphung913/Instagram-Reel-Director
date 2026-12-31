@@ -10,8 +10,8 @@ import {
   importPastReels,
   saveProfile,
 } from "@/server/profiles";
-import { fakeWriter } from "@/server/writer/fake";
 import { testDatabaseUrl } from "../support/database";
+import { fakeWriter } from "../support/fake-writer";
 import { temporaryStorage } from "../support/media";
 import { createUser, encryptionKey } from "../support/users";
 
