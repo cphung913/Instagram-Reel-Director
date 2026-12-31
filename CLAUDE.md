@@ -35,6 +35,10 @@ A website that takes one creator from a reel idea to a finished vertical video.
 
 ## Rules
 
+Lint, types and `tests/unit/project-rules.test.ts` hold the rules a check can enforce, and their
+messages say what to do instead. When a mistake happens twice, add a check there before a line here.
+Turn a rule off only on the line that needs it, with the reason.
+
 - This repository is public. No secrets, personal details or real clips in code, tests or fixtures.
 - Work on a branch and open a pull request; `main` only changes through one. Keep each pull request
   to one piece of work.
@@ -45,9 +49,8 @@ A website that takes one creator from a reel idea to a finished vertical video.
 - Instagram tokens are stored encrypted, and never logged, sent to the browser or put in an error.
   Log errors with `logError`, because database errors carry the values being saved.
 - A migration must work with the version still running, because that one serves until the new one is
-  up. Never edit a migration that is on `main`.
+  up.
 - Every change to a reel's parts goes through `changePart`, which locks the reel.
 - Uploaded files are only opened with the `upload()` arguments in `src/media/run.ts`.
 - Tests use no network and no real accounts.
 - Text on screen is plain and says what happened and what to do next.
-- Pin GitHub Actions to a commit, with the version in a comment.

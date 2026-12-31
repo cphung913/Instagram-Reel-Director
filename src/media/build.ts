@@ -67,7 +67,7 @@ export async function speech(file: string, seconds: number, volume: number) {
   // Silence that lasts to the end of the file has no end of its own in some versions.
   const closes = last !== undefined && last > 0.05 && (ends[starts.length - 1] ?? seconds);
   const start = Math.max((opening ?? 0) - BREATH, 0);
-  const end = closes && closes >= seconds - 0.1 ? Math.min(last! + BREATH, seconds) : seconds;
+  const end = closes && closes >= seconds - 0.1 ? Math.min(last + BREATH, seconds) : seconds;
   // Nothing but noise was found, so nothing is cut.
   return end - start < 0.3 ? { start: 0, end: seconds } : { start, end };
 }
