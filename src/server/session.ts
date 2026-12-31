@@ -7,7 +7,7 @@ import type { User } from "@/db/schema";
 import { env } from "@/env";
 import { allowedAccounts, findAllowedUser } from "./accounts";
 
-type SessionData = { userId?: string; oauthState?: string };
+type SessionData = { userId?: string; oauthState?: string; oauthPopup?: boolean };
 
 export async function session() {
   return getIronSession<SessionData>(await cookies(), {

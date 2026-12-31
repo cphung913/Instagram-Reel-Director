@@ -108,8 +108,9 @@ jobs:
           APP_URL=$SMOKE_URL
           SESSION_SECRET=continuous-integration-session-secret
           TOKEN_ENCRYPTION_KEY=continuous-integration-encryption-key
-          INSTAGRAM_APP_ID=1
-          INSTAGRAM_APP_SECRET=not-a-real-secret
+          META_APP_ID=1
+          META_APP_SECRET=not-a-real-secret
+          META_LOGIN_CONFIG_ID=1
           GEMINI_API_KEY=not-a-real-key
           RAILWAY_GIT_COMMIT_SHA=$SMOKE_COMMIT
           EOF

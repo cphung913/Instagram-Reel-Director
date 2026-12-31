@@ -60,6 +60,13 @@ December 27, 2026. The owner asked for Instagram login. One step both creates th
 it. Meta doesn't offer this login as a sign-in service, and it hasn't been tried with a real
 account. If it fails, the plan is an emailed link, with Instagram connected separately.
 
+### Sign-in uses Meta's Unified Login
+
+December 31, 2026. Meta closed its older Instagram Login to new apps, so the app uses Unified Login
+([#16](https://github.com/cphung913/instagram-reel-director/pull/16)). It needs a Meta app owned by a
+business portfolio, an HTTPS address even locally, and a permission for messages that the app never
+uses. The steps are in [instagram.md](instagram.md).
+
 ### Learning means remembering
 
 December 27, 2026. No model is trained. The app saves decisions, reasons and script edits, and sends
@@ -141,7 +148,8 @@ No real answer has been judged yet. Reopen this when the app is about to be depl
 These were left open on purpose, or found in review and judged small:
 
 - Nothing has run against real Instagram, the real Gemini, Railway, a real bucket or an iPhone clip.
-- Instagram access lasts 60 days and isn't renewed. Signing in again replaces it.
+- Instagram access isn't renewed. The Meta app's configuration decides whether and when it ends.
+  Signing in again replaces it.
 - Signing out clears one browser. A copied cookie works for up to 30 days, unless the account leaves
   the allowed list.
 - Nothing in the app caps what one person spends on Gemini. The limits of the Google project do.

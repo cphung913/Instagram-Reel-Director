@@ -41,6 +41,17 @@ test("reading reels stores them once and drafts a profile", async () => {
   });
 });
 
+test("reels are read from the user's own account with their own token", async () => {
+  const user = await createUser(db);
+  const recentReels = vi.fn(async () => []);
+  await importPastReels(db, user, {
+    ...services,
+    instagram: { ...services.instagram, recentReels },
+  });
+  const account = { id: user.instagramId, accessToken: "token" };
+  expect(recentReels).toHaveBeenCalledWith(account, expect.any(Number));
+});
+
 test("reading reels again leaves a confirmed profile alone", async () => {
   const user = await createUser(db);
   await saveProfile(db, user.id, mine);
@@ -109,8 +120,8 @@ test("details Instagram refuses the second time are kept from the first", async 
   await importPastReels(db, user, services);
   const refused = {
     ...services.instagram,
-    recentReels: async (token: string, limit: number) =>
-      (await services.instagram.recentReels(token, limit)).map((reel) => ({
+    recentReels: async (...[account, limit]: Parameters<typeof services.instagram.recentReels>) =>
+      (await services.instagram.recentReels(account, limit)).map((reel) => ({
         ...reel,
         caption: undefined,
         results: { saved: 1 },

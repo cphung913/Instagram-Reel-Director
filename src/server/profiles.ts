@@ -48,8 +48,9 @@ async function readAndDraft(
 ): Promise<number> {
   let found;
   try {
-    const token = decrypt(user.accessTokenEncrypted, services.encryptionKey);
-    found = await services.instagram.recentReels(token, REELS_READ);
+    const accessToken = decrypt(user.accessTokenEncrypted, services.encryptionKey);
+    const account = { id: user.instagramId, accessToken };
+    found = await services.instagram.recentReels(account, REELS_READ);
   } catch (error) {
     logError("Reading past reels failed", error);
     throw new UserError(
