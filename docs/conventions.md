@@ -68,6 +68,31 @@ to do. This page covers what they can't check. The rules that matter most are in
 - Cover the other user, the double tap and the failure halfway, not only the good path.
 - Make test videos with `makeClip`. No real footage goes in this repository.
 
+### Tests that fail first
+
+A test that also passes without the change proves nothing about it. Write the test, run it, and see
+it fail for the reason you expect. Then write the code.
+
+`pnpm test:fail-first` checks this for unit tests, and CI runs it on every pull request. It takes the
+code from before the change, puts the new `tests` folder on it, and runs each new or edited unit test
+there. A new name or layout doesn't count as an edit, and in a `test.each` table only new rows count.
+
+- **It fails on an expectation.** The test is proven.
+- **It passes.** CI refuses it. Make the test notice the change, or delete it. Some good tests pass
+  before: one for behaviour that had no test, or one edited in a refactor. Say why in a comment
+  directly above it, such as `// Passes before: nothing covered an empty profile.` Above a `describe`
+  the comment covers the group, and above the first import the whole file. A comment left from an
+  earlier change doesn't count, and CI refuses one that isn't needed.
+- **It fails in another way**, mostly because it uses a function or file that is new. Any test of a
+  new file fails like that, even an empty one, so this isn't proof. CI lets it through and lists it for
+  the reviewer. Prove it yourself: break the new behaviour, see the test fail, and put it back.
+- **Its file doesn't load**, and not because of a file the change adds. CI refuses it, because then
+  the test never ran.
+
+When only tests changed, there is no older code to compare with, so all of them go to the reviewer.
+The check doesn't notice a changed helper around a test. It leaves out integration and end-to-end
+tests, which need a database, ffmpeg or a browser. Write those to fail first too, and see it yourself.
+
 ## Common changes
 
 **Add a setting.** Add it to `src/env.ts`, `.env.example`, `.railway/railway.ts` and
