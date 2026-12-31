@@ -28,13 +28,14 @@ export function TakeCritique({ critique, number }: { critique: Critique; number:
     (a, b) => ORDER.indexOf(a.verdict) - ORDER.indexOf(b.verdict),
   );
   const again = notes.some((note) => note.verdict === "redo");
+  const judged = notes.some((note) => note.verdict !== "unclear");
   return (
     <section className="critique" aria-label={`AI feedback on take ${number}`}>
       <div className="row">
         <h4>AI feedback</h4>
-        <span className={again ? "badge again" : "badge good"}>
-          {again ? "Worth another take" : "Nothing to film again"}
-        </span>
+        {again && <span className="badge again">Worth another take</span>}
+        {!again && judged && <span className="badge good">AI would keep this take</span>}
+        {!judged && <span className="badge">AI couldn&apos;t judge this take</span>}
       </div>
       <p>{critique.summary}</p>
       <ul>

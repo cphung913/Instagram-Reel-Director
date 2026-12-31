@@ -245,7 +245,8 @@ async function prepareClip(
           seconds: measured.seconds,
           ...checked,
         })
-        .where(eq(clips.id, clipId));
+        // Another worker may have prepared it meanwhile, and its critique must stay.
+        .where(and(eq(clips.id, clipId), eq(clips.status, "processing")));
       if (current.chosenByUser) return;
       const takes = await tx.query.clips.findMany({
         where: and(eq(clips.partId, part.id), eq(clips.status, "ready")),

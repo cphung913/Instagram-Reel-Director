@@ -10,6 +10,8 @@ import { clips } from "@/db/schema";
 import {
   addPiece,
   askForCritique,
+  beingWatched,
+  canAskForCritique,
   chooseClip,
   finishUpload,
   getClip,
@@ -385,14 +387,18 @@ test("a critique that fails says why, leaves the take usable and can be asked fo
 });
 
 test("a take from before the AI could watch is only watched when asked", async () => {
-  const { userId, queue, film, process, clip } = await start();
+  const { userId, storage, queue, film, process, clip } = await start();
+  const critic = { watch: vi.fn(fakeCritic.watch) };
   const id = await film();
   await db.update(clips).set({ critiqueStatus: null, critique: null }).where(eq(clips.id, id));
-  await process(id);
-  expect((await clip(id)).critique).toBeNull();
+  await process(id, storage, critic);
+  expect(critic.watch).not.toHaveBeenCalled();
   await askForCritique(db, queue, userId, id);
-  await process(id);
+  await process(id, storage, critic);
   expect((await clip(id)).critique).toEqual(critique);
+  // The queue may give the same job out again.
+  await process(id, storage, critic);
+  expect(critic.watch).toHaveBeenCalledTimes(1);
 });
 
 test("a critique that can't be queued says so instead of waiting forever", async () => {
@@ -435,4 +441,34 @@ test("a critique stuck for an hour can be asked for again, but not one for an un
     .where(eq(clips.id, id));
   await askForCritique(db, queue, userId, id);
   expect(queue.jobs).toHaveLength(2);
+});
+
+test("the page offers another critique once one has stalled, not while it is under way", async () => {
+  const { film, clip } = await start();
+  const take = await clip(await film());
+  const fresh = { ...take, critiqueStatus: "processing" as const, updatedAt: new Date() };
+  const stalled = { ...fresh, updatedAt: new Date(Date.now() - 61 * 60 * 1000) };
+  expect([beingWatched(fresh), canAskForCritique(fresh)]).toEqual([true, false]);
+  expect([beingWatched(stalled), canAskForCritique(stalled)]).toEqual([false, true]);
+  expect([beingWatched(take), canAskForCritique(take)]).toEqual([false, false]);
+});
+
+test("a second worker that prepares the same take leaves its critique alone", async () => {
+  const { storage, add, process, clip } = await start();
+  const id = await add();
+  const watch = vi.fn(fakeCritic.watch);
+  let overtaken = false;
+  const slow = {
+    ...storage,
+    put: async (...args: Parameters<typeof storage.put>) => {
+      if (!overtaken) {
+        overtaken = true;
+        await process(id, storage, { watch });
+      }
+      await storage.put(...args);
+    },
+  };
+  await process(id, slow, { watch });
+  expect(watch).toHaveBeenCalledTimes(1);
+  expect((await clip(id)).critiqueStatus).toBe("ready");
 });

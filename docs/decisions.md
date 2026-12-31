@@ -132,7 +132,7 @@ bucket and `GEMINI_API_KEY`, which it needs to have takes watched. ffmpeg is giv
 
 December 31, 2026. A worker of the previous version ignores a clip job for a take that is ready,
 while it would mistake a new kind of job for an export and delete the take's files. The price is that
-the next upload waits until the critique is in.
+other uploads and finished reels wait until the critique is in.
 
 ### Gemini writes, on its free tier
 
