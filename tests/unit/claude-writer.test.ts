@@ -38,6 +38,7 @@ test("sends the creator's data and returns no more ideas than asked for", async 
   const { writer, sent } = answering(200, message({ tasteSummary: "Hates lists.", ideas }));
   const answer = await writer.suggestIdeas(context, 2);
   expect(answer.ideas.map((idea) => idea.hook)).toEqual(["Hook 1", "Hook 2"]);
+  expect(answer.ideas[0]!.about).toBe("Story");
 
   const request = sent();
   // Another model answering in its place would go unnoticed.
@@ -98,6 +99,7 @@ test("a rewrite names the part, the request and the script around it", async () 
     expect(sent().messages[0].content).toContain(text);
 });
 
+// Passes before: only the idea's new field was added.
 test("a script answer is returned as written", async () => {
   const script = {
     title: "T",
