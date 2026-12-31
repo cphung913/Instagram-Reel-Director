@@ -16,13 +16,17 @@ test("the deployed copy is healthy and is this commit", async ({ request }) => {
     .toBe(commit);
 });
 
-test("sign-in leads to Instagram and back to this address", async ({ page, request, baseURL }) => {
+test("sign-in leads to Meta's page and back to this address", async ({
+  page,
+  request,
+  baseURL,
+}) => {
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Continue with Instagram" })).toBeVisible();
 
   const response = await request.get("/api/auth/instagram", { maxRedirects: 0 });
   const target = new URL(response.headers().location!);
-  expect(target.origin).toBe("https://www.instagram.com");
+  expect(target.origin).toBe("https://www.facebook.com");
   expect(target.searchParams.get("redirect_uri")).toBe(
     new URL("/api/auth/instagram/callback", baseURL).toString(),
   );

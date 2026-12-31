@@ -13,7 +13,8 @@ export type InstagramAccount = {
   id: string;
   username: string;
   accessToken: string;
-  expiresAt: Date;
+  /** Null when it lasts until the user removes the app. */
+  expiresAt: Date | null;
 };
 
 export type PastReel = {
@@ -25,8 +26,11 @@ export type PastReel = {
 };
 
 export interface Instagram {
-  authorizeUrl(state: string): string;
-  /** Swaps the one-time code from Instagram for the account and a long-lived token. */
-  signIn(code: string): Promise<InstagramAccount>;
-  recentReels(accessToken: string, limit: number): Promise<PastReel[]>;
+  authorizeUrl(state: string, options: { popup: boolean }): string;
+  /** Swaps the one-time code for every account the user shared, which can be none or several. */
+  signIn(code: string): Promise<InstagramAccount[]>;
+  recentReels(
+    account: Pick<InstagramAccount, "id" | "accessToken">,
+    limit: number,
+  ): Promise<PastReel[]>;
 }

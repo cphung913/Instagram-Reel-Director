@@ -39,6 +39,8 @@ test("every screen fits and is accessible in dark mode", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
   await expectFits(page);
+  await page.goto("/signed-in");
+  await expectFits(page);
   await startReel(page);
   const reel = page.url().replace(/\/film$/, "");
   await page.goto("/ideas");

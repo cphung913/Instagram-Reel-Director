@@ -31,6 +31,14 @@ secret. A status on the pull request reads the reviewer's comment and blocks the
 exact commit is approved ([#1](https://github.com/cphung913/instagram-reel-director/pull/1)). It
 trusts people with write access, so it stops accidents and not a determined person.
 
+### Approved pull requests merge without asking
+
+December 31, 2026. Owner. Once the agent review and the checks pass on the latest commit, the agent
+working on a pull request merges it. A merge doesn't reach users while nothing is deployed. Look at
+this again before the first deploy, because `main` then goes live by itself. If `main` has moved, the
+agent brings it in and runs the checks again first. GitHub can require that, but the setting is off,
+and two changes that passed separately have already broken `main` together.
+
 ### Work arrives in several pull requests
 
 December 27, 2026. Owner. Each holds one piece of work and is reviewed by an agent that didn't write
@@ -51,6 +59,13 @@ Meta's app review.
 December 27, 2026. The owner asked for Instagram login. One step both creates the account and links
 it. Meta doesn't offer this login as a sign-in service, and it hasn't been tried with a real
 account. If it fails, the plan is an emailed link, with Instagram connected separately.
+
+### Sign-in uses Meta's Unified Login
+
+December 31, 2026. Meta closed its older Instagram Login to new apps, so the app uses Unified Login
+([#16](https://github.com/cphung913/instagram-reel-director/pull/16)). It needs a Meta app owned by a
+business portfolio, an HTTPS address even locally, and a permission for messages that the app never
+uses. The steps are in [instagram.md](instagram.md).
 
 ### Learning means remembering
 
@@ -125,7 +140,8 @@ No real answer has been judged yet.
 These were left open on purpose, or found in review and judged small:
 
 - Nothing has run against real Instagram, the real Claude, Railway, a real bucket or an iPhone clip.
-- Instagram access lasts 60 days and isn't renewed. Signing in again replaces it.
+- Instagram access isn't renewed. The Meta app's configuration decides whether and when it ends.
+  Signing in again replaces it.
 - Signing out clears one browser. A copied cookie works for up to 30 days, unless the account leaves
   the allowed list.
 - Nothing in the app caps what one person spends on Claude. The limit in the Claude Console does.
