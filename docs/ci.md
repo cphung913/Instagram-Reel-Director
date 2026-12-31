@@ -39,7 +39,8 @@ test("a take plays only for its owner", { tag: "@film" }, async ({ page }) => {
 
 The `areas` list in the script says which tags cover which code. Code that isn't on the list runs
 every browser test. `@core` marks the whole journey, which runs for any change to app code in `src`.
-A new tag needs an area, and `tests/unit/ci-plan.test.ts` fails without one.
+A new tag needs an area, and `tests/unit/ci-plan.test.ts` fails without one. That test runs for every
+change to code.
 
 CI labels each pull request with the tags it runs, such as `tests: film`. Add a label by hand to run
 more, or `tests: all` for every browser test. Removing one doesn't skip tests that the changed files
@@ -54,8 +55,6 @@ purpose fails it.
 
 Browser tests spread over more machines as tests are added, one for every 16 and six at most. Tests
 within a file stay on one machine, so split a long file.
-
-To run everything on a branch, choose "Run workflow" for CI in the Actions tab.
 
 ## When main fails
 

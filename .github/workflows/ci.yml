@@ -6,8 +6,6 @@ on:
     types: [opened, reopened, synchronize, labeled]
   push:
     branches: [main]
-  # Runs everything on any branch, from the Actions tab.
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -63,6 +61,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: pnpm format:check
+      # The choice of what to run rests on this, so it can't be left out by that choice.
+      - name: Check that every browser test has a tag and every area exists
+        if: ${{ fromJSON(needs.plan.outputs.plan).code }}
+        run: pnpm exec vitest run --project unit tests/unit/ci-plan.test.ts
       - run: pnpm lint
         if: ${{ fromJSON(needs.plan.outputs.plan).code }}
       - run: pnpm typecheck
