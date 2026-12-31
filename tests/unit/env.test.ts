@@ -12,7 +12,7 @@ const live = {
   META_APP_ID: "1",
   META_APP_SECRET: "secret",
   META_LOGIN_CONFIG_ID: "2",
-  ANTHROPIC_API_KEY: "key",
+  GEMINI_API_KEY: "key",
 };
 
 // Passes before: only the check of a setting that is gone was taken out.
@@ -28,11 +28,11 @@ test("names what is missing", () => {
   );
 });
 
-test("a local copy starts without a Claude key, a deployed one doesn't", () => {
-  const keyless = { ...live, ANTHROPIC_API_KEY: "" };
-  expect(parseEnv(keyless).ANTHROPIC_API_KEY).toBeUndefined();
+test("a local copy starts without a Gemini key, a deployed one doesn't", () => {
+  const keyless = { ...live, GEMINI_API_KEY: "" };
+  expect(parseEnv(keyless).GEMINI_API_KEY).toBeUndefined();
   expect(() => parseEnv({ ...keyless, RAILWAY_ENVIRONMENT_NAME: "production" })).toThrow(
-    "ANTHROPIC_API_KEY is required",
+    "GEMINI_API_KEY is required",
   );
 });
 

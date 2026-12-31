@@ -32,6 +32,7 @@ export const areas = [
   ["src/server/accounts.ts", ["sign-in", "account"]],
   ["src/server/clips.ts", ["film", "finish", "scripts"]],
   ["src/server/exports.ts", ["finish"]],
+  ["src/server/gemini.ts", ["profile", "ideas", "scripts"]],
   ["src/server/ideas.ts", ["ideas"]],
   ["src/server/instagram/", ["sign-in", "profile"]],
   ["src/server/profiles.ts", ["profile", "ideas"]],
