@@ -5,15 +5,15 @@ const VERSION = "v26.0";
 const GRAPH = `https://graph.facebook.com/${VERSION}`;
 
 const METRICS = [
-  "views",
-  "reach",
-  "likes",
-  "comments",
-  "shares",
-  "saved",
-  "ig_reels_avg_watch_time",
-  "reels_skip_rate",
-] as const satisfies (keyof ReelResults)[];
+  ["views", "views"],
+  ["reach", "reach"],
+  ["likes", "likes"],
+  ["comments", "comments"],
+  ["shares", "shares"],
+  ["saved", "saves"],
+  ["ig_reels_avg_watch_time", "average watch time"],
+  ["reels_skip_rate", "skip rate"],
+] as const satisfies [keyof ReelResults, string][];
 
 /** Without `expires_in` the token lasts until the user removes the app. */
 const token = z.object({ access_token: z.string(), expires_in: z.number().optional() });
@@ -150,6 +150,7 @@ export function liveInstagram(config: Config): Instagram {
         if (!after) break;
       }
 
+      const refused = new Set<string>();
       const describe = async (video: (typeof videos)[number]): Promise<PastReel> => {
         const [caption, ...values] = await Promise.all([
           optional(
@@ -157,7 +158,7 @@ export function liveInstagram(config: Config): Instagram {
               fields: "caption",
             }),
           ),
-          ...METRICS.map((metric) =>
+          ...METRICS.map(([metric]) =>
             optional(
               read(insight, `${video.id}/insights`, {
                 metric,
@@ -166,10 +167,12 @@ export function liveInstagram(config: Config): Instagram {
           ),
         ]);
         const results: ReelResults = {};
-        METRICS.forEach((metric, i) => {
+        if (!caption) refused.add("captions");
+        METRICS.forEach(([metric, name], i) => {
           const row = values[i]?.data[0];
           const value = row?.values?.[0]?.value ?? row?.total_value?.value;
           if (typeof value === "number") results[metric] = value;
+          else refused.add(name);
         });
         return {
           id: video.id,
@@ -182,7 +185,7 @@ export function liveInstagram(config: Config): Instagram {
 
       const reels: PastReel[] = [];
       for (const video of videos.slice(0, limit)) reels.push(await describe(video));
-      return reels;
+      return { reels, refused: [...refused] };
     },
   };
 }

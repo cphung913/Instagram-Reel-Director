@@ -32,5 +32,9 @@ export interface Instagram {
   recentReels(
     account: Pick<InstagramAccount, "id" | "accessToken">,
     limit: number,
-  ): Promise<PastReel[]>;
+  ): Promise<{
+    reels: PastReel[];
+    /** What didn't come through for at least one reel, in words for the user. */
+    refused: string[];
+  }>;
 }
