@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible, startReel } from "./support";
+import { expectAccessible, signInWithProfile, startReel } from "./support";
 
 test("the home page loads and is accessible", async ({ page }) => {
   await page.goto("/");
@@ -62,6 +62,17 @@ test("a long title keeps its beginning on its cover", async ({ page }) => {
     link.closest("li")!.getBoundingClientRect().top,
   ]);
   expect(top).toBeGreaterThan(tileTop);
+});
+
+test("a long saved idea leaves its button on one line", async ({ page }) => {
+  await signInWithProfile(page);
+  await page.getByLabel("What's the reel about?").fill("What I would tell someone new ".repeat(4));
+  await page.getByRole("button", { name: "Save idea" }).click();
+  const saved = page.getByRole("region", { name: "Saved ideas" });
+  const button = saved.getByRole("button", { name: "Film this" });
+  await expect(button).toBeVisible();
+  expect((await button.boundingBox())!.height).toBeLessThan(60);
+  await expectFits(page);
 });
 
 async function expectFits(page: Page) {

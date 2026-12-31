@@ -444,6 +444,12 @@ section.card,
   overflow-wrap: anywhere;
 }
 
+/* Next to a long text these would shrink to a letter per line. */
+.rows .button,
+.rows > li > a {
+  white-space: nowrap;
+}
+
 .rows > li:last-child {
   border-bottom: 0;
 }
