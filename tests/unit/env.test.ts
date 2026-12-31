@@ -23,8 +23,16 @@ test("reads a live setup", () => {
 });
 
 test("names what is missing", () => {
-  expect(() => parseEnv(base)).toThrow(
-    /^Invalid environment:\n- ANTHROPIC_API_KEY is required unless FAKE_SERVICES=true$/,
+  expect(() => parseEnv({ ...base, RAILWAY_ENVIRONMENT_NAME: "production" })).toThrow(
+    /META_APP_ID.*\n.*META_APP_SECRET.*\n.*META_LOGIN_CONFIG_ID/,
+  );
+});
+
+test("a local copy starts without a Claude key, a deployed one doesn't", () => {
+  const keyless = { ...live, ANTHROPIC_API_KEY: "" };
+  expect(parseEnv(keyless).ANTHROPIC_API_KEY).toBeUndefined();
+  expect(() => parseEnv({ ...keyless, RAILWAY_ENVIRONMENT_NAME: "production" })).toThrow(
+    "ANTHROPIC_API_KEY is required",
   );
 });
 
@@ -42,21 +50,12 @@ test("an empty allow list lets nobody in", () => {
 });
 
 test("the fake sign-in can't be deployed", () => {
-  expect(parseEnv({ ...base, FAKE_SERVICES: "true" }).FAKE_SERVICES).toBe("all");
-  for (const FAKE_SERVICES of ["true", "instagram"])
+  for (const FAKE_SERVICES of ["true", "instagram"]) {
+    expect(parseEnv({ ...base, FAKE_SERVICES }).FAKE_SERVICES).toBe(true);
     expect(() =>
       parseEnv({ ...live, FAKE_SERVICES, RAILWAY_ENVIRONMENT_NAME: "production" }),
     ).toThrow("cannot be used on a deployed environment");
-});
-
-test("the real Claude works with the fake sign-in, and needs only its own key", () => {
-  const FAKE_SERVICES = "instagram";
-  expect(parseEnv({ ...base, FAKE_SERVICES, ANTHROPIC_API_KEY: "key" }).FAKE_SERVICES).toBe(
-    "instagram",
-  );
-  expect(() => parseEnv({ ...base, FAKE_SERVICES })).toThrow(
-    /^Invalid environment:\n- ANTHROPIC_API_KEY is required with FAKE_SERVICES=instagram$/,
-  );
+  }
 });
 
 test("a deployed app needs a complete bucket", () => {

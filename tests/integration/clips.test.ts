@@ -21,8 +21,8 @@ import { addTypedIdea } from "@/server/ideas";
 import { deleteAccount } from "@/server/profiles";
 import { createReel, deletePart, deleteReel, getReel, listReels, savePart } from "@/server/scripts";
 import type { Storage } from "@/server/storage/types";
-import { fakeWriter } from "@/server/writer/fake";
 import { testDatabaseUrl } from "../support/database";
+import { fakeWriter } from "../support/fake-writer";
 import { inspect, makeClip, read, recordingQueue, temporaryStorage } from "../support/media";
 import { createUser } from "../support/users";
 

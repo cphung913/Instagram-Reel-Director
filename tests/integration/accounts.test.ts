@@ -76,6 +76,5 @@ test("a live app lets in only the accounts on its list, and nobody when it is em
     allowedAccounts({ FAKE_SERVICES: false, ALLOWED_INSTAGRAM_IDS });
   expect(live(["1"])).toEqual(["1"]);
   expect(live([])).toEqual([]);
-  for (const FAKE_SERVICES of ["all", "instagram"] as const)
-    expect(allowedAccounts({ FAKE_SERVICES, ALLOWED_INSTAGRAM_IDS: [] })).toBe("anyone");
+  expect(allowedAccounts({ FAKE_SERVICES: true, ALLOWED_INSTAGRAM_IDS: [] })).toBe("anyone");
 });

@@ -4,8 +4,8 @@ import { connect } from "@/db/client";
 import { users } from "@/db/schema";
 import { addTypedIdea, creatorContext, decideIdea, listIdeas, suggestIdeas } from "@/server/ideas";
 import { getProfile, saveProfile } from "@/server/profiles";
-import { fakeWriter } from "@/server/writer/fake";
 import { testDatabaseUrl } from "../support/database";
+import { fakeWriter } from "../support/fake-writer";
 import { createUser } from "../support/users";
 
 const { db, close } = connect(testDatabaseUrl);
@@ -62,7 +62,7 @@ test("nobody can decide on, or see, someone else's idea", async () => {
 test("undecided ideas can't pile up", async () => {
   const { id } = await createUser(db);
   for (let i = 0; i < 3; i++) await suggestIdeas(db, id, fakeWriter);
-  await expect(suggestIdeas(db, id, fakeWriter)).rejects.toThrow("Accept or reject some");
+  await expect(suggestIdeas(db, id, fakeWriter)).rejects.toThrow("Film, save or reject some");
 });
 
 test("an empty answer or idea says so", async () => {
