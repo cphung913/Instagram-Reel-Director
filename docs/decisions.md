@@ -46,6 +46,13 @@ it.
 
 ## Product
 
+### Nothing in the app is faked
+
+December 31, 2026. Owner. The app used to come with a demo account and canned ideas, so a test could
+look like it worked when it didn't. Now a missing setting or a refused call is named on screen. The
+cost is that trying the app needs a Meta app and a Claude key. Browser tests run the real code and
+answer its network calls from `tests/support/outside-world.ts`.
+
 ### Only listed Instagram accounts can sign in
 
 December 28, 2026. Meta must approve an app before strangers can use it, and every user costs money
@@ -128,12 +135,13 @@ December 28, 2026. It opens files that come from outside. On Railway it knows on
 the bucket, and ffmpeg is given neither
 ([#6](https://github.com/cphung913/instagram-reel-director/pull/6)).
 
-### Claude writes, with a fallback model
+### Claude writes, without a fallback model
 
-December 28, 2026. Ideas and scripts use Claude Opus 5.6. Anthropic's automatic fallback answers
-when it declines a request. Prompts are in `src/server/writer/claude.ts`. Opus 5.6 needs 30-day data
-retention on the Claude account ([#4](https://github.com/cphung913/instagram-reel-director/pull/4)).
-No real answer has been judged yet.
+December 28, 2026, changed December 31. Ideas and scripts use Claude Opus 5.6. When it declines a
+request, the app says so. Anthropic can let another model answer instead, but that would go unnoticed
+([#15](https://github.com/cphung913/instagram-reel-director/pull/15)). Prompts are in
+`src/server/writer/claude.ts`. Opus 5.6 needs 30-day data retention on the Claude account. No real
+answer has been judged yet.
 
 ## Known gaps
 
