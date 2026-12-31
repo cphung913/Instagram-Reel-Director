@@ -1,14 +1,22 @@
-import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { newAccount } from "./accounts";
+
+/** The address Meta sends people back to once they have signed in there, as a new person. */
+export function answerFromMeta(authorize: string) {
+  const asked = new URL(authorize).searchParams;
+  const callback = new URL(asked.get("redirect_uri")!);
+  callback.searchParams.set("code", newAccount(test.info().workerIndex));
+  callback.searchParams.set("state", asked.get("state")!);
+  return callback.toString();
+}
 
 /** Signs in through the real sign-in addresses, as a new person each time. */
 export async function signIn(page: Page) {
   const start = await page.request.get("/api/auth/instagram", { maxRedirects: 0 });
-  const callback = new URL(start.headers().location!);
-  callback.searchParams.set("code", randomUUID());
-  await page.goto(callback.toString());
-  return callback.toString();
+  const callback = answerFromMeta(start.headers().location!);
+  await page.goto(callback);
+  return callback;
 }
 
 export async function signInWithProfile(page: Page) {

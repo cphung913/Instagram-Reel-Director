@@ -13,17 +13,24 @@ import { storage } from "@/server/storage";
 import { writer } from "@/server/writer";
 
 export async function readReels(): Promise<FormState> {
-  return withUser(async (user) => {
-    const count = await importPastReels(db(), user, {
+  const result = await withUser(async (user) => {
+    const { count, refused } = await importPastReels(db(), user, {
       instagram: instagram(),
-      writer: writer(),
+      // Asked for only when there is a profile to draft, so reading works without Claude.
+      get writer() {
+        return writer();
+      },
       encryptionKey: env().TOKEN_ENCRYPTION_KEY,
     });
-    revalidatePath("/profile");
-    return count
-      ? `Read ${count} recent reels.`
-      : "No reels found, so please describe your account below.";
+    if (!count) return "No reels found, so please describe your account below.";
+    const missing = refused.length
+      ? ` For some of them, this didn't come through from Instagram: ${refused.join(", ")}.`
+      : "";
+    return `Read ${count} recent reels.${missing}`;
   });
+  // Also when it fails, because the reels are saved before the profile is drafted.
+  revalidatePath("/profile");
+  return result;
 }
 
 export async function save(_state: FormState, form: FormData): Promise<FormState> {

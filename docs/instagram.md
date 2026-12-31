@@ -34,7 +34,6 @@ in needs Meta's App Review.
 
 | Setting                          | Value                                                                |
 | -------------------------------- | -------------------------------------------------------------------- |
-| `FAKE_SERVICES`                  | Empty                                                                |
 | `APP_URL`                        | `https://localhost:3000`, matching the redirect URL                  |
 | `META_APP_ID`, `META_APP_SECRET` | From the Meta app, under App settings, Basic. Not the Instagram ones |
 | `META_LOGIN_CONFIG_ID`           | The `config_id` in the Login URL that step 4 shows                   |

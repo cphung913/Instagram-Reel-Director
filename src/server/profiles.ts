@@ -5,6 +5,7 @@ import { decrypt } from "./crypto";
 import { UserError } from "./errors";
 import { logError } from "./log";
 import type { Instagram } from "./instagram";
+import { InstagramError } from "./instagram/live";
 import { oneAtATime } from "./one-at-a-time";
 import { folders } from "./storage/keys";
 import type { Storage } from "./storage/types";
@@ -32,32 +33,43 @@ export const aboutReel = ({ caption, postedAt, results }: PastReelRow) => ({
   results,
 });
 
+type ImportServices = {
+  instagram: Pick<Instagram, "recentReels">;
+  writer: Writer;
+  encryptionKey: string;
+};
+
 /** Reads recent reels, then drafts a profile unless the user has already confirmed one. */
 export async function importPastReels(
   db: Db,
   user: User,
-  services: { instagram: Instagram; writer: Writer; encryptionKey: string },
-): Promise<number> {
+  services: ImportServices,
+): Promise<{ count: number; refused: string[] }> {
   return oneAtATime(db, user.id, () => readAndDraft(db, user, services));
 }
 
 async function readAndDraft(
   db: Db,
   user: User,
-  services: { instagram: Instagram; writer: Writer; encryptionKey: string },
-): Promise<number> {
-  let found;
+  services: ImportServices,
+): Promise<{ count: number; refused: string[] }> {
+  let found, refused;
   try {
     const accessToken = decrypt(user.accessTokenEncrypted, services.encryptionKey);
     const account = { id: user.instagramId, accessToken };
-    found = await services.instagram.recentReels(account, REELS_READ);
+    ({ reels: found, refused } = await services.instagram.recentReels(account, REELS_READ));
   } catch (error) {
     logError("Reading past reels failed", error);
+    const reason = error instanceof InstagramError ? ` ${error.message}.` : "";
     throw new UserError(
-      "Instagram didn't share your reels. Sign out and in again to renew access, or fill in your profile yourself.",
+      `Instagram didn't share your reels.${reason} Sign out and in again to renew access, or fill in your profile yourself.`,
     );
   }
-  if (!found.length) return 0;
+  if (!found.length) return { count: 0, refused };
+  if (refused.length && found.every((reel) => !reel.caption && !Object.keys(reel.results).length))
+    throw new UserError(
+      `Instagram listed ${found.length} reels but shared nothing about them. Sign out and in again to renew access, or fill in your profile yourself.`,
+    );
 
   await db
     .insert(pastReels)
@@ -81,7 +93,7 @@ async function readAndDraft(
       .set(draft)
       .where(and(eq(profiles.userId, user.id), eq(profiles.confirmed, false)));
   }
-  return found.length;
+  return { count: found.length, refused };
 }
 
 /**

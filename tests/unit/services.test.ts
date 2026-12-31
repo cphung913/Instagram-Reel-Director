@@ -10,18 +10,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 test.each(["true", "instagram"])(
-  "with FAKE_SERVICES=%s and no key, Claude's work fails and names the key",
+  "nothing stands in for a missing key when FAKE_SERVICES is '%s'",
   async (setting) => {
     vi.stubEnv("FAKE_SERVICES", setting);
-    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    for (const key of ["ANTHROPIC_API_KEY", "META_APP_ID", "META_APP_SECRET"]) vi.stubEnv(key, "");
+    vi.stubEnv("META_LOGIN_CONFIG_ID", "1");
+    const { env, missingSignInSettings } = await import("@/env");
+    const { instagram } = await import("@/server/instagram");
     const { writer } = await import("@/server/writer");
-    const { userMessage } = await import("@/server/errors");
-    let shown = "";
-    try {
-      writer();
-    } catch (error) {
-      shown = userMessage(error);
-    }
-    expect(shown).toContain("ANTHROPIC_API_KEY");
+    expect(writer).toThrow("ANTHROPIC_API_KEY");
+    expect(missingSignInSettings(env())).toEqual(["META_APP_ID", "META_APP_SECRET"]);
+    expect(new URL(instagram().authorizeUrl("x", { popup: false })).hostname).toBe(
+      "www.facebook.com",
+    );
   },
 );

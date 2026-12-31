@@ -7,6 +7,8 @@ node_modules
 coverage
 docs
 tests
+# Reads the tests, and the build would check its types.
+playwright.config.ts
 test-results
 playwright-report
 .data
