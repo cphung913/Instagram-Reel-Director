@@ -22,7 +22,8 @@ A website that takes one creator from a reel idea to a finished vertical video.
 
 - `src/app` pages and routes, kept thin. `src/server` the logic, taking the database as an argument.
 - `src/server/instagram` and `src/server/writer` (Claude) are interfaces with a live and a fake
-  version. `FAKE_SERVICES=true` picks the fakes, which can't run on a deployed environment.
+  version. `FAKE_SERVICES=true` picks the fakes and `FAKE_SERVICES=instagram` only
+  the Instagram one. Neither can run on a deployed environment.
 - `src/worker.ts` a second process that takes video jobs from a queue in Postgres
   (`src/server/queue.ts`). `src/media` holds everything that runs ffmpeg.
 - `src/server/storage` clips in a folder locally and in a bucket when deployed. All files of a user
