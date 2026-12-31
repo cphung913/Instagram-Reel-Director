@@ -1,0 +1,132 @@
+import { ApiError, FinishReason, GoogleGenAI, ThinkingLevel, type Part } from "@google/genai";
+import { z } from "zod";
+import { UserError } from "./errors";
+import { logError } from "./log";
+
+/** A key and the model to use it with. Free limits are counted for each model separately. */
+export type Gemini = { client: GoogleGenAI; model: string };
+
+type Question<Schema extends z.ZodType> = {
+  system: string;
+  parts: Part[];
+  /** The shape of the answer. Descriptions in it reach the model. */
+  schema: Schema;
+};
+
+const DECLINED = new Set<FinishReason | undefined>([
+  FinishReason.SAFETY,
+  FinishReason.RECITATION,
+  FinishReason.BLOCKLIST,
+  FinishReason.PROHIBITED_CONTENT,
+  FinishReason.SPII,
+]);
+
+export const geminiClient = (apiKey: string, attemptMs = 120_000) =>
+  new GoogleGenAI({
+    apiKey,
+    // Otherwise a variable in the shell could send calls to Google Cloud, which has other terms.
+    vertexai: false,
+    httpOptions: {
+      timeout: attemptMs,
+      // Not 429. Another try can't help there, and could count against the limit.
+      retryOptions: { attempts: 2, httpStatusCodes: [500, 502, 503, 504] },
+    },
+  });
+
+/** `totalMs` includes a retry and the wait before it. */
+export async function askGemini<Schema extends z.ZodType>(
+  { client, model }: Gemini,
+  { system, parts, schema }: Question<Schema>,
+  totalMs = 270_000,
+): Promise<z.output<Schema>> {
+  let response;
+  try {
+    response = await client.models.generateContent({
+      model,
+      contents: [{ role: "user", parts }],
+      config: {
+        systemInstruction: system,
+        responseMimeType: "application/json",
+        responseJsonSchema: z.toJSONSchema(schema),
+        thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+        abortSignal: AbortSignal.timeout(totalMs),
+      },
+    });
+  } catch (error) {
+    if (error instanceof ApiError) throw new UserError(refusal(error, model));
+    logError("No answer from Gemini", error);
+    throw new UserError(NO_ANSWER);
+  }
+  const finish = response.candidates?.[0]?.finishReason;
+  if (response.promptFeedback?.blockReason || DECLINED.has(finish))
+    throw new UserError("Gemini declined to answer this. Try wording it differently.");
+  // Read only now, because an answer that stopped early is often half a JSON object.
+  try {
+    if (finish !== FinishReason.STOP) throw new Error(`Stopped: ${finish}`);
+    return schema.parse(parseJson(response.text ?? ""));
+  } catch (error) {
+    logError("Unusable answer from Gemini", error);
+    throw new UserError("Gemini's answer couldn't be used. Please try again.");
+  }
+}
+
+const NO_ANSWER = "Gemini didn't answer. Please try again in a minute.";
+
+const failureSchema = z.object({
+  error: z.object({
+    message: z.string(),
+    status: z.string().optional(),
+    details: z
+      .array(
+        z.object({
+          reason: z.string().optional(),
+          violations: z.array(z.object({ quotaId: z.string().optional() })).optional(),
+        }),
+      )
+      .default([]),
+  }),
+});
+
+/** Says what to fix. The log gets only codes, because Google's message can repeat the key. */
+function refusal({ status, message }: ApiError, model: string): string {
+  const answer = failureSchema.safeParse(tryJson(message));
+  const failure = answer.success ? answer.data.error : undefined;
+  const reasons = failure?.details.flatMap(({ reason }) => reason ?? []) ?? [];
+  logError("Gemini refused a request", [status, failure?.status, ...reasons].join(" "));
+
+  if (status >= 500) return NO_ANSWER;
+  if (status === 429) return limitReached(failure, model);
+  if (status === 401 || status === 403 || reasons.includes("API_KEY_INVALID"))
+    return "Gemini didn't accept the API key. Correct GEMINI_API_KEY and restart the app.";
+  return `Gemini turned the request down (${status}): ${failure?.message ?? "No reason was given."}`;
+}
+
+function limitReached(
+  failure: z.output<typeof failureSchema>["error"] | undefined,
+  model: string,
+): string {
+  const quotas = failure?.details.flatMap(({ violations }) => violations ?? []) ?? [];
+  const other = "set GEMINI_MODEL to another model and restart the app";
+  if (/limit: 0\b/.test(failure?.message ?? ""))
+    return `This Gemini key can't use ${model} for free. To go on, ${other}.`;
+  if (quotas.some(({ quotaId }) => quotaId?.includes("PerDay")))
+    return `Today's Gemini limit for ${model} is used up. It starts again at midnight Pacific time. To go on now, ${other}.`;
+  if (quotas.some(({ quotaId }) => quotaId?.includes("PerMinute")))
+    return "That was more than Gemini allows in a minute. Wait a minute and try again.";
+  return "A Gemini limit is reached. Try again later, or check your limits in Google AI Studio.";
+}
+
+function tryJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/** JSON.parse quotes the text it can't read in its error, which would put it in the logs. */
+function parseJson(text: string): unknown {
+  const value = tryJson(text);
+  if (value === undefined) throw new Error("Not JSON");
+  return value;
+}

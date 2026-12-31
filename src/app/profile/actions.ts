@@ -16,7 +16,7 @@ export async function readReels(): Promise<FormState> {
   const result = await withUser(async (user) => {
     const { count, refused } = await importPastReels(db(), user, {
       instagram: instagram(),
-      // Asked for only when there is a profile to draft, so reading works without Claude.
+      // Asked for only when there is a profile to draft, so reading works without Gemini.
       get writer() {
         return writer();
       },

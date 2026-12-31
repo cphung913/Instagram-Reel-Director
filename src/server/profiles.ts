@@ -46,7 +46,7 @@ const unanswered = (answers: ProfileText) =>
 /** False for a new profile, and for one saved before the survey asked what it asks now. */
 export const surveyDone = (profile: Profile) => profile.confirmed && !unanswered(profile);
 
-/** The part of a past reel that Claude is given. */
+/** The part of a past reel that Gemini is given. */
 export const aboutReel = ({ caption, postedAt, results }: PastReelRow) => ({
   caption,
   postedAt,

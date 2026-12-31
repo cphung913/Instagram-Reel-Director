@@ -104,7 +104,7 @@ test("typing the same idea again doesn't save it twice", async () => {
   expect(await listIdeas(db, id, "accepted")).toHaveLength(1);
 });
 
-test("a second request while Claude is working is turned away, and works afterwards", async () => {
+test("a second request while Gemini is working is turned away, and works afterwards", async () => {
   const { id } = await createUser(db);
   const [first, second] = await Promise.allSettled([
     suggestIdeas(db, id, fakeWriter),

@@ -33,7 +33,7 @@ export const users = pgTable("users", {
   accessTokenEncrypted: text("access_token_encrypted").notNull(),
   /** Null when it lasts until the user removes the app from Instagram. */
   accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
-  /** Set while Claude works for this user, see server/one-at-a-time.ts. */
+  /** Set while Gemini works for this user, see server/one-at-a-time.ts. */
   busySince: timestamp("busy_since", { withTimezone: true }),
   createdAt: createdAt(),
 });

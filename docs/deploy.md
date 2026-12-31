@@ -31,12 +31,12 @@ Migrations are not undone, which is why each must also work with the version bef
 2. In Railway, open the `web` service, then Settings, Networking, and choose "Generate Domain".
 3. Under Variables, fill in:
 
-   | Variable                                                 | Value                                                                                                        |
-   | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-   | `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`                 | Two different results of `openssl rand -hex 32`                                                              |
-   | `META_APP_ID`, `META_APP_SECRET`, `META_LOGIN_CONFIG_ID` | From the Meta app, see [instagram.md](instagram.md)                                                          |
-   | `ANTHROPIC_API_KEY`                                      | From the [Claude Console](https://platform.claude.com/settings/keys). Set a monthly spending limit there too |
-   | `ALLOWED_INSTAGRAM_IDS`                                  | Leave out for now                                                                                            |
+   | Variable                                                 | Value                                                                                                                                     |
+   | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+   | `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`                 | Two different results of `openssl rand -hex 32`                                                                                           |
+   | `META_APP_ID`, `META_APP_SECRET`, `META_LOGIN_CONFIG_ID` | From the Meta app, see [instagram.md](instagram.md)                                                                                       |
+   | `GEMINI_API_KEY`                                         | From [Google AI Studio](https://aistudio.google.com/api-keys), in a project with billing on, so Google doesn't train on what people write |
+   | `ALLOWED_INSTAGRAM_IDS`                                  | Leave out for now                                                                                                                         |
 
    Railway keeps changes to variables waiting. Press "Deploy" and wait until the deployment is
    active.
