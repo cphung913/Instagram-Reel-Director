@@ -10,3 +10,5 @@ tests
 test-results
 playwright-report
 .data
+.claude
+scripts

@@ -20,6 +20,16 @@ A website that takes one creator from a reel idea to a finished vertical video.
 - `src/server/storage` clips in a folder locally and in a bucket when deployed. All files of a user
   sit under `users/<id>`, so deleting is by folder.
 - `src/env.ts` every setting, checked at startup.
+- `.claude` pstack, Lauren Tan's agent skills, copied by `scripts/update-pstack.sh`. Never edit it by
+  hand; the script replaces it.
+
+## pstack
+
+- The skills only run when asked for: type `/poteto-mode` before a task, or a single one such as
+  `/how` or `/why`. When a skill names another, read `.claude/skills/<name>/SKILL.md`.
+- They are copied in, not installed as a plugin, so drop the `pstack:` prefix that
+  `.claude/docs/harness/claude-code.md` puts on commands and agents.
+- The rules below win over anything a skill says, above all on merging.
 
 ## Rules
 
