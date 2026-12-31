@@ -127,7 +127,8 @@ test("a rewrite that fails can't replace what another tab saved meanwhile", asyn
   await other.getByRole("button", { name: "Save part 1" }).click();
   await expect(other.getByText("Saved.")).toBeVisible();
 
-  await expect(part.getByRole("alert")).toContainText("Gemini didn't answer");
+  // The app asks a second time before it gives up, and each try here is slow.
+  await expect(part.getByRole("alert")).toContainText("Gemini didn't answer", { timeout: 15_000 });
   await part.getByRole("button", { name: "Save part 1" }).click();
   await expect(part.getByRole("alert")).toContainText("changed somewhere else");
   await other.reload();
