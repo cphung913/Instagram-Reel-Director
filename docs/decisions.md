@@ -35,7 +35,9 @@ trusts people with write access, so it stops accidents and not a determined pers
 
 December 31, 2026. Owner. Once the agent review and the checks pass on the latest commit, the agent
 working on a pull request merges it. A merge doesn't reach users while nothing is deployed. Look at
-this again before the first deploy, because `main` then goes live by itself.
+this again before the first deploy, because `main` then goes live by itself. If `main` has moved, the
+agent brings it in and runs the checks again first. GitHub can require that, but the setting is off,
+and two changes that passed separately have already broken `main` together.
 
 ### Work arrives in several pull requests
 
