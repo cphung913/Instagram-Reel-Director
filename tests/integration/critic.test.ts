@@ -77,3 +77,8 @@ test("without a key a take says what is missing", async () => {
     "GEMINI_API_KEY",
   );
 });
+
+test("a take Gemini won't judge says so without blaming the wording", async () => {
+  stubGemini(answered("", "SAFETY"));
+  await expect(openCritic(settings).watch(take)).rejects.toThrow("feedback on this take");
+});
