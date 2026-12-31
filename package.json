@@ -19,6 +19,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --project unit",
     "test:coverage": "vitest run --coverage",
+    "test:fail-first": "tsx scripts/tests-fail-first.ts",
     "test:e2e": "playwright test",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:coverage",
     "test:integration": "vitest run --project integration",
