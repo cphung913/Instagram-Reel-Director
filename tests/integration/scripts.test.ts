@@ -32,15 +32,31 @@ async function start(database: Db) {
 
 const text = { words: "New words", shot: "Desk", framing: "Close", targetSeconds: 5 };
 
-test("a script needs an accepted idea of your own", async () => {
+test("a script needs an idea of your own that you didn't reject", async () => {
   const [owner, stranger] = [await createUser(db), await createUser(db)];
   await suggestIdeas(db, owner.id, fakeWriter);
-  const [idea] = await listIdeas(db, owner.id, "pending");
-  await expect(createReel(db, owner.id, idea!.id, fakeWriter)).rejects.toThrow("saved ideas");
-  await decideIdea(db, owner.id, idea!.id, "accepted", null);
-  await expect(createReel(db, stranger.id, idea!.id, fakeWriter)).rejects.toThrow("saved ideas");
+  const [idea, rejected] = await listIdeas(db, owner.id, "pending");
+  await decideIdea(db, owner.id, rejected!.id, "rejected", null);
+  await expect(createReel(db, owner.id, rejected!.id, fakeWriter)).rejects.toThrow("no longer");
+  await expect(createReel(db, stranger.id, idea!.id, fakeWriter)).rejects.toThrow("no longer");
   await createReel(db, owner.id, idea!.id, fakeWriter);
-  expect(await listReels(db, owner.id)).toMatchObject([{ title: idea!.hook }]);
+  expect(await listReels(db, owner.id)).toMatchObject([{ title: idea!.hook, step: "film" }]);
+});
+
+test("filming a new idea accepts it with its reason, but only once the script is there", async () => {
+  const { id } = await createUser(db);
+  await suggestIdeas(db, id, fakeWriter);
+  const [idea] = await listIdeas(db, id, "pending");
+  const failing = { ...fakeWriter, writeScript: () => Promise.reject(new Error("no answer")) };
+  await expect(createReel(db, id, idea!.id, failing, "Fits me")).rejects.toThrow("no answer");
+  expect(await listIdeas(db, id, "accepted")).toEqual([]);
+
+  await createReel(db, id, idea!.id, fakeWriter, "Fits me");
+  // Filming it again later doesn't replace why it was accepted.
+  await createReel(db, id, idea!.id, fakeWriter);
+  expect(await listIdeas(db, id, "accepted")).toMatchObject([
+    { id: idea!.id, decisionReason: "Fits me", decidedAt: expect.any(Date) },
+  ]);
 });
 
 test("a script with odd lengths is brought within limits, and an empty one refused", async () => {

@@ -1,22 +1,32 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ActionForm, SavedText } from "@/components/action-form";
+import { stepPath } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
 import { listIdeas } from "@/server/ideas";
 import { getProfile } from "@/server/profiles";
+import { listReels } from "@/server/scripts";
 import { requireUser } from "@/server/session";
-import { addOwn, decide, suggest, write } from "./actions";
+import { addOwn, decide, suggest } from "./actions";
 
 export const metadata: Metadata = { title: "Ideas" };
+
+const working = "Working on it. Writing the script can take a minute.";
 
 export default async function IdeasPage() {
   const user = await requireUser();
   if (!(await getProfile(db(), user.id)).confirmed) redirect("/profile");
-  const [undecided, saved] = await Promise.all([
+  const [undecided, saved, reels] = await Promise.all([
     listIdeas(db(), user.id, "pending"),
     listIdeas(db(), user.id, "accepted"),
+    listReels(db(), user.id),
   ]);
+  const saves = saved.map((idea) => ({
+    idea,
+    reel: reels.find((reel) => reel.ideaId === idea.id),
+  }));
 
   return (
     <Shell title="Pick an idea">
@@ -28,16 +38,19 @@ export default async function IdeasPage() {
               <li key={idea.id} className="card stack">
                 <h3>{idea.hook}</h3>
                 <p className="muted">{idea.fit}</p>
-                <ActionForm action={decide} className="decide" pending="Saving">
+                <ActionForm action={decide} className="decide" pending={working}>
                   <input type="hidden" name="idea" value={idea.id} />
                   <label>
                     Why? (optional)
-                    {/* Not an input, where Enter would press Accept. */}
+                    {/* Not an input, where Enter would press the first button. */}
                     <textarea name="reason" rows={1} maxLength={1000} />
                   </label>
                   <div className="row">
-                    <button className="button" name="decision" value="accepted">
-                      Accept
+                    <button className="button" name="decision" value="film">
+                      Film this
+                    </button>
+                    <button className="button quiet" name="decision" value="accepted">
+                      Save
                     </button>
                     <button className="button quiet" name="decision" value="rejected">
                       Reject
@@ -57,18 +70,14 @@ export default async function IdeasPage() {
 
       <section aria-labelledby="own-idea" className="stack">
         <h2 id="own-idea">Your own idea</h2>
-        <ActionForm
-          action={addOwn}
-          className="card stack"
-          pending="Working on it. A script can take a minute."
-        >
+        <ActionForm action={addOwn} className="card stack" pending={working}>
           <label>
             What&apos;s the reel about?
             <SavedText name="hook" rows={2} required maxLength={1000} saved="" />
           </label>
           <div className="row">
-            <button className="button" name="next" value="write">
-              Write script
+            <button className="button" name="next" value="film">
+              Film this
             </button>
             <button className="button quiet">Save idea</button>
           </div>
@@ -79,18 +88,25 @@ export default async function IdeasPage() {
         <h2 id="saved-ideas">Saved ideas</h2>
         {saved.length ? (
           <ul className="rows card">
-            {saved.map((idea) => (
+            {saves.map(({ idea, reel }) => (
               <li key={idea.id}>
                 <span>{idea.hook}</span>
-                <ActionForm action={write} pending="Writing. This can take a minute.">
-                  <input type="hidden" name="idea" value={idea.id} />
-                  <button className="button quiet">Write script</button>
-                </ActionForm>
+                {/* Filming it again would write, and pay for, a second script. */}
+                {reel ? (
+                  <Link href={stepPath(reel.id, reel.step)}>Open reel</Link>
+                ) : (
+                  <ActionForm action={decide} pending={working}>
+                    <input type="hidden" name="idea" value={idea.id} />
+                    <button className="button quiet" name="decision" value="film">
+                      Film this
+                    </button>
+                  </ActionForm>
+                )}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="muted">Ideas you accept or type are kept here.</p>
+          <p className="muted">Ideas you save, film or type are kept here.</p>
         )}
       </section>
     </Shell>

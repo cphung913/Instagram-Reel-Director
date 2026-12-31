@@ -19,7 +19,6 @@ test("nothing typed is lost while the page is still loading", async ({ page }) =
 
 test("a take can only be chosen once the page can send it", async ({ page }) => {
   await startReel(page);
-  await page.getByRole("link", { name: "Film", exact: true }).click();
   const input = page.getByLabel("Add a take").first();
   await expect(input).toBeEnabled();
   let load = () => {};
