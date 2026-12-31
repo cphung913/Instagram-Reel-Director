@@ -58,6 +58,8 @@ const schema = z
     META_APP_SECRET: optional,
     META_LOGIN_CONFIG_ID: optional,
     ANTHROPIC_API_KEY: optional,
+    /** Set by Railway. The health check reports it, to tell which version is live. */
+    RAILWAY_GIT_COMMIT_SHA: optional,
   })
   .superRefine((env, ctx) => {
     const issue = (path: string, message: string) =>

@@ -45,14 +45,15 @@ test("someone who isn't allowed is told their account ID", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("alert")).not.toContainText("account ID");
 });
 
-test("cancelling in the pop-up is explained on the page behind it", async ({ page, isMobile }) => {
-  test.skip(isMobile, "phones have no pop-up");
+test("cancelling at Meta is explained on the page where it started", async ({ page }) => {
   await page.goto("/");
   // Meta's sign-in, as it answers when someone presses Cancel.
-  await page.context().route("**/api/auth/instagram?popup", async (route) => {
-    const response = await route.fetch({ maxRedirects: 0 });
-    const location = "/api/auth/instagram/callback?error=access_denied";
-    await route.fulfill({ response, headers: { ...response.headers(), location } });
+  await page.context().route(/\/api\/auth\/instagram(\?popup)?$/, async (route) => {
+    // Fetched for its cookie. A page that moves on, because Safari's engine can't fake a redirect.
+    await route.fetch({ maxRedirects: 0 });
+    const next = "/api/auth/instagram/callback?error=access_denied";
+    const body = `<meta http-equiv="refresh" content="0;url=${next}">`;
+    await route.fulfill({ contentType: "text/html", body });
   });
   await page.getByRole("link", { name: "Continue with Instagram" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("cancelled");

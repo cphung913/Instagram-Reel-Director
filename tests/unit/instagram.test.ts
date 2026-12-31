@@ -15,7 +15,7 @@ function answering(answers: Record<string, unknown>) {
       ? Response.json(answers[pathname])
       : new Response(`no ${init?.method}`, { status: 400 });
   });
-  return { send, instagram: liveInstagram({ ...config, fetch: send as typeof fetch }) };
+  return { send, instagram: liveInstagram({ ...config, fetch: send }) };
 }
 
 const TOKEN = "/v26.0/oauth/access_token";
@@ -112,7 +112,7 @@ test("reads reels and keeps what came through when some results are refused", as
   };
   const { reels, refused } = await liveInstagram({
     ...config,
-    fetch: send as typeof fetch,
+    fetch: send,
   }).recentReels(account, 20);
   expect(reels.map((r) => r.id)).toEqual(["1", "3"]);
   expect(reels[0]).toMatchObject({ caption: undefined, results: { views: 120, reach: 80 } });
@@ -136,7 +136,7 @@ test("a reel without a caption isn't a refusal", async () => {
       url.searchParams.has("metric") ? { data: [{ values: [{ value: 0 }] }] } : { id: "1" },
     );
   };
-  const instagram = liveInstagram({ ...config, fetch: send as typeof fetch });
+  const instagram = liveInstagram({ ...config, fetch: send });
   const { reels, refused } = await instagram.recentReels(account, 20);
   expect(reels[0]).toMatchObject({ caption: undefined, results: { views: 0 } });
   expect(refused).toEqual([]);
@@ -154,7 +154,7 @@ test("reads further pages only until it has enough", async () => {
       paging: { next: "https://next", cursors: { after: String(Number(after) + 1) } },
     });
   };
-  const { reels } = await liveInstagram({ ...config, fetch: send as typeof fetch }).recentReels(
+  const { reels } = await liveInstagram({ ...config, fetch: send }).recentReels(
     account,
     3,
   );
@@ -172,7 +172,7 @@ test("a slow Instagram is given up on, and what it did send is kept", async () =
         : init!.signal!.addEventListener("abort", () => reject(new Error("gave up"))),
     );
   };
-  const instagram = liveInstagram({ ...config, fetch: send as typeof fetch, readingMs: 50 });
+  const instagram = liveInstagram({ ...config, fetch: send, readingMs: 50 });
   const { reels, refused } = await instagram.recentReels(account, 20);
   expect(reels.map((r) => r.results)).toEqual([{}, {}]);
   expect(refused).toContain("captions");

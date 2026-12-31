@@ -10,6 +10,14 @@ A website that takes one creator from a reel idea to a finished vertical video.
 - `pnpm db:generate --name <what-changed>` writes a migration after `src/db/schema.ts` changes.
 - `pnpm format` fixes formatting.
 
+## Read first
+
+- `docs/architecture.md` before changing how parts of the app work together.
+- `docs/conventions.md` before writing code.
+- `docs/decisions.md` before undoing something that looks odd. Add an entry when you make a choice
+  like that, and update these pages in the pull request that makes them wrong.
+- Don't deploy, or run `railway` commands, until the owner says the app is done.
+
 ## Layout
 
 - `src/app` pages and routes, kept thin. `src/server` the logic, taking the database as an argument.
@@ -35,6 +43,10 @@ A website that takes one creator from a reel idea to a finished vertical video.
 
 ## Rules
 
+Lint, types and `tests/unit/project-rules.test.ts` hold the rules a check can enforce, and their
+messages say what to do instead. When a mistake happens twice, add a check there before a line here.
+Turn a rule off only on the line that needs it, with the reason.
+
 - This repository is public. No secrets, personal details or real clips in code, tests or fixtures.
 - Work on a branch and open a pull request; `main` only changes through one. Keep each pull request
   to one piece of work.
@@ -45,11 +57,10 @@ A website that takes one creator from a reel idea to a finished vertical video.
 - Instagram tokens are stored encrypted, and never logged, sent to the browser or put in an error.
   Log errors with `logError`, because database errors carry the values being saved.
 - A migration must work with the version still running, because that one serves until the new one is
-  up. Never edit a migration that is on `main`.
+  up.
 - Every change to a reel's parts goes through `changePart`, which locks the reel.
 - Uploaded files are only opened with the `upload()` arguments in `src/media/run.ts`.
 - The app never pretends. When a key is missing or a call fails, it says what is wrong. It never shows
   made-up content or quietly does something else instead.
 - Tests use no network and no real accounts.
 - Text on screen is plain and says what happened and what to do next.
-- Pin GitHub Actions to a commit, with the version in a comment.

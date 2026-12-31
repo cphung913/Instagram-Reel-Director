@@ -19,9 +19,9 @@ await boss.work<Job>(QUEUE, { pollingIntervalSeconds: 1 }, async ([job]) => {
 });
 console.log("Worker is ready");
 
-for (const signal of ["SIGTERM", "SIGINT"] as const)
-  process.once(signal, async () => {
-    // Unfinished work goes back to the queue for the next worker.
-    await boss.stop({ graceful: true, timeout: 5_000 });
-    process.exit(0);
-  });
+async function stop() {
+  // Unfinished work goes back to the queue for the next worker.
+  await boss.stop({ graceful: true, timeout: 5_000 });
+  process.exit(0);
+}
+for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => void stop());

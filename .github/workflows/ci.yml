@@ -28,6 +28,12 @@ jobs:
           pnpm db:generate --name drift
           git add --intent-to-add drizzle
           git diff --exit-code drizzle
+      - name: Check that no migration on main was changed or removed
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          git fetch --quiet --depth 1 origin main
+          git diff --exit-code --no-renames --diff-filter=MDT FETCH_HEAD -- 'drizzle/*.sql' ||
+            { echo "::error::Add a new migration instead, because this one may already have run. If you didn't touch it, bring main into this branch."; exit 1; }
       - name: Check the workflow files
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.9@sha256:a0383f60d92601e2694e24b24d37df7b6a40bed7cedbc447611c50009bf02d94 -color
 

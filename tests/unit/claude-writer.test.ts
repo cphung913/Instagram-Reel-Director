@@ -5,7 +5,7 @@ import type { CreatorContext } from "@/server/writer/types";
 
 function answering(status: number, body: object) {
   const send = vi.fn(async () => Response.json(body, { status }));
-  const client = new Anthropic({ apiKey: "test", maxRetries: 0, fetch: send as typeof fetch });
+  const client = new Anthropic({ apiKey: "test", maxRetries: 0, fetch: send });
   const sent = () =>
     JSON.parse(String((send.mock.calls as unknown as [string, RequestInit][])[0]![1].body));
   return { writer: claudeWriter(client), sent };
@@ -108,6 +108,6 @@ test("private text in a broken answer stays out of the logs", async () => {
 test("a long wait before a retry is cut short", async () => {
   const busy = async () =>
     Response.json({ type: "error" }, { status: 529, headers: { "retry-after": "30" } });
-  const client = new Anthropic({ apiKey: "test", maxRetries: 1, fetch: busy as typeof fetch });
+  const client = new Anthropic({ apiKey: "test", maxRetries: 1, fetch: busy });
   await expect(claudeWriter(client, 100).draftProfile([])).rejects.toThrow("Claude didn't answer");
 });

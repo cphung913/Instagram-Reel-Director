@@ -21,6 +21,12 @@ test("reads a live setup", () => {
   expect(env.ALLOWED_INSTAGRAM_IDS).toEqual(["12", "34"]);
 });
 
+test("names what is missing", () => {
+  expect(() => parseEnv({ ...base, RAILWAY_ENVIRONMENT_NAME: "production" })).toThrow(
+    /META_APP_ID.*\n.*META_APP_SECRET.*\n.*META_LOGIN_CONFIG_ID/,
+  );
+});
+
 test("a local copy starts without a Claude key, a deployed one doesn't", () => {
   const keyless = { ...live, ANTHROPIC_API_KEY: "" };
   expect(parseEnv(keyless).ANTHROPIC_API_KEY).toBeUndefined();
