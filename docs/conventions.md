@@ -87,9 +87,9 @@ It takes two releases:
 
 **Rename a column.** Two versions run side by side during a release, so it takes several:
 
-1. Add the new column and write both, but keep reading the old one.
-2. Once that is live, fill the new column for older rows in a migration and read it. Keep writing
-   both, because the previous version still reads the old one.
+1. Add the new column, nullable or with a default. Write both, but keep reading the old one.
+2. Once that is live, copy the old column into the new one in a migration, wherever they differ, and
+   read the new one. Keep writing both, because the previous version still reads the old one.
 3. Once that is live, remove the old column as above.
 
 **Add a kind of worker job.** Add it to `Job` in `src/server/queue.ts` and handle it in
