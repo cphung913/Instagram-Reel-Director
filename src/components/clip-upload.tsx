@@ -26,7 +26,8 @@ function send(
     request.upload.onprogress = (event) => onProgress?.(event.loaded);
     request.onload = () => {
       if (request.status < 300) return resolve();
-      const message = request.response?.error ?? "The upload didn't go through.";
+      const answer = request.response as { error?: string } | null;
+      const message = answer?.error ?? "The upload didn't go through.";
       reject(request.status < 500 ? new Error(message) : new Interrupted(message));
     };
     request.onerror = request.ontimeout = () =>

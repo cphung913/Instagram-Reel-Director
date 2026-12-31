@@ -10,7 +10,7 @@ function answering(answers: Record<string, unknown>) {
       ? Response.json(answers[pathname])
       : new Response(`no ${init?.method}`, { status: 400 });
   });
-  return { send, instagram: liveInstagram({ ...config, fetch: send as typeof fetch }) };
+  return { send, instagram: liveInstagram({ ...config, fetch: send }) };
 }
 
 const long = { "/access_token": { access_token: "long", token_type: "bearer", expires_in: 3600 } };
@@ -82,10 +82,7 @@ test("reads reels and keeps what came through when some results are refused", as
     if (metric === "reach") return Response.json({ data: [{ total_value: { value: 80 } }] });
     return new Response("refused", { status: 400 });
   };
-  const reels = await liveInstagram({ ...config, fetch: send as typeof fetch }).recentReels(
-    "t",
-    20,
-  );
+  const reels = await liveInstagram({ ...config, fetch: send }).recentReels("t", 20);
   expect(reels.map((r) => r.id)).toEqual(["1", "3"]);
   expect(reels[0]).toMatchObject({ caption: undefined, results: { views: 120, reach: 80 } });
   expect(reels[0]!.postedAt.toISOString()).toBe("2026-12-01T10:00:00.000Z");
@@ -103,7 +100,7 @@ test("reads further pages only until it has enough", async () => {
       paging: { next: "https://next", cursors: { after: String(Number(after) + 1) } },
     });
   };
-  const reels = await liveInstagram({ ...config, fetch: send as typeof fetch }).recentReels("t", 3);
+  const reels = await liveInstagram({ ...config, fetch: send }).recentReels("t", 3);
   expect(reels).toHaveLength(3);
   expect(pages).toEqual(["0", "1"]);
 });
@@ -118,6 +115,6 @@ test("a slow Instagram is given up on, and what it did send is kept", async () =
         : init!.signal!.addEventListener("abort", () => reject(new Error("gave up"))),
     );
   };
-  const instagram = liveInstagram({ ...config, fetch: send as typeof fetch, readingMs: 50 });
+  const instagram = liveInstagram({ ...config, fetch: send, readingMs: 50 });
   expect((await instagram.recentReels("t", 20)).map((r) => r.results)).toEqual([{}, {}]);
 });
