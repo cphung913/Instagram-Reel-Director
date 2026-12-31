@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, expect, test } from "vitest";
 import { connect } from "@/db/client";
 import { users } from "@/db/schema";
-import { allowedAccounts, findAllowedUser, signInAccount } from "@/server/accounts";
+import { allowedAccounts, chooseAccount, findAllowedUser, signInAccount } from "@/server/accounts";
 import { decrypt } from "@/server/crypto";
 import { testDatabaseUrl } from "../support/database";
 
@@ -45,6 +45,23 @@ test.each([[["someone-else"]], [[]]])(
     expect(await find(id)).toBeUndefined();
   },
 );
+
+test("a token that lasts until it is taken back has no end date", async () => {
+  const id = randomUUID();
+  const options = { allowed: [id], encryptionKey };
+  await signInAccount(db, account(id), options);
+  await signInAccount(db, { ...account(id), expiresAt: null }, options);
+  expect((await find(id))?.accessTokenExpiresAt).toBeNull();
+});
+
+test("of the accounts shared, only the one on the list is taken", () => {
+  const shared = [account("1"), account("2")];
+  expect(chooseAccount(shared, ["2"])).toEqual({ account: shared[1] });
+  expect(chooseAccount(shared, ["1", "2"])).toEqual({ problem: "several" });
+  expect(chooseAccount(shared, ["3"])).toEqual({ problem: "several" });
+  expect(chooseAccount([shared[0]!], ["3"])).toEqual({ problem: "private", id: "1" });
+  expect(chooseAccount([], ["1"])).toEqual({ problem: "none" });
+});
 
 test("someone taken off the list is locked out", async () => {
   const id = randomUUID();
