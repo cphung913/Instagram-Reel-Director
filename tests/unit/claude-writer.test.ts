@@ -39,6 +39,8 @@ test("sends the creator's data and returns no more ideas than asked for", async 
   expect(answer.ideas.map((idea) => idea.hook)).toEqual(["Hook 1", "Hook 2"]);
 
   const request = sent();
+  // Another model answering in its place would go unnoticed.
+  expect(request).not.toHaveProperty("fallbacks");
   expect(request.model).toBe("claude-opus-5-6");
   expect(request.output_config.format.type).toBe("json_schema");
   for (const part of ["Hates lists", "Old hook", "too long", "chess"])
@@ -53,6 +55,13 @@ test.each([
     529,
     { type: "error", error: { type: "overloaded_error" } },
     "try again in a minute",
+  ],
+  ["a wrong key", 401, { type: "error", error: { type: "authentication_error" } }, "API key"],
+  [
+    "an account without credit",
+    400,
+    { type: "error", error: { type: "invalid_request_error", message: "Credit is too low" } },
+    "(400): Credit is too low",
   ],
   ["a cut-off answer", 200, message('{"topics": "che', "max_tokens"), "couldn't be used"],
   ["an answer of the wrong shape", 200, message({ topics: 1 }), "couldn't be used"],

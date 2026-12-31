@@ -6,6 +6,7 @@ test("past reels draft a profile, and the creator corrects it", async ({ page })
   await expect(page.getByRole("heading", { name: "What are your reels about?" })).toBeVisible();
   await page.getByRole("button", { name: "Read my reels" }).click();
   await expect(page.getByText("Read 3 recent reels.")).toBeVisible();
+  await expect(page.getByText(/didn't share: reach, likes/)).toBeVisible();
   await expect(page.getByText("48,200 views")).toBeVisible();
   await expect(page.getByLabel("Topics")).toHaveValue(/desk habits/);
   await expectAccessible(page);

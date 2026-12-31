@@ -13,9 +13,9 @@ A website that takes one creator from a reel idea to a finished vertical video.
 ## Layout
 
 - `src/app` pages and routes, kept thin. `src/server` the logic, taking the database as an argument.
-- `src/server/instagram` and `src/server/writer` (Claude) are interfaces with a live and a fake
-  version. `FAKE_SERVICES=true` picks the fakes and `FAKE_SERVICES=instagram` only
-  the Instagram one. Neither can run on a deployed environment.
+- `src/server/instagram` and `src/server/writer` (Claude) call the real services, and nothing in the
+  app stands in for them. Tests have stand-ins in `tests/support`: `fake-*.ts`, and
+  `outside-world.ts`, which answers the website's network calls in browser tests.
 - `src/worker.ts` a second process that takes video jobs from a queue in Postgres
   (`src/server/queue.ts`). `src/media` holds everything that runs ffmpeg.
 - `src/server/storage` clips in a folder locally and in a bucket when deployed. All files of a user
@@ -48,6 +48,8 @@ A website that takes one creator from a reel idea to a finished vertical video.
   up. Never edit a migration that is on `main`.
 - Every change to a reel's parts goes through `changePart`, which locks the reel.
 - Uploaded files are only opened with the `upload()` arguments in `src/media/run.ts`.
+- The app never pretends. When a key is missing or a call fails, it says what is wrong. It never shows
+  made-up content or quietly does something else instead.
 - Tests use no network and no real accounts.
 - Text on screen is plain and says what happened and what to do next.
 - Pin GitHub Actions to a commit, with the version in a comment.

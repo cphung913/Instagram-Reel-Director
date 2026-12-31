@@ -25,7 +25,7 @@ export default defineConfig({
       exclude: [
         "src/app/**",
         "src/server/{session,form}.ts",
-        "src/server/*/{fake,index}.ts",
+        "src/server/*/index.ts",
         "src/db/migrate.ts",
         "src/worker.ts",
       ],

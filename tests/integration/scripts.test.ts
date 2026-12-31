@@ -13,8 +13,8 @@ import {
   rewritePart,
   savePart,
 } from "@/server/scripts";
-import { fakeWriter } from "@/server/writer/fake";
 import { testDatabaseUrl } from "../support/database";
+import { fakeWriter } from "../support/fake-writer";
 import { temporaryStorage } from "../support/media";
 import { createUser } from "../support/users";
 

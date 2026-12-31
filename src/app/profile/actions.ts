@@ -14,15 +14,20 @@ import { writer } from "@/server/writer";
 
 export async function readReels(): Promise<FormState> {
   return withUser(async (user) => {
-    const count = await importPastReels(db(), user, {
+    const { count, refused } = await importPastReels(db(), user, {
       instagram: instagram(),
-      writer: writer(),
+      // Asked for only when there is a profile to draft, so reading works without Claude.
+      get writer() {
+        return writer();
+      },
       encryptionKey: env().TOKEN_ENCRYPTION_KEY,
     });
     revalidatePath("/profile");
-    return count
-      ? `Read ${count} recent reels.`
-      : "No reels found, so please describe your account below.";
+    if (!count) return "No reels found, so please describe your account below.";
+    const missing = refused.length
+      ? ` For some of them, Instagram didn't share: ${refused.join(", ")}.`
+      : "";
+    return `Read ${count} recent reels.${missing}`;
   });
 }
 

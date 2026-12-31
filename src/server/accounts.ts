@@ -1,24 +1,15 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { users, type User } from "@/db/schema";
-import type { Env } from "@/env";
 import { encrypt } from "./crypto";
 import type { InstagramAccount } from "./instagram";
 
-/** Who may use this copy of the app. "anyone" is only for the fake sign-in. */
-export type Allowed = "anyone" | string[];
-
-export const allowedAccounts = (
-  settings: Pick<Env, "FAKE_SERVICES" | "ALLOWED_INSTAGRAM_IDS">,
-): Allowed => (settings.FAKE_SERVICES ? "anyone" : settings.ALLOWED_INSTAGRAM_IDS);
-
-export const isAllowed = (instagramId: string, allowed: Allowed) =>
-  allowed === "anyone" || allowed.includes(instagramId);
+const isAllowed = (instagramId: string, allowed: string[]) => allowed.includes(instagramId);
 
 /** One sign-in can share several accounts. Only the one that may use the app is taken. */
 export function chooseAccount(
   shared: InstagramAccount[],
-  allowed: Allowed,
+  allowed: string[],
 ): { account: InstagramAccount } | { problem: "none" | "private" | "several"; id?: string } {
   const usable = shared.filter(({ id }) => isAllowed(id, allowed));
   if (!shared[0]) return { problem: "none" };
@@ -30,7 +21,7 @@ export function chooseAccount(
 export async function signInAccount(
   db: Db,
   account: InstagramAccount,
-  options: { allowed: Allowed; encryptionKey: string },
+  options: { allowed: string[]; encryptionKey: string },
 ): Promise<string | null> {
   if (!isAllowed(account.id, options.allowed)) return null;
   const details = {
@@ -50,7 +41,7 @@ export async function signInAccount(
 export async function findAllowedUser(
   db: Db,
   userId: string,
-  allowed: Allowed,
+  allowed: string[],
 ): Promise<User | null> {
   const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
   return user && isAllowed(user.instagramId, allowed) ? user : null;
