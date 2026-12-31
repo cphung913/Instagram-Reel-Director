@@ -19,7 +19,7 @@ const env = {
   META_APP_ID: "1",
   META_APP_SECRET: "end-to-end-tests-only",
   META_LOGIN_CONFIG_ID: "2",
-  ANTHROPIC_API_KEY: "end-to-end-tests-only-key",
+  GEMINI_API_KEY: "end-to-end-tests-only-key",
   STORAGE_DIR: "test-results/storage",
 };
 

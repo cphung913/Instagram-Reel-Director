@@ -57,7 +57,9 @@ const schema = z
     META_APP_ID: optional,
     META_APP_SECRET: optional,
     META_LOGIN_CONFIG_ID: optional,
-    ANTHROPIC_API_KEY: optional,
+    GEMINI_API_KEY: optional,
+    /** Writes profiles, ideas and scripts. Each model has its own free limit. */
+    GEMINI_MODEL: optional.transform((v) => v ?? "gemini-helium"),
     /** Set by Railway. The health check reports it, to tell which version is live. */
     RAILWAY_GIT_COMMIT_SHA: optional,
   })
@@ -70,8 +72,7 @@ const schema = z
       for (const key of ["SESSION_SECRET", "TOKEN_ENCRYPTION_KEY"] as const)
         if (env[key].includes("change-me")) issue(key, "is still the example value");
       // Without these a local copy still runs, and says what is missing where it is needed.
-      if (!env.ANTHROPIC_API_KEY)
-        issue("ANTHROPIC_API_KEY", "is required on a deployed environment");
+      if (!env.GEMINI_API_KEY) issue("GEMINI_API_KEY", "is required on a deployed environment");
       for (const key of missingSignInSettings(env)) issue(key, "is required to sign in");
     }
   });

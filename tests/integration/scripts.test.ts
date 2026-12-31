@@ -191,7 +191,7 @@ test("a rewrite is kept within what a person could type, and a blank one is refu
   expect([saved!.words.length, saved!.shot.length]).toEqual([2000, 1000]);
 });
 
-test("Claude is told about the idea, not the account behind it", async () => {
+test("Gemini is told about the idea, not the account behind it", async () => {
   const { id } = await createUser(db);
   const writeScript = vi.fn(fakeWriter.writeScript);
   await createReel(db, id, await addTypedIdea(db, id, "Hook"), { ...fakeWriter, writeScript });

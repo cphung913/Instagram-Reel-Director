@@ -37,7 +37,7 @@ export default defineRailway(() => {
       META_APP_ID: preserve(),
       META_APP_SECRET: preserve(),
       META_LOGIN_CONFIG_ID: preserve(),
-      ANTHROPIC_API_KEY: preserve(),
+      GEMINI_API_KEY: preserve(),
       ALLOWED_INSTAGRAM_IDS: preserve(),
     },
   });
