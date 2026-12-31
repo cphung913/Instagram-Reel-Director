@@ -10,6 +10,14 @@ A website that takes one creator from a reel idea to a finished vertical video.
 - `pnpm db:generate --name <what-changed>` writes a migration after `src/db/schema.ts` changes.
 - `pnpm format` fixes formatting.
 
+## Read first
+
+- `docs/architecture.md` before changing how parts of the app work together.
+- `docs/conventions.md` before writing code.
+- `docs/decisions.md` before undoing something that looks odd. Add an entry when you make a choice
+  like that, and update these pages in the pull request that makes them wrong.
+- Don't deploy, or run `railway` commands, until the owner says the app is done.
+
 ## Layout
 
 - `src/app` pages and routes, kept thin. `src/server` the logic, taking the database as an argument.
