@@ -290,8 +290,7 @@ fieldset {
   z-index: 2;
   inset: auto 0 0;
   display: flex;
-  height: calc(var(--tabs) + env(safe-area-inset-bottom, 0px));
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  height: var(--tabs);
   border-top: 1px solid var(--line);
   background: var(--paper);
 }
@@ -338,7 +337,7 @@ fieldset {
   gap: 2rem;
   max-width: 58rem;
   margin: 0 auto;
-  padding: 1.75rem 1.25rem calc(var(--tabs) + 3rem + env(safe-area-inset-bottom, 0px));
+  padding: 1.75rem 1.25rem calc(var(--tabs) + 3rem);
 }
 
 html {
@@ -591,6 +590,10 @@ section.card,
   letter-spacing: -0.02em;
   text-decoration: none;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
 }
 
 /* The whole tile is the link. */

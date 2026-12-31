@@ -41,10 +41,27 @@ test("every screen fits and is accessible in dark mode", async ({ page }) => {
   await expectFits(page);
   await startReel(page);
   const reel = page.url();
+  await page.goto("/ideas");
+  await page.getByRole("button", { name: "Show five" }).click();
+  await expect(page.getByRole("button", { name: "Accept" })).toHaveCount(5);
   for (const path of ["/profile", "/ideas", "/reels", reel, `${reel}/film`, `${reel}/finish`]) {
     await page.goto(path);
     await expectFits(page);
   }
+});
+
+test("a long title keeps its beginning on its cover", async ({ page }) => {
+  await startReel(
+    page,
+    "Everything I would tell someone new about filming at home ".repeat(3).trim(),
+  );
+  await page.goto("/reels");
+  const title = page.getByRole("main").getByRole("link", { name: "Everything I would" });
+  const [top, tileTop] = await title.evaluate((link) => [
+    link.getBoundingClientRect().top,
+    link.closest("li")!.getBoundingClientRect().top,
+  ]);
+  expect(top).toBeGreaterThan(tileTop!);
 });
 
 async function expectFits(page: Page) {
