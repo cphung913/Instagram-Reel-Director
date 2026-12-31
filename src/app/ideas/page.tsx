@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ActionForm, SavedText } from "@/components/action-form";
+import { covers } from "@/components/covers";
 import { stepPath } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
@@ -28,17 +29,19 @@ export default async function IdeasPage() {
     reel: reels.find((reel) => reel.ideaId === idea.id),
   }));
 
+  const colours = covers(undecided.map((idea) => idea.id));
+
   return (
     <Shell title="Pick an idea">
       <section aria-labelledby="new-ideas" className="stack">
         <h2 id="new-ideas">New ideas</h2>
         {undecided.length > 0 && (
-          <ul className="ideas">
-            {undecided.map((idea) => (
-              <li key={idea.id} className="card stack">
+          <ul className="posters">
+            {undecided.map((idea, i) => (
+              <li key={idea.id} className={`poster ${colours[i]}`}>
                 <h3>{idea.hook}</h3>
                 <p className="muted">{idea.fit}</p>
-                <ActionForm action={decide} className="decide" pending={working}>
+                <ActionForm action={decide} pending={working}>
                   <input type="hidden" name="idea" value={idea.id} />
                   <label>
                     Why? (optional)

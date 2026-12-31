@@ -172,6 +172,12 @@ model on the owner's 16 GB Mac would share its memory with everything else and w
 
 No real answer has been judged yet. Reopen this when the app is about to be deployed.
 
+### Stacked blocks are flex columns, not grids
+
+December 31, 2026. Safari's engine lays out a grid inside a grid many times over. The script page
+nests about six, and one more column rule froze it. As flex columns, a layout takes 2 ms instead of
+about 100. Only the phone tests in CI, which use that engine, notice.
+
 ## Known gaps
 
 These were left open on purpose, or found in review and judged small:
