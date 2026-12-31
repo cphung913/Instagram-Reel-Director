@@ -25,21 +25,24 @@ const suggestionsSchema = z.object({
     .describe(
       "Two to four sentences on what this creator accepts, rejects and why. Empty if unknown",
     ),
-  ideas: z.array(
-    z.object({
-      hook: z.string().describe("The first line said to camera, under 15 words"),
-      about: z
-        .string()
-        .describe(
-          "What the reel then says and shows, in one or two sentences. Name the actual tip, story or opinion, not that there is one",
-        ),
-      fit: z
-        .string()
-        .describe(
-          "Why it suits this creator, in one sentence, naming the answer, past reel or decision it rests on",
-        ),
-    }),
-  ),
+  // Without a minimum, a model sometimes returns none.
+  ideas: z
+    .array(
+      z.object({
+        hook: z.string().describe("The first line said to camera, under 15 words"),
+        about: z
+          .string()
+          .describe(
+            "What the reel then says and shows, in one or two sentences. Name the actual tip, story or opinion, not that there is one",
+          ),
+        fit: z
+          .string()
+          .describe(
+            "Why it suits this creator, in one sentence, naming the answer, past reel or decision it rests on",
+          ),
+      }),
+    )
+    .min(1),
 });
 
 const partSchema = z.object({
@@ -146,7 +149,7 @@ export function claudeWriter(client: Anthropic, totalMs = 270_000): Writer {
         suggestionsSchema,
         `Suggest exactly ${count} new reel ideas for this creator, each clearly different from the others and from every idea already listed.
 
-Their profile is a survey they filled in. Build each idea on something specific in it: something they did, a question their audience asks, an opinion they hold. Start each of the ${count} from a different answer, and at least one from their background. An idea that anyone in their field could post is not good enough.
+Their profile is a survey they filled in. Build each idea on something specific in it: something they did, a question their audience asks and how they answer it, an opinion they hold. Start each of the ${count} from a different answer, and at least one from their background. An idea that anyone in their field could post is not good enough.
 
 For each idea, write:
 - hook: the first line they say to camera, under 15 words, in their style. It makes their audience want the answer.

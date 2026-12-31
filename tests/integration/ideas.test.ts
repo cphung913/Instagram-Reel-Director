@@ -41,6 +41,23 @@ test("ideas are asked for with the whole survey, and keep what the reel is about
   expect(saved.map((idea) => idea.about)).toContain("Sample story number 1");
 });
 
+test("no taste is claimed before the first decision", async () => {
+  const { id } = await createUser(db);
+  const guessing = {
+    ...fakeWriter,
+    suggestIdeas: async () => ({
+      tasteSummary: "Likes chess",
+      ideas: [{ hook: "Hook", about: "", fit: "" }],
+    }),
+  };
+  await suggestIdeas(db, id, guessing);
+  expect((await getProfile(db, id)).tasteSummary).toBe("");
+  const [idea] = await listIdeas(db, id, "pending");
+  await decideIdea(db, id, idea!.id, "accepted", null);
+  await suggestIdeas(db, id, guessing);
+  expect((await getProfile(db, id)).tasteSummary).toBe("Likes chess");
+});
+
 test("an edited taste summary is never overwritten", async () => {
   const { id } = await createUser(db);
   await saveProfile(db, id, answers, { shown: "", text: "Mine" });

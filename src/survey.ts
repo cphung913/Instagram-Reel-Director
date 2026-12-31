@@ -34,7 +34,7 @@ export const SURVEY: { title: string; questions: Question[] }[] = [
       {
         name: "opinions",
         label: "What do most people get wrong about it, and why do you think so?",
-        hint: "Optional. An opinion with its reason often makes a whole reel.",
+        hint: "Optional. One opinion and its reason can carry a whole reel.",
         atLeast: 0,
       },
     ],
@@ -50,8 +50,8 @@ export const SURVEY: { title: string; questions: Question[] }[] = [
       },
       {
         name: "audienceQuestions",
-        label: "What do they ask, worry about or get stuck on?",
-        hint: "Two or three things, in the words they would use.",
+        label: "What do they ask or get stuck on, and what do you tell them?",
+        hint: "Two or three questions, each with your real answer. Without the answers, ideas come back with gaps for you to fill in.",
         atLeast: SOME_DETAIL,
       },
       {

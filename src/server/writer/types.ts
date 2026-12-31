@@ -6,7 +6,7 @@ export type ProfileText = {
   /** What they have done themselves, which is all an idea may claim about them. */
   background: string;
   audience: string;
-  /** What that audience asks or gets wrong. */
+  /** What that audience asks, and what the creator tells them. */
   audienceQuestions: string;
   style: string;
   opinions: string;

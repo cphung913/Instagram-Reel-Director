@@ -63,7 +63,8 @@ async function suggest(db: Db, userId: string, writer: Writer) {
       "Film, save or reject some of these first, so the next ideas can learn from it.",
     );
   const { ideas: suggested, ...answer } = await writer.suggestIdeas(context, BATCH);
-  const tasteSummary = answer.tasteSummary.trim();
+  // With nothing decided there is no taste yet, only the model repeating the survey.
+  const tasteSummary = context.decidedIdeas.length ? answer.tasteSummary.trim() : "";
   if (!suggested.length) throw new UserError("No new ideas came back. Please try again.");
 
   await db.transaction(async (tx) => {

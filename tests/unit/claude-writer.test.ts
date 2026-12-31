@@ -49,9 +49,10 @@ test("sends the creator's data and returns no more ideas than asked for", async 
 });
 
 test("a creator without reels or decisions isn't told to lean on them", async () => {
-  const empty = message({ tasteSummary: "", ideas: [] });
+  const ideas = [{ hook: "Hook", about: "Story", fit: "Fits" }];
+  const one = message({ tasteSummary: "", ideas });
   const prompt = async (context: CreatorContext) => {
-    const { writer, sent } = answering(200, empty);
+    const { writer, sent } = answering(200, one);
     await writer.suggestIdeas(context, 5);
     return sent().messages[0].content as string;
   };
