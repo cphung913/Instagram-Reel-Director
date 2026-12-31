@@ -19,12 +19,10 @@ pnpm dev
 
 Run `pnpm worker` in a second terminal. It checks and converts the clips you upload.
 
-The example settings use a stand-in for Instagram, so "Continue with Instagram" signs straight in.
-Claude has no stand-in: ideas and scripts need `ANTHROPIC_API_KEY` in `.env` and cost money. Without
-it, the app says what is missing instead of making something up. While you use the stand-in sign-in
-with a key, start the website with `pnpm dev -H localhost`, so nobody else on your network can sign
-in and spend money on it.
-To sign in with a real Instagram account, follow [docs/instagram.md](docs/instagram.md).
+Nothing in the app is faked. Signing in needs a Meta app, which [docs/instagram.md](docs/instagram.md)
+sets up, and ideas and scripts need `ANTHROPIC_API_KEY` in `.env` and cost money. While a setting is
+missing the app still runs, and says which one where it is needed. The first sign-in is turned away with
+the account ID to put in `ALLOWED_INSTAGRAM_IDS`.
 Integration tests use a second database: `docker compose exec postgres createdb -U reel reel_test`.
 
 `pnpm check` runs the fast checks, `pnpm test:fail-first` tries new unit tests on the old code, and

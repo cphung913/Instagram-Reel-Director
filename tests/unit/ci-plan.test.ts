@@ -62,6 +62,7 @@ test("a label adds tests and never takes any away", () => {
 test("a changed browser test runs, and a deleted one asks for nothing", () => {
   expect(plan(["tests/e2e/film.spec.ts"], tests).tags).toEqual(["film"]);
   expect(plan(["tests/e2e/gone.spec.ts"], tests).tags).toEqual([]);
+  expect(plan(["tests/e2e/accounts.ts"], tests)).toMatchObject({ tags: allTags, image: false });
 });
 
 test("a tag doesn't match a longer one", () => {

@@ -1,8 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signIn } from "./support";
+import { answerFromMeta, signIn } from "./support";
 
 test("sign in with Instagram, then sign out", { tag: "@sign-in" }, async ({ page, isMobile }) => {
   await page.goto("/");
+  // Stands in for Meta's own page, which sends people back once they have signed in.
+  await page.context().route(/\/api\/auth\/instagram(\?popup)?$/, async (route) => {
+    const response = await route.fetch({ maxRedirects: 0 });
+    const next = answerFromMeta(response.headers().location!).replaceAll("&", "&amp;");
+    const body = `<title>Meta</title><meta http-equiv="refresh" content="0;url=${next}">`;
+    await route.fulfill({ contentType: "text/html", body });
+  });
   const windows: Page[] = [];
   page.on("popup", (popup) => windows.push(popup));
   await page.getByRole("link", { name: "Continue with Instagram" }).click();

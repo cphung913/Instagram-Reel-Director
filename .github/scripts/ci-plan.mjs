@@ -57,7 +57,7 @@ const rules = [
     /^tests\/smoke\/|^(playwright\.smoke\.config\.ts|Dockerfile|\.dockerignore)$/,
     { ...code, image: true },
   ],
-  [/^playwright\.config\.ts$|^tests\/e2e\/support/, { ...code, tags: "all" }],
+  [/^playwright\.config\.ts$|^tests\/e2e\/(?!.*\.spec\.ts$)/, { ...code, tags: "all" }],
   // What only the real image shows: settings, starting the worker, migrating, the health check.
   [
     /^src\/(env|worker|db\/migrate)\.ts$|^src\/app\/api\/health\//,

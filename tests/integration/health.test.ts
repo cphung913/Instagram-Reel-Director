@@ -6,7 +6,6 @@ const settings = {
   APP_URL: "http://localhost:3000",
   SESSION_SECRET: "s".repeat(32),
   TOKEN_ENCRYPTION_KEY: "k".repeat(32),
-  FAKE_SERVICES: "true",
 };
 
 // Settings and the connection are kept once made, so each check starts afresh.
