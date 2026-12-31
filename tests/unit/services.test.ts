@@ -10,10 +10,10 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 test.each(["true", "instagram"])(
-  "with FAKE_SERVICES=%s and no key, Claude's work fails and names the key",
+  "with FAKE_SERVICES=%s and no key, Gemini's work fails and names the key",
   async (setting) => {
     vi.stubEnv("FAKE_SERVICES", setting);
-    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("GEMINI_API_KEY", "");
     const { writer } = await import("@/server/writer");
     const { userMessage } = await import("@/server/errors");
     let shown = "";
@@ -22,6 +22,6 @@ test.each(["true", "instagram"])(
     } catch (error) {
       shown = userMessage(error);
     }
-    expect(shown).toContain("ANTHROPIC_API_KEY");
+    expect(shown).toContain("GEMINI_API_KEY");
   },
 );

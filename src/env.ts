@@ -19,6 +19,9 @@ const shared = {
   ACCESS_KEY_ID: optional,
   SECRET_ACCESS_KEY: optional,
   RAILWAY_ENVIRONMENT_NAME: optional,
+  GEMINI_API_KEY: optional,
+  /** Watches takes. A smaller model with a larger free limit, because every take counts. */
+  GEMINI_CRITIQUE_MODEL: optional.transform((v) => v ?? "gemini-3.5-flash-lite"),
 };
 
 function checkBucket(env: Partial<Record<keyof typeof shared, string>>, issue: Issue) {
@@ -29,19 +32,25 @@ function checkBucket(env: Partial<Record<keyof typeof shared, string>>, issue: I
     issue("BUCKET", "is required on Railway, where local files are lost on each deploy");
 }
 
+/** Without a key a local copy still runs, and says so where Gemini is needed. */
+function checkGemini(env: Partial<Record<keyof typeof shared, string>>, issue: Issue) {
+  if (env.RAILWAY_ENVIRONMENT_NAME && !env.GEMINI_API_KEY)
+    issue("GEMINI_API_KEY", "is required on a deployed environment");
+}
+
 /** The worker opens files from outside, so it is never given the app's other secrets. */
-const workerSchema = z
-  .object(shared)
-  .superRefine((env, ctx) =>
-    checkBucket(env, (path, message) => ctx.addIssue({ code: "custom", path: [path], message })),
-  );
+const workerSchema = z.object(shared).superRefine((env, ctx) => {
+  const issue: Issue = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  checkBucket(env, issue);
+  checkGemini(env, issue);
+});
 
 const schema = z
   .object({
     ...shared,
     APP_URL: z.url().transform((v) => v.replace(/\/$/, "")),
     SESSION_SECRET: z.string().min(32),
-    /** Swaps Instagram for a stand-in. Nothing stands in for Claude. */
+    /** Swaps Instagram for a stand-in. Nothing stands in for Gemini. */
     FAKE_SERVICES: optional.transform((v) => v === "true" || v === "instagram"),
     TOKEN_ENCRYPTION_KEY: z.string().min(32),
     ALLOWED_INSTAGRAM_IDS: optional.transform((v) =>
@@ -52,7 +61,8 @@ const schema = z
     ),
     INSTAGRAM_APP_ID: optional,
     INSTAGRAM_APP_SECRET: optional,
-    ANTHROPIC_API_KEY: optional,
+    /** Writes profiles, ideas and scripts. Each model has its own free limit. */
+    GEMINI_MODEL: optional.transform((v) => v ?? "gemini-helium"),
     /** Set by Railway. The health check reports it, to tell which version is live. */
     RAILWAY_GIT_COMMIT_SHA: optional,
   })
@@ -60,13 +70,11 @@ const schema = z
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
     if (!env.FAKE_SERVICES) checkBucket(env, issue);
+    checkGemini(env, issue);
     if (env.RAILWAY_ENVIRONMENT_NAME) {
       if (!env.APP_URL.startsWith("https://")) issue("APP_URL", "must start with https://");
       for (const key of ["SESSION_SECRET", "TOKEN_ENCRYPTION_KEY"] as const)
         if (env[key].includes("change-me")) issue(key, "is still the example value");
-      // Without it a local copy still runs, and says so where Claude is needed.
-      if (!env.ANTHROPIC_API_KEY)
-        issue("ANTHROPIC_API_KEY", "is required on a deployed environment");
     }
     if (env.FAKE_SERVICES) {
       // Fake sign-in lets anyone in, so it must never reach a deployed app.

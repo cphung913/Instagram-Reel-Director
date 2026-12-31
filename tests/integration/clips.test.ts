@@ -66,11 +66,7 @@ async function start() {
     return id;
   };
   const process = async (id: string, files: Storage = storage, critic: Critic = fakeCritic) =>
-    processClip(
-      db,
-      { storage: files, critic },
-      { clipId: id, folder: (await clip(id)).folder },
-    );
+    processClip(db, { storage: files, critic }, { clipId: id, folder: (await clip(id)).folder });
   const clip = async (id: string) => (await getClip(db, userId, id))!;
   return { userId, reelId, storage, queue, parts, part, add, film, process, clip };
 }
@@ -391,10 +387,7 @@ test("a critique that fails says why, leaves the take usable and can be asked fo
 test("a take from before the AI could watch is only watched when asked", async () => {
   const { userId, queue, film, process, clip } = await start();
   const id = await film();
-  await db
-    .update(clips)
-    .set({ critiqueStatus: null, critique: null })
-    .where(eq(clips.id, id));
+  await db.update(clips).set({ critiqueStatus: null, critique: null }).where(eq(clips.id, id));
   await process(id);
   expect((await clip(id)).critique).toBeNull();
   await askForCritique(db, queue, userId, id);

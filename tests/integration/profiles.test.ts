@@ -30,7 +30,7 @@ test("reading reels stores them once and drafts a profile", async () => {
   const user = await createUser(db);
   const draftProfile = vi.fn(fakeWriter.draftProfile);
   await importPastReels(db, user, { ...services, writer: { ...fakeWriter, draftProfile } });
-  // Nothing that identifies the account or the post goes to Claude.
+  // Nothing that identifies the account or the post goes to Gemini.
   const [sent] = draftProfile.mock.calls[0]!;
   expect(Object.keys(sent[0]!)).toEqual(["caption", "postedAt", "results"]);
   expect(await importPastReels(db, user, services)).toBe(3);

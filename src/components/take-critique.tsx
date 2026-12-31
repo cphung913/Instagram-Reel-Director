@@ -23,13 +23,13 @@ const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 /** What the AI made of a take, with what matters most first. */
-export function TakeCritique({ critique }: { critique: Critique }) {
+export function TakeCritique({ critique, number }: { critique: Critique; number: number }) {
   const notes = [...critique.notes].sort(
     (a, b) => ORDER.indexOf(a.verdict) - ORDER.indexOf(b.verdict),
   );
   const again = notes.some((note) => note.verdict === "redo");
   return (
-    <section className="critique" aria-label="AI feedback">
+    <section className="critique" aria-label={`AI feedback on take ${number}`}>
       <div className="row">
         <h4>AI feedback</h4>
         <span className={again ? "badge again" : "badge good"}>

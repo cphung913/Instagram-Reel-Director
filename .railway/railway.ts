@@ -36,7 +36,7 @@ export default defineRailway(() => {
       TOKEN_ENCRYPTION_KEY: preserve(),
       INSTAGRAM_APP_ID: preserve(),
       INSTAGRAM_APP_SECRET: preserve(),
-      ANTHROPIC_API_KEY: preserve(),
+      GEMINI_API_KEY: preserve(),
       ALLOWED_INSTAGRAM_IDS: preserve(),
     },
   });
@@ -52,6 +52,7 @@ export default defineRailway(() => {
     env: {
       ...files,
       DATABASE_URL: database.env.DATABASE_URL,
+      GEMINI_API_KEY: "${{web.GEMINI_API_KEY}}",
     },
   });
 

@@ -20,10 +20,16 @@ pnpm dev
 Run `pnpm worker` in a second terminal. It checks and converts the clips you upload.
 
 The example settings use a stand-in for Instagram, so "Continue with Instagram" signs straight in.
-Claude has no stand-in: ideas and scripts need `ANTHROPIC_API_KEY` in `.env` and cost money. Without
-it, the app says what is missing instead of making something up. While you use the stand-in sign-in
-with a key, start the website with `pnpm dev -H localhost`, so nobody else on your network can sign
-in and spend money on it.
+Gemini has no stand-in: ideas and scripts need `GEMINI_API_KEY` in `.env`. Without it, the app says
+what is missing instead of making something up. While you use the stand-in sign-in with a key, start
+the website with `pnpm dev -H localhost`, so nobody else on your network can sign in and use it up.
+
+To get a free key, sign in at [Google AI Studio](https://aistudio.google.com/api-keys), choose
+"Create API key" and leave billing off. On the free tier Google may use what the app sends to improve
+its products, and people there may read it
+([terms](https://ai.google.dev/gemini-api/terms)). Your limits are shown
+[here](https://aistudio.google.com/rate-limit).
+
 Integration tests use a second database: `docker compose exec postgres createdb -U reel reel_test`.
 
 `pnpm check` runs the fast checks and `pnpm test:e2e` the browser tests.

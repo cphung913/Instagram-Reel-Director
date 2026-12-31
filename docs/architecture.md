@@ -9,7 +9,7 @@ flowchart LR
   web --> db[(Postgres)]
   web --> files[(Clips and videos)]
   web --> instagram[Instagram]
-  web --> claude[Claude]
+  web --> gemini[Gemini]
   db -- jobs --> worker[Worker with ffmpeg]
   worker --> db
   worker --> files
@@ -24,9 +24,9 @@ Postgres, and the worker takes it from there.
 | Step    | What happens                                                                           | Code                                                   |
 | ------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | Sign in | Instagram confirms the account, and the allowed list decides whether it may come in    | `src/app/api/auth/instagram`, `src/server/accounts.ts` |
-| Profile | Claude drafts topics, audience and style from recent reels, and the user corrects them | `src/server/profiles.ts`                               |
-| Ideas   | Claude suggests five ideas, and the user accepts or rejects each one                   | `src/server/ideas.ts`                                  |
-| Script  | Claude writes a script in parts, and the user edits, moves or rewrites them            | `src/server/scripts.ts`                                |
+| Profile | Gemini drafts topics, audience and style from recent reels, and the user corrects them | `src/server/profiles.ts`                               |
+| Ideas   | Gemini suggests five ideas, and the user accepts or rejects each one                   | `src/server/ideas.ts`                                  |
+| Script  | Gemini writes a script in parts, and the user edits, moves or rewrites them            | `src/server/scripts.ts`                                |
 | Film    | The browser uploads takes, and the worker checks and converts them                     | `src/server/clips.ts`, `src/media`                     |
 | Finish  | The worker joins the chosen takes into one MP4                                         | `src/server/exports.ts`, `src/media/build.ts`          |
 
@@ -46,10 +46,10 @@ it can't disagree with them.
 Lint keeps pages, React and Next.js out of the code that the worker shares, and server code out of
 what the browser gets.
 
-Instagram, Claude and storage each sit behind an interface with two versions. Instagram and Claude
-have a live and a fake one. `FAKE_SERVICES=true` picks both fakes, `FAKE_SERVICES=instagram` fakes
-only Instagram, and leaving it empty picks the live ones. Storage has a bucket and a local folder,
-and `BUCKET` picks.
+Instagram and storage each sit behind an interface with two versions. Instagram has a live and a fake
+one, and `FAKE_SERVICES` picks the fake one. Storage has a bucket and a local folder, and `BUCKET`
+picks. Gemini is always the real one. `src/server/gemini.ts` makes every call to it and turns each
+failure into a message that says what to do. `src/server/writer` holds the prompts for text.
 
 ## What happens to a take
 
@@ -70,16 +70,16 @@ been `processing` for an hour counts as stuck, and the page offers a retry.
 
 ## What is saved
 
-| Table           | Holds                                                               |
-| --------------- | ------------------------------------------------------------------- |
-| `users`         | The Instagram account and its encrypted access token                |
-| `profiles`      | Topics, audience, style and the taste summary                       |
-| `past_reels`    | Captions and results of the 20 most recent reels at each read       |
-| `ideas`         | Every idea, whether it was accepted, and why                        |
-| `reels`,`parts` | The script, and the chosen take of each part                        |
-| `script_edits`  | Each part before and after every edit or rewrite, for later scripts |
+| Table           | Holds                                                                        |
+| --------------- | ---------------------------------------------------------------------------- |
+| `users`         | The Instagram account and its encrypted access token                         |
+| `profiles`      | Topics, audience, style and the taste summary                                |
+| `past_reels`    | Captions and results of the 20 most recent reels at each read                |
+| `ideas`         | Every idea, whether it was accepted, and why                                 |
+| `reels`,`parts` | The script, and the chosen take of each part                                 |
+| `script_edits`  | Each part before and after every edit or rewrite, for later scripts          |
 | `clips`         | Takes, what the checks and the AI found, and the script they were filmed for |
-| `reel_exports`  | Finished videos and the takes they are made of                      |
+| `reel_exports`  | Finished videos and the takes they are made of                               |
 
 Every row belongs to a user, directly or through its reel. Files sit under
 `users/<user>/<reel>/<part>/<clip>`, and finished videos under `users/<user>/<reel>/finished`.

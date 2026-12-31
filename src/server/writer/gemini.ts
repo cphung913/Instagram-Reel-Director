@@ -1,11 +1,6 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { UserError } from "@/server/errors";
-import { logError } from "@/server/log";
+import { askGemini, data, type Gemini } from "@/server/gemini";
 import type { CreatorContext, Writer } from "./types";
-
-const MODEL = "claude-opus-5-6";
 
 const SYSTEM = `You help one creator plan Instagram reels in which they talk to camera, filmed alone on a phone.
 
@@ -47,73 +42,9 @@ const scriptSchema = z.object({
   parts: z.array(partSchema),
 });
 
-/** `<` is written as an escape, so nothing inside can close the block early. */
-const data = (value: unknown) =>
-  `<data>\n${JSON.stringify(value, null, 1).replaceAll("<", "\\u003c")}\n</data>`;
-
-/** JSON.parse quotes the text it can't read in its error, which would put it in the logs. */
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error("Not JSON");
-  }
-}
-
-/** Says what to fix, because trying again won't help. */
-function refusal(error: InstanceType<typeof Anthropic.APIError>): string {
-  if (error instanceof Anthropic.AuthenticationError)
-    return "Claude didn't accept the API key. Correct ANTHROPIC_API_KEY and restart the app.";
-  const answer = z.object({ error: z.object({ message: z.string() }) }).safeParse(error.error);
-  const reason = answer.success ? answer.data.error.message : "No reason was given.";
-  return `Claude turned the request down (${error.status}): ${reason}`;
-}
-
-/** `totalMs` includes a retry and however long Claude asks to wait before it. */
-export function claudeWriter(client: Anthropic, totalMs = 270_000): Writer {
-  async function ask<Schema extends z.ZodType>(
-    schema: Schema,
-    prompt: string,
-  ): Promise<z.output<Schema>> {
-    let message;
-    try {
-      message = await client.beta.messages.create(
-        {
-          model: MODEL,
-          max_tokens: 16_000,
-          system: SYSTEM,
-          messages: [{ role: "user", content: prompt }],
-          output_config: { effort: "medium", format: betaZodOutputFormat(schema) },
-        },
-        { signal: AbortSignal.timeout(totalMs) },
-      );
-    } catch (error) {
-      if (error instanceof Anthropic.RateLimitError)
-        throw new UserError("Claude is busy or the spending limit is reached. Try again later.");
-      if (
-        error instanceof Anthropic.APIUserAbortError ||
-        error instanceof Anthropic.APIConnectionError ||
-        error instanceof Anthropic.InternalServerError
-      )
-        throw new UserError("Claude didn't answer. Please try again in a minute.");
-      if (error instanceof Anthropic.APIError) {
-        logError("Claude refused a request", error);
-        throw new UserError(refusal(error));
-      }
-      throw error;
-    }
-    if (message.stop_reason === "refusal")
-      throw new UserError("Claude declined to write about this. Try wording it differently.");
-    // Read only now, because an answer that stopped early is often half a JSON object.
-    try {
-      if (message.stop_reason !== "end_turn") throw new Error(`Stopped: ${message.stop_reason}`);
-      const text = message.content.map((block) => (block.type === "text" ? block.text : ""));
-      return schema.parse(parseJson(text.join("")));
-    } catch (error) {
-      logError("Unusable answer from Claude", error);
-      throw new UserError("Claude's answer couldn't be used. Please try again.");
-    }
-  }
+export function geminiWriter(gemini: Gemini): Writer {
+  const ask = <Schema extends z.ZodType>(schema: Schema, prompt: string) =>
+    askGemini(gemini, { system: SYSTEM, parts: [{ text: prompt }], schema });
 
   return {
     draftProfile: (pastReels) =>

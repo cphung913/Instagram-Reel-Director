@@ -9,10 +9,17 @@ test("takes are checked, chosen, and noticed when the script changes", async ({ 
 
   // The first piece is lost on the way and sent again.
   await page.route("**/clips/*?piece=0", (route) => route.abort(), { times: 1 });
-  await part.getByLabel("Add a take").setInputFiles(await makeClip());
+  await part.getByLabel("Add a take").setInputFiles(await makeClip({ seconds: 2 }));
   await expect(part.getByText("Basic checks passed")).toBeVisible({ timeout: 20_000 });
   await expect(part.getByText("In the reel")).toBeVisible();
   await expect(page.getByText("1 of 3 parts have a take to use.")).toBeVisible();
+  const feedback = part.getByRole("region", { name: "AI feedback on take 1" });
+  await expect(feedback.getByText("Worth another take")).toBeVisible({ timeout: 20_000 });
+  await expect(feedback.getByRole("listitem").first()).toContainText(
+    "Hook: Film again (at 0:01)You look for the button before you speak.Try this: Start on your first word.",
+  );
+  // The AI's verdict is advice, so the take stays in the reel.
+  await expect(part.getByText("In the reel")).toBeVisible();
 
   await part.getByLabel("Add another take").setInputFiles(await makeClip({ sound: null }));
   await expect(part.getByText("Try again")).toBeVisible({ timeout: 20_000 });
@@ -64,4 +71,18 @@ test("a file that isn't a video says so and offers another check", async ({ page
     .setInputFiles({ name: "note.mp4", mimeType: "video/mp4", buffer: Buffer.from("hello") });
   await expect(page.getByText("couldn't be read as a video")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Check it again" })).toBeVisible();
+});
+
+test("a take that AI couldn't watch says why, stays usable and offers another try", async ({
+  page,
+}) => {
+  await startReel(page);
+  // The network stand-in turns down the part without words.
+  const part = page.getByRole("main").locator("ol > li").nth(2);
+  await part.getByLabel("Add a take").setInputFiles(await makeClip());
+  await expect(part.getByText("Gemini didn't answer.")).toBeVisible({ timeout: 20_000 });
+  await expect(part.getByText("In the reel")).toBeVisible();
+  await part.getByRole("button", { name: "Get AI feedback" }).click();
+  await expect(part.getByText("AI is watching this take.")).toBeVisible();
+  await expect(part.getByText("Gemini didn't answer.")).toBeVisible({ timeout: 20_000 });
 });

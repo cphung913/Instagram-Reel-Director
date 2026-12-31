@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { shrink } from "@/media/shrink";
-import type { Area, Critic, TakeToWatch } from "./types";
+import { askGemini, data, type Gemini } from "@/server/gemini";
+import type { Area, Critic, Note, TakeToWatch } from "./types";
 
 /** Google takes requests up to 20 MB, and sending a video as text makes it a third larger. */
 const MAX_BYTES = 14_000_000;
@@ -39,9 +40,7 @@ const noteSchema = z.object({
   seen: z.string().describe("What you noticed in this take, in one sentence"),
   verdict: z.enum(VERDICTS),
   at: z.number().nullable().describe("Second of the take where it shows best. Null if throughout"),
-  fix: z
-    .string()
-    .describe("What to do differently, in one sentence. Empty for good and unclear"),
+  fix: z.string().describe("What to do differently, in one sentence. Empty for good and unclear"),
 });
 
 /** Nobody speaks in a part without words, so there is no delivery to judge. */
@@ -61,6 +60,46 @@ function answerSchema(areas: Area[]) {
     notes: z.object(notes),
     summary: z
       .string()
-      .describe("One or two sentences to the creator: what works, and what to change first if anything"),
+      .describe(
+        "One or two sentences to the creator: what works, and what to change first if anything",
+      ),
   });
 }
+
+export const geminiCritic = (gemini: Gemini): Critic => ({
+  async watch(take) {
+    const work = await mkdtemp(path.join(tmpdir(), "watch-"));
+    try {
+      const small = path.join(work, "small.mp4");
+      await shrink(take.file, small, take.seconds, MAX_BYTES);
+      const video = await readFile(small, "base64");
+      const { words, shot, framing, targetSeconds, opensReel } = take;
+      const script = { words, shot, framing, targetSeconds, opensReel };
+      const answer = await askGemini(gemini, {
+        system: SYSTEM,
+        parts: [
+          { inlineData: { mimeType: "video/mp4", data: video } },
+          {
+            text: `Watch and listen to this take. It lasts ${take.seconds.toFixed(1)} seconds. This is what the script asks for in this part.\n\n${data(script)}`,
+          },
+        ],
+        schema: answerSchema(areasFor(take)),
+        ifDeclined: "Gemini declined to give feedback on this take.",
+      });
+      return {
+        summary: answer.summary,
+        heard: answer.heard,
+        notes: (Object.entries(answer.notes) as [Area, Omit<Note, "area">][]).map(
+          ([area, note]) => ({
+            area,
+            ...note,
+            // A moment outside the take is a mistake, and there is nothing to show for it.
+            at: note.at !== null && note.at >= 0 && note.at <= take.seconds ? note.at : null,
+          }),
+        ),
+      };
+    } finally {
+      await rm(work, { recursive: true, force: true });
+    }
+  },
+});

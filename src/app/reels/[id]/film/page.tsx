@@ -145,7 +145,7 @@ function Take({ clip, part, number }: { clip: Clip; part: Part; number: number }
             <p className="muted">AI is watching this take. You can use it or film on meanwhile.</p>
           )}
           {clip.critiqueStatus === "ready" && clip.critique && (
-            <TakeCritique critique={clip.critique} />
+            <TakeCritique critique={clip.critique} number={number} />
           )}
           {canAskForCritique(clip) && (
             <>
