@@ -5,7 +5,12 @@ import { answered, stubGemini } from "../support/gemini";
 
 const schema = z.object({ topics: z.string().describe("A short list") });
 const question = { system: "Be brief", parts: [{ text: "Hello" }], schema };
-const ask = () => askGemini({ client: geminiClient("test-key"), model: "gemini-test" }, question);
+const gemini = {
+  client: geminiClient("test-key"),
+  model: "gemini-test",
+  setting: "GEMINI_MODEL",
+} as const;
+const ask = () => askGemini(gemini, question);
 
 let log: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -108,6 +113,7 @@ test("an overloaded Gemini is asked once more, then reported", async () => {
   expect(send).toHaveBeenCalledTimes(2);
 });
 
+// Passes before: only how it gets its client changed.
 test("no connection and no answer in time are reported", async () => {
   vi.stubGlobal("fetch", () => Promise.reject(new TypeError("fetch failed")));
   await expect(ask()).rejects.toThrow("Gemini didn't answer");
@@ -119,7 +125,6 @@ test("no connection and no answer in time are reported", async () => {
         signal!.addEventListener("abort", () => reject(signal!.reason as Error)),
       ),
   );
-  const gemini = { client: geminiClient("test-key"), model: "gemini-test" };
   await expect(askGemini(gemini, question, 50)).rejects.toThrow("Gemini didn't answer");
 });
 

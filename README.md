@@ -17,7 +17,8 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Run `pnpm worker` in a second terminal. It checks and converts the clips you upload.
+Run `pnpm worker` in a second terminal. It checks and converts the clips you
+upload, and has Gemini watch them. Restart it after changing `.env`.
 
 Nothing in the app is faked. Signing in needs a Meta app, which [docs/instagram.md](docs/instagram.md)
 sets up, and ideas and scripts need `GEMINI_API_KEY` in `.env`. While a setting is missing the app

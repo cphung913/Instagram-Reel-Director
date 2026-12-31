@@ -13,6 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { Problem } from "@/media/checks";
+import type { Critique } from "@/server/critic/types";
 import type { ReelResults } from "@/server/instagram/types";
 import type { PartText } from "@/server/writer/types";
 
@@ -166,6 +167,11 @@ export const clips = pgTable(
     problems: jsonb("problems").$type<Problem[]>().notNull().default([]),
     tips: jsonb("tips").$type<string[]>().notNull().default([]),
     seconds: real("seconds"),
+    /** What the AI is doing with this take. Null for takes from before it could watch any. */
+    critiqueStatus: clipStatus("critique_status"),
+    critique: jsonb("critique").$type<Critique>(),
+    /** Shown to the user when the critique's status is failed. */
+    critiqueError: text("critique_error"),
     /** The script when this take was uploaded, to notice later changes. */
     words: text("words").notNull(),
     shot: text("shot").notNull(),

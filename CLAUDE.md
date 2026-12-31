@@ -23,9 +23,9 @@ A website that takes one creator from a reel idea to a finished vertical video.
 
 - `src/app` pages and routes, kept thin. `src/server` the logic, taking the database as an argument.
 - `src/server/instagram` and `src/server/gemini.ts` call the real services, and nothing in the app
-  stands in for them. `src/server/writer` holds the prompts for Gemini. Tests have stand-ins in
-  `tests/support`: `fake-*.ts`, `gemini.ts`, and `outside-world.ts`, which answers the website's
-  network calls in browser tests.
+  stands in for them. `src/server/writer` holds the prompts for text, and `src/server/critic` the
+  ones for watching takes. Tests have stand-ins in `tests/support`: `fake-*.ts`, `gemini.ts`, and
+  `outside-world.ts`, which answers network calls in browser tests.
 - `src/worker.ts` a second process that takes video jobs from a queue in Postgres
   (`src/server/queue.ts`). `src/media` holds everything that runs ffmpeg.
 - `src/server/storage` clips in a folder locally and in a bucket when deployed. All files of a user

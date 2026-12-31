@@ -1,5 +1,5 @@
 {
-  "id": "20140e1d-1a28-4638-8263-3bbfb9c2f1bd",
+  "id": "ebf70a8f-32ef-4d43-b258-be53497dcf83",
   "prevId": "1c9081ed-1959-4aa1-b01c-88a10d31c33e",
   "version": "7",
   "dialect": "postgresql",
@@ -64,6 +64,25 @@
         "seconds": {
           "name": "seconds",
           "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "critique_status": {
+          "name": "critique_status",
+          "type": "clip_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "critique": {
+          "name": "critique",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "critique_error": {
+          "name": "critique_error",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -154,13 +173,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "about": {
-          "name": "about",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
         },
         "fit": {
           "name": "fit",
@@ -463,13 +475,6 @@
           "notNull": true,
           "default": "''"
         },
-        "background": {
-          "name": "background",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
         "audience": {
           "name": "audience",
           "type": "text",
@@ -477,43 +482,8 @@
           "notNull": true,
           "default": "''"
         },
-        "audience_questions": {
-          "name": "audience_questions",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
         "style": {
           "name": "style",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "opinions": {
-          "name": "opinions",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "goal": {
-          "name": "goal",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "filming": {
-          "name": "filming",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "avoid": {
-          "name": "avoid",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

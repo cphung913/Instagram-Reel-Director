@@ -7,7 +7,7 @@ const ci = Boolean(process.env.CI);
 // For machines with their own Chromium instead of Playwright's download.
 const launchOptions = { executablePath: process.env.CHROMIUM_PATH };
 
-/** Answers the website's calls to other companies. Only loaded here, never by the app. */
+/** Answers calls to other companies. Only loaded here, never by the app. */
 const outsideWorld = "NODE_OPTIONS='--import ./tests/support/outside-world.ts'";
 
 const env = {
@@ -46,6 +46,6 @@ export default defineConfig({
       timeout: 180_000,
       env,
     },
-    { command: "pnpm worker", wait: { stdout: /Worker is ready/ }, env },
+    { command: `${outsideWorld} pnpm worker`, wait: { stdout: /Worker is ready/ }, env },
   ],
 });

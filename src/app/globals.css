@@ -822,6 +822,24 @@ summary {
   list-style: disc;
 }
 
+.critique,
+.critique ul,
+.critique li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.critique ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.critique li {
+  gap: 0.25rem;
+}
+
 video {
   width: min(100%, 17rem);
   aspect-ratio: 9 / 16;

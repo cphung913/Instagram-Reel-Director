@@ -65,10 +65,12 @@ test("a deployed app needs https and its own secrets", () => {
     expect(() => parseEnv({ ...deployed, [key]: example })).toThrow(`${key} is still the example`);
 });
 
-test("the worker needs only its files and database", () => {
+test("the worker needs only its files, its database and, once deployed, Gemini", () => {
   const { DATABASE_URL } = base;
   expect(parseWorkerEnv({ DATABASE_URL }).STORAGE_DIR).toBe(".data/storage");
   const deployed = { DATABASE_URL, RAILWAY_ENVIRONMENT_NAME: "production" };
-  expect(() => parseWorkerEnv(deployed)).toThrow("BUCKET is required on Railway");
+  expect(() => parseWorkerEnv(deployed)).toThrow(
+    /BUCKET is required on Railway.*\n.*GEMINI_API_KEY/,
+  );
   expect(parseWorkerEnv({ ...live, DATABASE_URL })).not.toHaveProperty("SESSION_SECRET");
 });

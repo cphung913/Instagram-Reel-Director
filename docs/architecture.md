@@ -13,6 +13,7 @@ flowchart LR
   db -- jobs --> worker[Worker with ffmpeg]
   worker --> db
   worker --> files
+  worker --> gemini
 ```
 
 The website answers people. The worker does slow video work, so a page can be closed while a clip is
@@ -27,7 +28,7 @@ Postgres, and the worker takes it from there.
 | Profile | The user answers a survey. Gemini can draft three of the answers from past reels, if there are any | `src/survey.ts`, `src/server/profiles.ts`              |
 | Ideas   | Gemini suggests five ideas, and the user accepts or rejects each one                               | `src/server/ideas.ts`                                  |
 | Script  | Gemini writes a script in parts, and the user edits, moves or rewrites them                        | `src/server/scripts.ts`                                |
-| Film    | The browser uploads takes, and the worker checks and converts them                                 | `src/server/clips.ts`, `src/media`                     |
+| Film    | The browser uploads takes. The worker converts them and has Gemini watch them                      | `src/server/clips.ts`, `src/media`                     |
 | Finish  | The worker joins the chosen takes into one MP4                                                     | `src/server/exports.ts`, `src/media/build.ts`          |
 
 A reel's step is worked out from its parts and takes each time, in `listReels`. It is not saved, so
@@ -51,7 +52,8 @@ real one. Their stand-ins are in `tests/support`, where no setting can reach the
 bucket and a local folder, and `BUCKET` picks.
 
 `src/server/gemini.ts` makes every call to Gemini and turns each failure into a message that says what
-to do. `src/server/writer` holds the prompts for text.
+to do. `src/server/writer` holds the prompts for text, and `src/server/critic` the ones for watching
+takes.
 
 ## What happens to a take
 
@@ -61,6 +63,9 @@ to do. `src/server/writer` holds the prompts for text.
 3. The worker measures the original, makes an upright 1080 by 1920 copy, and saves problems and tips.
 4. The clip becomes `ready` or `failed`. The newest take without problems is chosen for the part,
    unless the user has picked one.
+5. The worker sends a small copy of a ready take to Gemini and saves the critique. This has its own
+   status, `critique_status`, so a take can be used before the critique is in or when it fails. The
+   user can ask for it again.
 
 A finished reel goes the same way: `processing`, then `ready` or `failed`.
 
@@ -69,16 +74,16 @@ been `processing` for an hour counts as stuck, and the page offers a retry.
 
 ## What is saved
 
-| Table           | Holds                                                               |
-| --------------- | ------------------------------------------------------------------- |
-| `users`         | The Instagram account and its encrypted access token                |
-| `profiles`      | The answers to the survey and the taste summary                     |
-| `past_reels`    | Captions and results of the 20 most recent reels at each read       |
-| `ideas`         | Every idea, whether it was accepted, and why                        |
-| `reels`,`parts` | The script, and the chosen take of each part                        |
-| `script_edits`  | Each part before and after every edit or rewrite, for later scripts |
-| `clips`         | Takes, what the checks found, and the script they were filmed for   |
-| `reel_exports`  | Finished videos and the takes they are made of                      |
+| Table           | Holds                                                                        |
+| --------------- | ---------------------------------------------------------------------------- |
+| `users`         | The Instagram account and its encrypted access token                         |
+| `profiles`      | The answers to the survey and the taste summary                              |
+| `past_reels`    | Captions and results of the 20 most recent reels at each read                |
+| `ideas`         | Every idea, whether it was accepted, and why                                 |
+| `reels`,`parts` | The script, and the chosen take of each part                                 |
+| `script_edits`  | Each part before and after every edit or rewrite, for later scripts          |
+| `clips`         | Takes, what the checks and the AI found, and the script they were filmed for |
+| `reel_exports`  | Finished videos and the takes they are made of                               |
 
 Every row belongs to a user, directly or through its reel. Files sit under
 `users/<user>/<reel>/<part>/<clip>`, and finished videos under `users/<user>/<reel>/finished`.

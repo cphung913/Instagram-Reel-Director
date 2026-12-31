@@ -9,6 +9,9 @@ import { connect } from "@/db/client";
 import { clips } from "@/db/schema";
 import {
   addPiece,
+  askForCritique,
+  beingWatched,
+  canAskForCritique,
   chooseClip,
   finishUpload,
   getClip,
@@ -20,8 +23,11 @@ import {
 import { addTypedIdea } from "@/server/ideas";
 import { deleteAccount } from "@/server/profiles";
 import { createReel, deletePart, deleteReel, getReel, listReels, savePart } from "@/server/scripts";
+import type { Critic, TakeToWatch } from "@/server/critic/types";
+import { UserError } from "@/server/errors";
 import type { Storage } from "@/server/storage/types";
 import { testDatabaseUrl } from "../support/database";
+import { critique, fakeCritic } from "../support/fake-critic";
 import { fakeWriter } from "../support/fake-writer";
 import { inspect, makeClip, read, recordingQueue, temporaryStorage } from "../support/media";
 import { createUser } from "../support/users";
@@ -61,8 +67,8 @@ async function start() {
     await process(id);
     return id;
   };
-  const process = async (id: string, files: Storage = storage) =>
-    processClip(db, files, { clipId: id, folder: (await clip(id)).folder });
+  const process = async (id: string, files: Storage = storage, critic: Critic = fakeCritic) =>
+    processClip(db, { storage: files, critic }, { clipId: id, folder: (await clip(id)).folder });
   const clip = async (id: string) => (await getClip(db, userId, id))!;
   return { userId, reelId, storage, queue, parts, part, add, film, process, clip };
 }
@@ -231,7 +237,7 @@ test("files stored just before a crash go when the deleted take's job is tried a
   const { folder } = await clip(id);
   await deleteReel(db, storage, userId, reelId);
   await storage.put(`${folder}/video.mp4`, read(good), "video/mp4");
-  await processClip(db, storage, { clipId: id, folder });
+  await processClip(db, { storage, critic: fakeCritic }, { clipId: id, folder });
   expect(await storage.files()).toEqual([]);
 });
 
@@ -337,3 +343,132 @@ test.each(["part", "reel", "account"])(
     expect(await storage.files()).toEqual([]);
   },
 );
+
+test("a take can be used while it is being watched, and then gets its critique", async () => {
+  const { parts, part, storage, add, process, clip } = await start();
+  const id = await add();
+  const watched: TakeToWatch[] = [];
+  await process(id, storage, {
+    async watch(take) {
+      watched.push(take);
+      expect((await inspect(take.file)).video).toMatchObject({ width: 1080, height: 1920 });
+      expect(await clip(id)).toMatchObject({ status: "ready", critiqueStatus: "processing" });
+      expect((await parts())[0]!.chosenClipId).toBe(id);
+      return critique;
+    },
+  });
+  const { words, shot, framing, targetSeconds } = part;
+  expect(watched).toMatchObject([
+    { words, shot, framing, targetSeconds, seconds: 1, opensReel: true },
+  ]);
+  expect(await clip(id)).toMatchObject({ critiqueStatus: "ready", critique });
+  expect((await parts())[0]!.chosenClipId).toBe(id);
+});
+
+test("a critique that fails says why, leaves the take usable and can be asked for again", async () => {
+  const { userId, parts, storage, queue, add, process, clip } = await start();
+  const id = await add();
+  await process(id, storage, { watch: () => Promise.reject(new UserError("Limit reached.")) });
+  expect(await clip(id)).toMatchObject({
+    status: "ready",
+    critiqueStatus: "failed",
+    critiqueError: "Limit reached.",
+    critique: null,
+  });
+  expect((await parts())[0]!.chosenClipId).toBe(id);
+
+  await askForCritique(db, queue, userId, id);
+  await askForCritique(db, queue, userId, id);
+  expect(queue.jobs).toHaveLength(2);
+  await process(id);
+  expect(await clip(id)).toMatchObject({ critiqueStatus: "ready", critique, critiqueError: null });
+  await askForCritique(db, queue, userId, id);
+  expect(queue.jobs).toHaveLength(2);
+});
+
+test("a take from before the AI could watch is only watched when asked", async () => {
+  const { userId, storage, queue, film, process, clip } = await start();
+  const critic = { watch: vi.fn(fakeCritic.watch) };
+  const id = await film();
+  await db.update(clips).set({ critiqueStatus: null, critique: null }).where(eq(clips.id, id));
+  await process(id, storage, critic);
+  expect(critic.watch).not.toHaveBeenCalled();
+  await askForCritique(db, queue, userId, id);
+  await process(id, storage, critic);
+  expect((await clip(id)).critique).toEqual(critique);
+  // The queue may give the same job out again.
+  await process(id, storage, critic);
+  expect(critic.watch).toHaveBeenCalledTimes(1);
+});
+
+test("a critique that can't be queued says so instead of waiting forever", async () => {
+  const { userId, film, clip } = await start();
+  const id = await film();
+  await db.update(clips).set({ critiqueStatus: "failed" }).where(eq(clips.id, id));
+  const broken = { send: () => Promise.reject(new Error("no connection")) };
+  await askForCritique(db, broken, userId, id);
+  expect((await clip(id)).critiqueStatus).toBe("failed");
+});
+
+test("nobody can have someone else's take watched", async () => {
+  const { queue, film } = await start();
+  const id = await film();
+  const { id: stranger } = await createUser(db);
+  await expect(askForCritique(db, queue, stranger, id)).rejects.toThrow("no longer exists");
+  expect(queue.jobs).toHaveLength(1);
+});
+
+test("a critique stuck for an hour can be asked for again, but not one for an unprepared take", async () => {
+  const { userId, queue, add, clip } = await start();
+  const id = await add();
+  await askForCritique(db, queue, userId, id);
+  expect((await clip(id)).critiqueStatus).toBeNull();
+
+  const watching = { status: "ready", critiqueStatus: "processing" } as const;
+  await db.update(clips).set(watching).where(eq(clips.id, id));
+  await askForCritique(db, queue, userId, id);
+  expect(queue.jobs).toHaveLength(1);
+  await db
+    .update(clips)
+    .set({ updatedAt: new Date(Date.now() - 61 * 60 * 1000) })
+    .where(eq(clips.id, id));
+  await askForCritique(db, queue, userId, id);
+  expect(queue.jobs).toHaveLength(2);
+
+  await db
+    .update(clips)
+    .set({ critiqueStatus: "ready", updatedAt: new Date(Date.now() - 61 * 60 * 1000) })
+    .where(eq(clips.id, id));
+  await askForCritique(db, queue, userId, id);
+  expect(queue.jobs).toHaveLength(2);
+});
+
+test("the page offers another critique once one has stalled, not while it is under way", async () => {
+  const { film, clip } = await start();
+  const take = await clip(await film());
+  const fresh = { ...take, critiqueStatus: "processing" as const, updatedAt: new Date() };
+  const stalled = { ...fresh, updatedAt: new Date(Date.now() - 61 * 60 * 1000) };
+  expect([beingWatched(fresh), canAskForCritique(fresh)]).toEqual([true, false]);
+  expect([beingWatched(stalled), canAskForCritique(stalled)]).toEqual([false, true]);
+  expect([beingWatched(take), canAskForCritique(take)]).toEqual([false, false]);
+});
+
+test("a second worker that prepares the same take leaves its critique alone", async () => {
+  const { storage, add, process, clip } = await start();
+  const id = await add();
+  const watch = vi.fn(fakeCritic.watch);
+  let overtaken = false;
+  const slow = {
+    ...storage,
+    put: async (...args: Parameters<typeof storage.put>) => {
+      if (!overtaken) {
+        overtaken = true;
+        await process(id, storage, { watch });
+      }
+      await storage.put(...args);
+    },
+  };
+  await process(id, slow, { watch });
+  expect(watch).toHaveBeenCalledTimes(1);
+  expect((await clip(id)).critiqueStatus).toBe("ready");
+});

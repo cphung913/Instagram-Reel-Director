@@ -2,17 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
+import { TakeCritique } from "@/components/take-critique";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ClipUpload } from "@/components/clip-upload";
 import { ReelSteps, stepPath } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
 import type { Clip, Part } from "@/db/schema";
-import { canRetry, listClips, scriptChanged } from "@/server/clips";
+import {
+  beingWatched,
+  canAskForCritique,
+  canRetry,
+  listClips,
+  scriptChanged,
+} from "@/server/clips";
 import { isId } from "@/server/fields";
 import { getReel } from "@/server/scripts";
 import { requireUser } from "@/server/session";
-import { choose, retry } from "./actions";
+import { choose, critique, retry } from "./actions";
 
 export const metadata: Metadata = { title: "Film" };
 
@@ -34,7 +41,11 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
       <div className="stack">
         <p>
           Film each part below and upload the video. Basic checks look at sound, length, resolution
-          and whether you filmed upright. Nothing looks at your delivery, lighting or framing yet.
+          and whether you filmed upright. Then AI watches the take and tells you what to change.
+        </p>
+        <p className="muted">
+          Every take is sent to Google Gemini for this. On its free plan, Google may use your videos
+          to improve its products, and people there may watch them.
         </p>
         <Link href={stepPath(reel.id, "script")} className="button quiet">
           Edit script
@@ -43,7 +54,7 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
       <p>
         {chosen} of {parts.length} parts have a take to use.
       </p>
-      {clips.some((clip) => clip.status === "processing") && <AutoRefresh />}
+      {clips.some((clip) => clip.status === "processing" || beingWatched(clip)) && <AutoRefresh />}
       <ol className="ideas">
         {parts.map((part, index) => {
           const takes = clips.filter((clip) => clip.partId === part.id);
@@ -130,6 +141,25 @@ function Take({ clip, part, number }: { clip: Clip; part: Part; number: number }
             preload="metadata"
             aria-label={`Take ${number}`}
           />
+          {beingWatched(clip) && (
+            <p className="muted">AI is watching this take. You can use it or film on meanwhile.</p>
+          )}
+          {clip.critiqueStatus === "ready" && clip.critique && (
+            <TakeCritique critique={clip.critique} number={number} />
+          )}
+          {canAskForCritique(clip) && (
+            <>
+              <p>
+                {clip.critiqueStatus === null
+                  ? "AI hasn't watched this take."
+                  : `No AI feedback on this take. ${clip.critiqueError ?? "Watching it has stalled."}`}
+              </p>
+              <ActionForm action={critique}>
+                <input type="hidden" name="clip" value={clip.id} />
+                <button className="button quiet">Get AI feedback</button>
+              </ActionForm>
+            </>
+          )}
           {!inUse && (
             <ActionForm action={choose}>
               <input type="hidden" name="clip" value={clip.id} />
