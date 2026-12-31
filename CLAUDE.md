@@ -43,7 +43,7 @@ Turn a rule off only on the line that needs it, with the reason.
   to one piece of work.
 - No pull request merges before an agent reviewer approves its latest commit. See
   `.github/review/README.md`. Never approve a change you wrote yourself without a fresh reviewer.
-- New behaviour comes with a test that fails without it. Never loosen a test to get green.
+- New behaviour comes with a test that fails without it. Never skip or loosen a test to get green.
 - Anything read or written for a user is looked up by that user's ID, never by its own ID alone.
 - Instagram tokens are stored encrypted, and never logged, sent to the browser or put in an error.
   Log errors with `logError`, because database errors carry the values being saved.
