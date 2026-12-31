@@ -1,0 +1,81 @@
+# How the app is put together
+
+Reel Director is one Next.js website, one worker and one Postgres database. Video files sit in a
+bucket, or in a local folder during development.
+
+```mermaid
+flowchart LR
+  browser[Browser] --> web[Website]
+  web --> db[(Postgres)]
+  web --> files[(Clips and videos)]
+  web --> instagram[Instagram]
+  web --> claude[Claude]
+  db -- jobs --> worker[Worker with ffmpeg]
+  worker --> db
+  worker --> files
+```
+
+The website answers people. The worker does slow video work, so a page can be closed while a clip is
+converted. They share no memory and never call each other. The website puts a job in a queue inside
+Postgres, and the worker takes it from there.
+
+## From idea to video
+
+| Step    | What happens                                                                           | Code                                                   |
+| ------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Sign in | Instagram confirms the account, and the allowed list decides whether it may come in    | `src/app/api/auth/instagram`, `src/server/accounts.ts` |
+| Profile | Claude drafts topics, audience and style from recent reels, and the user corrects them | `src/server/profiles.ts`                               |
+| Ideas   | Claude suggests five ideas, and the user accepts or rejects each one                   | `src/server/ideas.ts`                                  |
+| Script  | Claude writes a script in parts, and the user edits, moves or rewrites them            | `src/server/scripts.ts`                                |
+| Film    | The browser uploads takes, and the worker checks and converts them                     | `src/server/clips.ts`, `src/media`                     |
+| Finish  | The worker joins the chosen takes into one MP4                                         | `src/server/exports.ts`, `src/media/build.ts`          |
+
+A reel's step is worked out from its parts and takes each time, in `listReels`. It is not saved, so
+it can't disagree with them.
+
+## Where code goes
+
+- `src/app` holds pages, server actions and API routes. They read the form or the address, find out
+  who is asking, call `src/server`, and show the result.
+- `src/server` holds the logic. The functions that do the work take the database, the storage and
+  the other services as arguments.
+- `src/media` holds everything that runs ffmpeg. It knows about files, not about users or reels.
+- `src/components` holds the parts of pages. They import only types from server code.
+- `src/db/schema.ts` describes the tables, and `drizzle` holds the migrations made from it.
+
+Lint refuses imports that go the wrong way.
+
+Instagram, Claude and storage each sit behind an interface with two versions. Instagram and Claude
+have a live and a fake one, and `FAKE_SERVICES` picks between them. Storage has a bucket and a local
+folder, and `BUCKET` picks.
+
+## What happens to a take
+
+1. The browser makes up the clip's ID and sends the file in 4 MB pieces to
+   `/api/parts/[id]/clips/[clip]`. It sends a lost piece again.
+2. `finishUpload` checks that every piece arrived, adds the clip as `processing` and queues a job.
+3. The worker measures the original, makes an upright 1080 by 1920 copy, and saves problems and tips.
+4. The clip becomes `ready` or `failed`. The newest take without problems is chosen for the part,
+   unless the user has picked one.
+
+A finished reel goes the same way: `processing`, then `ready` or `failed`.
+
+If the worker dies, the queue gives the job to a worker again, up to two more times. Work that has
+been `processing` for an hour counts as stuck, and the page offers a retry.
+
+## What is saved
+
+| Table           | Holds                                                               |
+| --------------- | ------------------------------------------------------------------- |
+| `users`         | The Instagram account and its encrypted access token                |
+| `profiles`      | Topics, audience, style and the taste summary                       |
+| `past_reels`    | Captions and results of the 20 most recent reels at each read       |
+| `ideas`         | Every idea, whether it was accepted, and why                        |
+| `reels`,`parts` | The script, and the chosen take of each part                        |
+| `script_edits`  | Each part before and after every edit or rewrite, for later scripts |
+| `clips`         | Takes, what the checks found, and the script they were filmed for   |
+| `reel_exports`  | Finished videos and the takes they are made of                      |
+
+Every row belongs to a user, directly or through its reel. Files sit under
+`users/<user>/<reel>/<part>/<clip>`, and finished videos under `users/<user>/<reel>/finished`.
+Deleting an account, a reel or a part deletes its rows and its folder.

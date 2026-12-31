@@ -23,5 +23,11 @@ The example settings use a stand-in for Instagram, so "Continue with Instagram" 
 Integration tests use a second database: `docker compose exec postgres createdb -U reel reel_test`.
 
 `pnpm check` runs the fast checks and `pnpm test:e2e` the browser tests.
-[docs/ci.md](docs/ci.md) explains what happens to a pull request, and
-[docs/deploy.md](docs/deploy.md) how it gets to Railway.
+
+## Find out more
+
+- [How the app is put together](docs/architecture.md)
+- [How code is written here](docs/conventions.md)
+- [Decisions and why](docs/decisions.md)
+- [What happens to a pull request](docs/ci.md)
+- [Deploying to Railway](docs/deploy.md), which is on hold for now
