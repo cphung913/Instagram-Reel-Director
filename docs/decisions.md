@@ -1,6 +1,6 @@
 # Decisions and why
 
-What was decided, why, and what would reopen it. Newest first. Add an entry when a choice would
+What was decided, why, and what would reopen it. Add an entry when a choice would
 surprise someone or was hard to make. When a decision changes, edit its entry and give the new date.
 
 "Owner" marks a choice made by the owner of the project. The others were made while building, and
@@ -11,7 +11,7 @@ the owner approved the plan as a whole.
 ### Nothing is deployed until the owner says the app is done
 
 December 31, 2026. Owner. The app runs locally until then. [deploy.md](deploy.md) describes the setup
-for later, and none of it has been tried.
+for later, and nothing has run on Railway yet.
 
 ### pstack is copied into the repository
 
@@ -41,8 +41,8 @@ it.
 ### Only listed Instagram accounts can sign in
 
 December 28, 2026. Meta must approve an app before strangers can use it, and every user costs money
-for Claude. `ALLOWED_INSTAGRAM_IDS` is checked on each request, so removing someone locks them out at
-once ([#2](https://github.com/cphung913/instagram-reel-director/pull/2)). Reopen this together with
+for Claude. `ALLOWED_INSTAGRAM_IDS` is checked on each request, so someone taken off the list is locked out as soon as
+the changed setting is live ([#2](https://github.com/cphung913/instagram-reel-director/pull/2)). Reopen this together with
 Meta's app review.
 
 ### Instagram is the only sign-in
@@ -53,9 +53,7 @@ If it fails, the plan is an emailed link, with Instagram connected separately.
 
 ### Learning means remembering
 
-December 27, 2026. No model is trained. The app saves decisions, reasons and script edits, and sends
-the recent ones along with each request to Claude. The user can edit the taste summary, and the app
-then leaves it alone ([#4](https://github.com/cphung913/instagram-reel-director/pull/4)).
+December 27, 2026. No model is trained. The app saves decisions, reasons and script edits, and sends the recent ones to Claude with each request for ideas or scripts. The user can edit the taste summary, and the app then leaves it alone until the user clears it ([#4](https://github.com/cphung913/instagram-reel-director/pull/4)).
 
 ### Clip checks only cover what can be measured
 
@@ -107,13 +105,13 @@ has a version, and an outdated change is refused with the typing kept
 
 ### The worker gets no app secrets
 
-December 28, 2026. It opens files that come from outside. It knows only the database and the bucket,
-and ffmpeg is given neither ([#6](https://github.com/cphung913/instagram-reel-director/pull/6)).
+December 28, 2026. It opens files that come from outside. On Railway it knows only the database and the bucket, and ffmpeg is given neither ([#6](https://github.com/cphung913/instagram-reel-director/pull/6)).
 
 ### Claude writes, with a fallback model
 
 December 28, 2026. Ideas and scripts use Claude Opus 5.6. Anthropic's automatic fallback answers when
-it declines a request. Prompts are in `src/server/writer/claude.ts`. No real answer has been judged
+it declines a request. Prompts are in `src/server/writer/claude.ts`. Opus 5.6 needs 30-day data retention on the Claude account
+([#4](https://github.com/cphung913/instagram-reel-director/pull/4)). No real answer has been judged
 yet.
 
 ## Known gaps
@@ -125,5 +123,7 @@ These were left open on purpose, or found in review and judged small:
 - Signing out clears one browser. A copied cookie works for up to 30 days, unless the account leaves
   the allowed list.
 - Nothing in the app caps what one person spends on Claude. The limit in the Claude Console does.
+- An export that reaches the previous worker during a release is lost. The page says "Building" for an
+  hour before it offers a retry.
 - An upload given up halfway leaves its pieces in storage until the part, reel or account is deleted.
 - "Very quiet" and "silence" are guesses, to be tuned on real clips.

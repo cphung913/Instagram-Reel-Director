@@ -39,11 +39,12 @@ it can't disagree with them.
   who is asking, call `src/server`, and show the result.
 - `src/server` holds the logic. The functions that do the work take the database, the storage and
   the other services as arguments.
-- `src/media` holds everything that runs ffmpeg. It knows about files, not about users or reels.
+- `src/media` holds everything that runs ffmpeg. It is given files, not users or reels.
 - `src/components` holds the parts of pages. They import only types from server code.
 - `src/db/schema.ts` describes the tables, and `drizzle` holds the migrations made from it.
 
-Lint refuses imports that go the wrong way.
+Lint keeps pages, React and Next.js out of the code that the worker shares, and server code out of
+what the browser gets.
 
 Instagram, Claude and storage each sit behind an interface with two versions. Instagram and Claude
 have a live and a fake one, and `FAKE_SERVICES` picks between them. Storage has a bucket and a local
@@ -78,4 +79,6 @@ been `processing` for an hour counts as stuck, and the page offers a retry.
 
 Every row belongs to a user, directly or through its reel. Files sit under
 `users/<user>/<reel>/<part>/<clip>`, and finished videos under `users/<user>/<reel>/finished`.
-Deleting an account, a reel or a part deletes its rows and its folder.
+Deleting an account, a reel or a part deletes its rows and its folder. Script edits and ideas are the
+exception: they stay until the account is deleted, because later ideas and scripts learn from them.
+The page says so before a reel is deleted.
