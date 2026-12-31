@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { db } from "@/db/client";
 import { env } from "@/env";
-import { allowedAccounts, chooseAccount, signInAccount } from "@/server/accounts";
+import { chooseAccount, signInAccount } from "@/server/accounts";
 import { instagram } from "@/server/instagram";
 import { logError } from "@/server/log";
 import { session } from "@/server/session";
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
   if (!code || !expected || query.get("state") !== expected) return home({ problem: "expired" });
 
   try {
-    const allowed = allowedAccounts(env());
+    const allowed = env().ALLOWED_INSTAGRAM_IDS;
     const choice = chooseAccount(await instagram().signIn(code), allowed);
     if ("problem" in choice)
       // The ID is shown to its own owner, who needs it to ask for access.

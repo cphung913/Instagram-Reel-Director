@@ -46,10 +46,12 @@ it can't disagree with them.
 Lint keeps pages, React and Next.js out of the code that the worker shares, and server code out of
 what the browser gets.
 
-Instagram and storage each sit behind an interface with two versions. Instagram has a live and a fake
-one, and `FAKE_SERVICES` picks the fake one. Storage has a bucket and a local folder, and `BUCKET`
-picks. Gemini is always the real one. `src/server/gemini.ts` makes every call to it and turns each
-failure into a message that says what to do. `src/server/writer` holds the prompts for text.
+Instagram, Gemini and storage each sit behind an interface. Instagram and Gemini have one version, the
+real one. Their stand-ins are in `tests/support`, where no setting can reach them. Storage has a
+bucket and a local folder, and `BUCKET` picks.
+
+`src/server/gemini.ts` makes every call to Gemini and turns each failure into a message that says what
+to do. `src/server/writer` holds the prompts for text.
 
 ## What happens to a take
 

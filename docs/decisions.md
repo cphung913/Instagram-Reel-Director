@@ -55,6 +55,13 @@ it.
 
 ## Product
 
+### Nothing in the app is faked
+
+December 31, 2026. Owner. The app used to come with a demo account and canned ideas, so a test could
+look like it worked when it didn't. Now a missing setting or a refused call is named on screen. The
+cost is that trying the app needs a Meta app and a Gemini key. Browser tests run the real code and
+answer its network calls from `tests/support/outside-world.ts`.
+
 ### Only listed Instagram accounts can sign in
 
 December 28, 2026. Meta must approve an app before strangers can use it, and every user costs
