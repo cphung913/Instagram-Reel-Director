@@ -59,12 +59,19 @@ the recent ones to Claude with each request for ideas or scripts. The user can e
 summary, and the app then leaves it alone until the user clears it
 ([#4](https://github.com/cphung913/instagram-reel-director/pull/4)).
 
-### Clip checks only cover what can be measured
+### AI watches every take, and its verdict is only advice
 
-December 28, 2026. The app checks for sideways, unreadably short, silent and very quiet clips.
-Judging framing, focus or missed words needs AI that watches video. The plan is to test that on real
-clips before building it ([#6](https://github.com/cphung913/instagram-reel-director/pull/6)).
-Captions wait for the same test ([#7](https://github.com/cphung913/instagram-reel-director/pull/7)).
+December 31, 2026. Owner. Gemini judges the hook, words, delivery, energy, pacing, framing, lighting
+and background. The owner agreed to send clips to Google's free plan, where Google may use them to
+improve its products and people there may watch them. The filming page says so. Google's terms ask
+that no personal information is sent to the free plan, so reopen this before anyone else uses the
+app. A paid key has other terms.
+
+The first plan was to test this on ten real clips before building it. The owner had none, so nobody
+knows yet how good the feedback is on real talking-to-camera takes. That is why "Worth another take"
+never changes which take is in the reel. The measured checks for sideways, very short, silent and
+quiet clips still do. Captions wait for real clips too
+([#7](https://github.com/cphung913/instagram-reel-director/pull/7)).
 
 ### "Try again" is advice
 
@@ -107,11 +114,17 @@ December 28, 2026. A slow rewrite or a second tab used to replace newer text sil
 has a version, and an outdated change is refused with the typing kept
 ([#5](https://github.com/cphung913/instagram-reel-director/pull/5)).
 
-### The worker gets no app secrets
+### The worker gets one app secret
 
-December 28, 2026. It opens files that come from outside. On Railway it knows only the database and
-the bucket, and ffmpeg is given neither
+December 31, 2026. The worker opens files that come from outside, so it knows only the database, the
+bucket and `GEMINI_API_KEY`, which it needs to have takes watched. ffmpeg is given none of them
 ([#6](https://github.com/cphung913/instagram-reel-director/pull/6)).
+
+### The critique runs in the job that prepares the take
+
+December 31, 2026. A worker of the previous version ignores a clip job for a take that is ready,
+while it would mistake a new kind of job for an export and delete the take's files. The price is that
+the next upload waits until the critique is in.
 
 ### Claude writes, with a fallback model
 

@@ -59,6 +59,9 @@ and `BUCKET` picks.
 3. The worker measures the original, makes an upright 1080 by 1920 copy, and saves problems and tips.
 4. The clip becomes `ready` or `failed`. The newest take without problems is chosen for the part,
    unless the user has picked one.
+5. The worker sends a small copy of a ready take to Gemini and saves the critique. This has its own
+   status, `critique_status`, so a take can be used before the critique is in or when it fails. The
+   user can ask for it again.
 
 A finished reel goes the same way: `processing`, then `ready` or `failed`.
 
@@ -75,7 +78,7 @@ been `processing` for an hour counts as stuck, and the page offers a retry.
 | `ideas`         | Every idea, whether it was accepted, and why                        |
 | `reels`,`parts` | The script, and the chosen take of each part                        |
 | `script_edits`  | Each part before and after every edit or rewrite, for later scripts |
-| `clips`         | Takes, what the checks found, and the script they were filmed for   |
+| `clips`         | Takes, what the checks and the AI found, and the script they were filmed for |
 | `reel_exports`  | Finished videos and the takes they are made of                      |
 
 Every row belongs to a user, directly or through its reel. Files sit under

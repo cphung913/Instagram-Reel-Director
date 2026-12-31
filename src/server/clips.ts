@@ -4,13 +4,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { MAX_CLIP_BYTES, MAX_CLIP_MB, pieceSizes } from "@/clip-size";
 import type { Db } from "@/db/client";
 import { clips, parts, reels, type Clip } from "@/db/schema";
 import { checkClip } from "@/media/checks";
 import { convert } from "@/media/convert";
 import { measure } from "@/media/measure";
+import type { Critic } from "./critic/types";
 import { UserError, userMessage } from "./errors";
 import { isStuck, STUCK_MINUTES, type Queue } from "./queue";
 import { changePart } from "./scripts";
@@ -133,6 +134,13 @@ const fail = (db: Db, clipId: string, error: string) =>
 
 export const canRetry = (clip: Clip) => clip.status === "failed" || isStuck(clip);
 
+const critiqueStuck = ({ critiqueStatus, updatedAt }: Clip) =>
+  isStuck({ status: critiqueStatus ?? "", updatedAt });
+export const beingWatched = (clip: Clip) =>
+  clip.status === "ready" && clip.critiqueStatus === "processing" && !critiqueStuck(clip);
+export const canAskForCritique = (clip: Clip) =>
+  clip.status === "ready" && clip.critiqueStatus !== "ready" && !beingWatched(clip);
+
 export async function retryClip(db: Db, queue: Queue, userId: string, clipId: string) {
   const clip = await getClip(db, userId, clipId);
   if (!clip) throw new UserError("That take no longer exists.");
@@ -155,13 +163,59 @@ export async function retryClip(db: Db, queue: Queue, userId: string, clipId: st
   if (restarted.length) await enqueue(db, queue, clip);
 }
 
+const failCritique = (db: Db, clipId: string, critiqueError: string) =>
+  db
+    .update(clips)
+    .set({ critiqueStatus: "failed", critiqueError })
+    .where(and(eq(clips.id, clipId), eq(clips.critiqueStatus, "processing")));
+
+/** Has the AI watch a take it hasn't watched, or couldn't. */
+export async function askForCritique(db: Db, queue: Queue, userId: string, clipId: string) {
+  const clip = await getClip(db, userId, clipId);
+  if (!clip) throw new UserError("That take no longer exists.");
+  const started = await db
+    .update(clips)
+    .set({ critiqueStatus: "processing", critiqueError: null })
+    .where(
+      and(
+        eq(clips.id, clipId),
+        eq(clips.status, "ready"),
+        or(
+          isNull(clips.critiqueStatus),
+          eq(clips.critiqueStatus, "failed"),
+          and(
+            eq(clips.critiqueStatus, "processing"),
+            lt(clips.updatedAt, sql`now() - make_interval(mins => ${STUCK_MINUTES})`),
+          ),
+        ),
+      ),
+    )
+    .returning({ id: clips.id });
+  if (!started.length) return;
+  try {
+    await queue.send({ type: "clip", clipId, folder: clip.folder });
+  } catch (error) {
+    await failCritique(db, clipId, userMessage(error));
+  }
+}
+
 async function* readOriginal(storage: Storage, clip: Clip) {
   for (let piece = 0; piece < clip.pieces; piece++)
     yield* await storage.read(pieceKey(clip, piece));
 }
 
-/** Runs in the worker: checks the take and makes the copy that is played and edited. */
+/** Runs in the worker. A take can be used as soon as it is prepared, before the critique is in. */
 export async function processClip(
+  db: Db,
+  { storage, critic }: { storage: Storage; critic: Critic },
+  job: { clipId: string; folder: string },
+) {
+  await prepareClip(db, storage, job);
+  await critiqueClip(db, storage, critic, job.clipId);
+}
+
+/** Checks the take and makes the copy that is played and edited. */
+async function prepareClip(
   db: Db,
   storage: Storage,
   { clipId, folder }: { clipId: string; folder: string },
@@ -185,7 +239,12 @@ export async function processClip(
     await changePart(db, userId, part.id, async (tx, current) => {
       await tx
         .update(clips)
-        .set({ status: "ready", seconds: measured.seconds, ...checked })
+        .set({
+          status: "ready",
+          critiqueStatus: "processing",
+          seconds: measured.seconds,
+          ...checked,
+        })
         .where(eq(clips.id, clipId));
       if (current.chosenByUser) return;
       const takes = await tx.query.clips.findMany({
@@ -202,6 +261,35 @@ export async function processClip(
     await fail(db, clipId, userMessage(error));
     // Deleted while it was being processed, so nothing of it may stay.
     if (!(await owned(db, eq(clips.id, clipId)))) await storage.deletePrefix(folder);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+}
+
+/** The verdict is advice, so it never changes which take is in the reel. */
+async function critiqueClip(db: Db, storage: Storage, critic: Critic, clipId: string) {
+  const row = await owned(db, eq(clips.id, clipId));
+  if (row?.clip.status !== "ready" || row.clip.critiqueStatus !== "processing") return;
+  const { clip, part } = row;
+  const work = await mkdtemp(path.join(tmpdir(), "critique-"));
+  try {
+    const file = path.join(work, "video.mp4");
+    await pipeline(await storage.read(videoKey(clip)), createWriteStream(file));
+    const critique = await critic.watch({
+      file,
+      seconds: clip.seconds!,
+      words: clip.words,
+      shot: clip.shot,
+      framing: part.framing,
+      targetSeconds: part.targetSeconds,
+      opensReel: part.position === 0,
+    });
+    await db
+      .update(clips)
+      .set({ critiqueStatus: "ready", critique })
+      .where(and(eq(clips.id, clipId), eq(clips.critiqueStatus, "processing")));
+  } catch (error) {
+    await failCritique(db, clipId, userMessage(error));
   } finally {
     await rm(work, { recursive: true, force: true });
   }
