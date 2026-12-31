@@ -21,11 +21,12 @@ A website that takes one creator from a reel idea to a finished vertical video.
   sit under `users/<id>`, so deleting is by folder.
 - `src/env.ts` every setting, checked at startup.
 - `.claude` pstack, Lauren Tan's agent skills, copied by `scripts/update-pstack.sh`. Never edit it by
-  hand; the script replaces it.
+  hand; the script replaces it. Lint, formatting and CodeQL skip the whole folder, so keep the
+  project's own scripts out of it.
 
 ## pstack
 
-- The skills only run when asked for: type `/poteto-mode` before a task, or a single one such as
+- Start a skill by typing its name: `/poteto-mode` before a task, or a single one such as
   `/how` or `/why`. When a skill names another, read `.claude/skills/<name>/SKILL.md`.
 - They are copied in, not installed as a plugin, so drop the `pstack:` prefix that
   `.claude/docs/harness/claude-code.md` puts on commands and agents.
