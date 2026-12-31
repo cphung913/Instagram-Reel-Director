@@ -8,7 +8,7 @@ export type * from "./types";
 
 export function writer(): Writer {
   const { FAKE_SERVICES, ANTHROPIC_API_KEY } = env();
-  return FAKE_SERVICES
+  return FAKE_SERVICES === "all"
     ? fakeWriter
     : claudeWriter(new Anthropic({ apiKey: ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 1 }));
 }
