@@ -6,12 +6,16 @@ const ci = Boolean(process.env.CI);
 // For machines with their own Chromium instead of Playwright's download.
 const launchOptions = { executablePath: process.env.CHROMIUM_PATH };
 
+/** Answers the website's calls to other companies. Only loaded here, never by the app. */
+const outsideWorld = "NODE_OPTIONS='--import ./tests/support/outside-world.ts'";
+
 const env = {
   DATABASE_URL: process.env.E2E_DATABASE_URL ?? "postgres://reel:reel@localhost:5432/reel_dev",
   APP_URL: baseURL,
   SESSION_SECRET: "end-to-end-tests-only-session-secret",
   TOKEN_ENCRYPTION_KEY: "end-to-end-tests-only-encryption-key",
   FAKE_SERVICES: "true",
+  ANTHROPIC_API_KEY: "end-to-end-tests-only-key",
   STORAGE_DIR: "test-results/storage",
 };
 
@@ -32,7 +36,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `pnpm db:migrate && pnpm build && PORT=${port} pnpm start`,
+      command: `pnpm db:migrate && pnpm build && PORT=${port} ${outsideWorld} pnpm start`,
       url: `${baseURL}/api/health`,
       reuseExistingServer: false,
       timeout: 180_000,

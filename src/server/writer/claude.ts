@@ -60,6 +60,15 @@ function parseJson(text: string): unknown {
   }
 }
 
+/** Says what to fix, because trying again won't help. */
+function refusal(error: InstanceType<typeof Anthropic.APIError>): string {
+  if (error instanceof Anthropic.AuthenticationError)
+    return "Claude didn't accept the API key. Correct ANTHROPIC_API_KEY and restart the app.";
+  const answer = z.object({ error: z.object({ message: z.string() }) }).safeParse(error.error);
+  const reason = answer.success ? answer.data.error.message : "No reason was given.";
+  return `Claude turned the request down (${error.status}): ${reason}`;
+}
+
 /** `totalMs` includes a retry and however long Claude asks to wait before it. */
 export function claudeWriter(client: Anthropic, totalMs = 270_000): Writer {
   async function ask<Schema extends z.ZodType>(
@@ -72,8 +81,6 @@ export function claudeWriter(client: Anthropic, totalMs = 270_000): Writer {
         {
           model: MODEL,
           max_tokens: 16_000,
-          betas: ["server-side-fallback-2026-07-01"],
-          fallbacks: "default",
           system: SYSTEM,
           messages: [{ role: "user", content: prompt }],
           output_config: { effort: "medium", format: betaZodOutputFormat(schema) },
@@ -89,6 +96,10 @@ export function claudeWriter(client: Anthropic, totalMs = 270_000): Writer {
         error instanceof Anthropic.InternalServerError
       )
         throw new UserError("Claude didn't answer. Please try again in a minute.");
+      if (error instanceof Anthropic.APIError) {
+        logError("Claude refused a request", error);
+        throw new UserError(refusal(error));
+      }
       throw error;
     }
     if (message.stop_reason === "refusal")

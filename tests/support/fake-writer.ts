@@ -1,7 +1,6 @@
-import { UserError } from "@/server/errors";
-import type { Writer } from "./types";
+import type { Writer } from "@/server/writer/types";
 
-/** Stands in for Claude in development and tests: instant, free and predictable. */
+/** Stands in for Claude in tests: instant, free and predictable. The app can't reach it. */
 export const fakeWriter: Writer = {
   async draftProfile(pastReels) {
     return {
@@ -47,9 +46,6 @@ export const fakeWriter: Writer = {
   },
 
   async rewritePart(_context, { parts }, index, request) {
-    // Leaves tests time to do something else meanwhile.
-    if (request.startsWith("slow")) await new Promise((resolve) => setTimeout(resolve, 3000));
-    if (request.endsWith("fail")) throw new UserError("Claude didn't answer. Please try again.");
     return { ...parts[index]!, words: `Rewritten: ${request || "simpler"}` };
   },
 };

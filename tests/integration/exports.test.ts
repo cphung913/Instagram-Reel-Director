@@ -16,8 +16,8 @@ import {
 import { addTypedIdea } from "@/server/ideas";
 import { createReel, deleteReel, getReel, listReels, movePart } from "@/server/scripts";
 import { folders } from "@/server/storage/keys";
-import { fakeWriter } from "@/server/writer/fake";
 import { testDatabaseUrl } from "../support/database";
+import { fakeWriter } from "../support/fake-writer";
 import { inspect, makeClip, read, recordingQueue, temporaryStorage } from "../support/media";
 import { createUser } from "../support/users";
 
