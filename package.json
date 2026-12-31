@@ -23,6 +23,7 @@
     "test:integration": "vitest run --project integration",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
+    "screenshots": "playwright test --config playwright.screenshots.config.ts",
     "test:smoke": "playwright test --config playwright.smoke.config.ts"
   },
   "dependencies": {

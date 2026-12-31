@@ -9,7 +9,7 @@ const launchOptions = { executablePath: process.env.CHROMIUM_PATH };
 /** Answers the website's calls to other companies. Only loaded here, never by the app. */
 const outsideWorld = "NODE_OPTIONS='--import ./tests/support/outside-world.ts'";
 
-const env = {
+export const env = {
   DATABASE_URL: process.env.E2E_DATABASE_URL ?? "postgres://reel:reel@localhost:5432/reel_dev",
   APP_URL: baseURL,
   SESSION_SECRET: "end-to-end-tests-only-session-secret",

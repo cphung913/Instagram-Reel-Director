@@ -8,6 +8,8 @@ A website that takes one creator from a reel idea to a finished vertical video.
   coverage. It needs Postgres (see README). Run it before every commit.
 - `pnpm test:e2e` builds the app and runs Playwright.
 - `pnpm db:generate --name <what-changed>` writes a migration after `src/db/schema.ts` changes.
+- `pnpm screenshots` retakes the README's pictures in `docs/images`. Run it when a change alters how
+  those screens look. It needs what `pnpm test:e2e` needs, and ffmpeg.
 - `pnpm format` fixes formatting.
 
 ## Read first
