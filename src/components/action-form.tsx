@@ -15,12 +15,12 @@ type Props = {
 type Result = FormState & { saves: number; answers: number };
 
 /** What fields need to know about the form around them. */
-const Form = createContext({
-  result: { saves: 0, answers: 0 } as Result,
+const Form = createContext<{
+  result: Result;
   /** Whether a saved field was changed since the form was last saved. */
-  typed: false,
-  setTyped: (() => {}) as (typed: boolean) => void,
-});
+  typed: boolean;
+  setTyped: (typed: boolean) => void;
+}>({ result: { saves: 0, answers: 0 }, typed: false, setTyped: () => {} });
 
 /** A form that keeps what was typed when something fails, and blocks double sends. */
 export function ActionForm({ action, children, className, pending }: Props) {
@@ -51,7 +51,7 @@ export function ActionForm({ action, children, className, pending }: Props) {
         // Not `action={dispatch}`: React would clear the fields, even on failure.
         event.preventDefault();
         if (busy) return;
-        const submitter = (event.nativeEvent as SubmitEvent).submitter;
+        const submitter = event.nativeEvent.submitter;
         const form = new FormData(event.currentTarget, submitter);
         startTransition(() => dispatch(form));
       }}
