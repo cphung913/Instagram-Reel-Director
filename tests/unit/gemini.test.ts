@@ -47,7 +47,7 @@ test("asks the chosen model for an answer in the wanted shape", async () => {
 test.each([
   ["a declined answer", 200, answered("", "SAFETY"), "declined"],
   ["a declined question", 200, { promptFeedback: { blockReason: "OTHER" } }, "declined"],
-  ["a cut-off answer", 200, answered('{"topics": "che', "MAX_TOKENS"), "couldn't be used"],
+  ["a cut-off answer", 200, answered({ topics: "che" }, "MAX_TOKENS"), "couldn't be used"],
   ["an answer of the wrong shape", 200, answered({ topics: 1 }), "couldn't be used"],
   ["an empty answer", 200, {}, "couldn't be used"],
   [
@@ -56,6 +56,7 @@ test.each([
     failed(400, "INVALID_ARGUMENT", "API key not valid.", [{ reason: "API_KEY_INVALID" }]),
     "Correct GEMINI_API_KEY",
   ],
+  ["a refused key", 401, failed(401, "UNAUTHENTICATED"), "Correct GEMINI_API_KEY"],
   ["a blocked key", 403, failed(403, "PERMISSION_DENIED"), "Correct GEMINI_API_KEY"],
   [
     "an unknown model",

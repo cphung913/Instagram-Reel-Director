@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, expect, test, vi } from "vitest";
 import { connect } from "@/db/client";
 import { profiles } from "@/db/schema";
-import { fakeInstagram } from "@/server/instagram/fake";
+import { InstagramError } from "@/server/instagram/live";
 import {
   deleteAccount,
   getPastReels,
@@ -11,6 +11,7 @@ import {
   saveProfile,
 } from "@/server/profiles";
 import { testDatabaseUrl } from "../support/database";
+import { fakeInstagram, PAST_REELS } from "../support/fake-instagram";
 import { fakeWriter } from "../support/fake-writer";
 import { temporaryStorage } from "../support/media";
 import { createUser, encryptionKey } from "../support/users";
@@ -20,7 +21,7 @@ afterAll(close);
 
 const storage = await temporaryStorage();
 const services = {
-  instagram: fakeInstagram("http://localhost"),
+  instagram: fakeInstagram,
   writer: fakeWriter,
   encryptionKey,
 };
@@ -33,7 +34,7 @@ test("reading reels stores them once and drafts a profile", async () => {
   // Nothing that identifies the account or the post goes to Gemini.
   const [sent] = draftProfile.mock.calls[0]!;
   expect(Object.keys(sent[0]!)).toEqual(["caption", "postedAt", "results"]);
-  expect(await importPastReels(db, user, services)).toBe(3);
+  expect(await importPastReels(db, user, services)).toEqual({ count: 3, refused: [] });
   expect(await getPastReels(db, user.id)).toHaveLength(3);
   expect(await getProfile(db, user.id)).toMatchObject({
     topics: expect.stringContaining("desk habits"),
@@ -43,11 +44,8 @@ test("reading reels stores them once and drafts a profile", async () => {
 
 test("reels are read from the user's own account with their own token", async () => {
   const user = await createUser(db);
-  const recentReels = vi.fn(async () => []);
-  await importPastReels(db, user, {
-    ...services,
-    instagram: { ...services.instagram, recentReels },
-  });
+  const recentReels = vi.fn(async () => ({ reels: [], refused: [] }));
+  await importPastReels(db, user, { ...services, instagram: { recentReels } });
   const account = { id: user.instagramId, accessToken: "token" };
   expect(recentReels).toHaveBeenCalledWith(account, expect.any(Number));
 });
@@ -77,11 +75,11 @@ test("a profile confirmed while the draft is being written wins", async () => {
 test("no reels, and an Instagram refusal, both leave room to fill it in by hand", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const user = await createUser(db);
-  const none = { ...services.instagram, recentReels: async () => [] };
-  expect(await importPastReels(db, user, { ...services, instagram: none })).toBe(0);
-  const refusing = { ...none, recentReels: () => Promise.reject(new Error("expired")) };
+  const none = { recentReels: async () => ({ reels: [], refused: [] }) };
+  expect((await importPastReels(db, user, { ...services, instagram: none })).count).toBe(0);
+  const refusing = { recentReels: () => Promise.reject(new InstagramError("Instagram said 400")) };
   await expect(importPastReels(db, user, { ...services, instagram: refusing })).rejects.toThrow(
-    "fill in your profile yourself",
+    /Instagram said 400.*fill in your profile yourself/,
   );
 });
 
@@ -119,18 +117,37 @@ test("details Instagram refuses the second time are kept from the first", async 
   const user = await createUser(db);
   await importPastReels(db, user, services);
   const refused = {
-    ...services.instagram,
-    recentReels: async (...[account, limit]: Parameters<typeof services.instagram.recentReels>) =>
-      (await services.instagram.recentReels(account, limit)).map((reel) => ({
-        ...reel,
-        caption: undefined,
-        results: { saved: 1 },
-      })),
+    recentReels: async () => ({
+      reels: PAST_REELS.map((reel) => ({ ...reel, caption: undefined, results: { saved: 1 } })),
+      refused: ["captions", "views"],
+    }),
   };
-  await importPastReels(db, user, { ...services, instagram: refused });
+  expect(await importPastReels(db, user, { ...services, instagram: refused })).toEqual({
+    count: 3,
+    refused: ["captions", "views"],
+  });
   const [reel] = await getPastReels(db, user.id);
   expect(reel!.caption).toContain("desk habits");
   expect(reel!.results).toMatchObject({ views: 48_200, saved: 1 });
+});
+
+test("no profile is made up from reels that Instagram shared nothing about", async () => {
+  const user = await createUser(db);
+  const draftProfile = vi.fn(fakeWriter.draftProfile);
+  const empty = {
+    recentReels: async () => ({
+      reels: PAST_REELS.map((reel) => ({ ...reel, caption: undefined, results: {} })),
+      refused: ["captions", "views"],
+    }),
+  };
+  await expect(
+    importPastReels(db, user, {
+      ...services,
+      instagram: empty,
+      writer: { ...fakeWriter, draftProfile },
+    }),
+  ).rejects.toThrow("nothing about them");
+  expect(draftProfile).not.toHaveBeenCalled();
 });
 
 test("an unfinished profile is refused", async () => {

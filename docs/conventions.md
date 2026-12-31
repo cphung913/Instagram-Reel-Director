@@ -61,7 +61,7 @@ to do. This page covers what they can't check. The rules that matter most are in
 | ----------- | ------------------- | ------------------------------------------------------------------ |
 | Unit        | `tests/unit`        | Logic, answers from other services, settings                       |
 | Integration | `tests/integration` | The database, the queue and ffmpeg, for real                       |
-| End to end  | `tests/e2e`         | What a person does, on desktop and phone sizes, with fake services |
+| End to end  | `tests/e2e`         | What a person does, on desktop and phone sizes, with faked network |
 | Smoke       | `tests/smoke`       | The production image in CI, and the live site after a deploy       |
 
 - Test what a user or caller can notice, not how the code does it.

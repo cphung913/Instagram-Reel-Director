@@ -48,16 +48,14 @@ const workerSchema = z.object(shared).superRefine((env, ctx) => {
 const signInSettings = ["META_APP_ID", "META_APP_SECRET", "META_LOGIN_CONFIG_ID"] as const;
 
 export const missingSignInSettings = (
-  env: { FAKE_SERVICES: unknown } & { [key in (typeof signInSettings)[number]]?: string },
-) => (env.FAKE_SERVICES ? [] : signInSettings.filter((key) => !env[key]));
+  env: Partial<Record<(typeof signInSettings)[number], string>>,
+) => signInSettings.filter((key) => !env[key]);
 
 const schema = z
   .object({
     ...shared,
     APP_URL: z.url().transform((v) => v.replace(/\/$/, "")),
     SESSION_SECRET: z.string().min(32),
-    /** Swaps Instagram for a stand-in. Nothing stands in for Gemini. */
-    FAKE_SERVICES: optional.transform((v) => v === "true" || v === "instagram"),
     TOKEN_ENCRYPTION_KEY: z.string().min(32),
     ALLOWED_INSTAGRAM_IDS: optional.transform((v) =>
       (v ?? "")
@@ -76,22 +74,14 @@ const schema = z
   .superRefine((env, ctx) => {
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
-    if (!env.FAKE_SERVICES) checkBucket(env, issue);
+    checkBucket(env, issue);
     checkGemini(env, issue);
     if (env.RAILWAY_ENVIRONMENT_NAME) {
       if (!env.APP_URL.startsWith("https://")) issue("APP_URL", "must start with https://");
       for (const key of ["SESSION_SECRET", "TOKEN_ENCRYPTION_KEY"] as const)
         if (env[key].includes("change-me")) issue(key, "is still the example value");
-    }
-    if (env.FAKE_SERVICES) {
-      // Fake sign-in lets anyone in, so it must never reach a deployed app.
-      if (env.RAILWAY_ENVIRONMENT_NAME)
-        issue("FAKE_SERVICES", "cannot be used on a deployed environment");
-      return;
-    }
-    // A local copy starts without these, and its front page says that sign-in isn't set up.
-    if (env.RAILWAY_ENVIRONMENT_NAME)
       for (const key of missingSignInSettings(env)) issue(key, "is required to sign in");
+    }
   });
 
 export type Env = z.output<typeof schema>;

@@ -1,8 +1,9 @@
 import { critique } from "./fake-critic.ts";
+import { PAST_REELS } from "./fake-instagram.ts";
 import { fakeWriter } from "./fake-writer.ts";
 
-// Loaded into the website and the worker by playwright.config.ts, before the app starts. The app runs its
-// real code and only the network is replaced, so nothing in the app can switch this on.
+// Loaded into the website and the worker by playwright.config.ts, before they start. They run
+// their real code and only the network is replaced, so nothing in the app can switch this on.
 
 type Script = { title: string; parts: Parameters<typeof fakeWriter.rewritePart>[1]["parts"] };
 
@@ -59,15 +60,44 @@ async function gemini(request: Request): Promise<Response> {
   });
 }
 
+/** Each sign-in code is its own account, so tests can sign in as different people. */
+function instagram({ pathname, searchParams }: URL): Response {
+  const path = pathname.replace(/^\/v[\d.]+\//, "");
+  if (path === "oauth/access_token")
+    return Response.json({ access_token: searchParams.get("code") });
+  if (path === "me/assigned_instagram_accounts")
+    return Response.json({
+      data: [{ id: searchParams.get("access_token"), username: "demo.creator" }],
+    });
+  if (path === `${searchParams.get("access_token")}/media`)
+    return Response.json({
+      data: PAST_REELS.map(({ id, postedAt }) => ({
+        id,
+        media_type: "VIDEO",
+        timestamp: postedAt.toISOString(),
+      })),
+    });
+  const [id, insights] = path.split("/");
+  const reel = PAST_REELS.find((known) => known.id === id);
+  if (!reel) return Response.json({ error: { message: "Unknown address" } }, { status: 400 });
+  if (!insights) return Response.json({ id, caption: reel.caption });
+  const value = (reel.results as Record<string, number>)[searchParams.get("metric")!];
+  return value === undefined
+    ? Response.json({ error: { message: "Not available" } }, { status: 400 })
+    : Response.json({ data: [{ values: [{ value }] }] });
+}
+
 const real = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const request = new Request(input, init);
-  const { hostname, pathname } = new URL(request.url);
+  const url = new URL(request.url);
+  const { hostname, pathname } = url;
   if (hostname === "localhost" || hostname === "127.0.0.1") return real(request);
   if (
     hostname === "generativelanguage.googleapis.com" &&
     /^\/v1\/models\/[^/]+:generateContent$/.test(pathname)
   )
     return gemini(request);
+  if (hostname === "graph.facebook.com") return instagram(url);
   throw new Error(`Tests use no network, but something asked for ${hostname}${pathname}`);
 };
