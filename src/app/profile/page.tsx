@@ -53,7 +53,10 @@ export default async function ProfilePage() {
         ) : (
           <p className="muted">
             Haven&apos;t posted any? Skip this. Your answers below are enough. If you have, the app
-            can read your 20 most recent reels and draft a few of the answers for you to check.
+            can read your 20 most recent reels
+            {profile.confirmed
+              ? " and base ideas on them too."
+              : " and draft a few of the answers for you to check."}
           </p>
         )}
         <ActionForm action={readReels} pending="Reading your reels. This can take a minute.">

@@ -23,7 +23,7 @@ export async function readReels(): Promise<FormState> {
       encryptionKey: env().TOKEN_ENCRYPTION_KEY,
     });
     if (!count)
-      return "There are no reels on this account yet, and that's fine. Your ideas will come from your answers below.";
+      return "No reels found on this account, and that's fine. Your ideas will come from your answers below.";
     const missing = refused.length
       ? ` For some of them, this didn't come through from Instagram: ${refused.join(", ")}.`
       : "";
