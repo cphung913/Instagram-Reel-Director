@@ -1,10 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./support";
 
-test("sign in with Instagram, then sign out", async ({ page }) => {
+test("sign in with Instagram, then sign out", async ({ page, isMobile }) => {
   await page.goto("/");
+  const windows: Page[] = [];
+  page.on("popup", (popup) => windows.push(popup));
   await page.getByRole("link", { name: "Continue with Instagram" }).click();
   await expect(page.getByText("@demo.creator")).toBeVisible();
+
+  // A phone stays in the same tab. Elsewhere a pop-up opens, and closes itself when done.
+  expect(windows).toHaveLength(isMobile ? 0 : 1);
+  await expect.poll(() => windows.every((popup) => popup.isClosed())).toBe(true);
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Continue with Instagram" })).toBeVisible();
@@ -30,6 +36,20 @@ test("someone who isn't allowed is told their account ID", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("alert")).toContainText("17841400000000001");
   await page.goto("/?problem=private&account=<b>1</b>");
   await expect(page.getByRole("main").getByRole("alert")).not.toContainText("account ID");
+});
+
+test("cancelling at Meta is explained on the page where it started", async ({ page }) => {
+  await page.goto("/");
+  // Meta's sign-in, as it answers when someone presses Cancel.
+  await page.context().route(/\/api\/auth\/instagram(\?popup)?$/, async (route) => {
+    // Fetched for its cookie. A page that moves on, because Safari's engine can't fake a redirect.
+    await route.fetch({ maxRedirects: 0 });
+    const next = "/api/auth/instagram/callback?error=access_denied";
+    const body = `<meta http-equiv="refresh" content="0;url=${next}">`;
+    await route.fulfill({ contentType: "text/html", body });
+  });
+  await page.getByRole("link", { name: "Continue with Instagram" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("cancelled");
 });
 
 test("a sign-in answer works only once", async ({ page }) => {

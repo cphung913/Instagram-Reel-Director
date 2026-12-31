@@ -15,6 +15,17 @@ export const allowedAccounts = (
 export const isAllowed = (instagramId: string, allowed: Allowed) =>
   allowed === "anyone" || allowed.includes(instagramId);
 
+/** One sign-in can share several accounts. Only the one that may use the app is taken. */
+export function chooseAccount(
+  shared: InstagramAccount[],
+  allowed: Allowed,
+): { account: InstagramAccount } | { problem: "none" | "private" | "several"; id?: string } {
+  const usable = shared.filter(({ id }) => isAllowed(id, allowed));
+  if (!shared[0]) return { problem: "none" };
+  if (usable.length > 1 || (!usable[0] && shared.length > 1)) return { problem: "several" };
+  return usable[0] ? { account: usable[0] } : { problem: "private", id: shared[0].id };
+}
+
 /** Creates or updates the account. Returns null, saving nothing, for anyone not allowed. */
 export async function signInAccount(
   db: Db,
