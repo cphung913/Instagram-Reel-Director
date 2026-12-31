@@ -1,9 +1,8 @@
 import { z } from "zod";
 import type { Instagram, PastReel, ReelResults } from "./types";
 
-const GRAPH = "https://graph.instagram.com";
 const VERSION = "v26.0";
-const SCOPES = ["instagram_business_basic", "instagram_business_manage_insights"];
+const GRAPH = `https://graph.facebook.com/${VERSION}`;
 
 const METRICS = [
   "views",
@@ -16,13 +15,10 @@ const METRICS = [
   "reels_skip_rate",
 ] as const satisfies (keyof ReelResults)[];
 
-const shortToken = z.object({ access_token: z.string() });
-/** Meta's docs show some answers wrapped in a list. Both forms are accepted. */
-const maybeWrapped = <T extends z.ZodType>(answer: T) =>
-  z.union([z.object({ data: z.array(answer).min(1) }).transform((v) => v.data[0]!), answer]);
-const longToken = z.object({ access_token: z.string(), expires_in: z.number() });
+/** Without `expires_in` the token lasts until the user removes the app. */
+const token = z.object({ access_token: z.string(), expires_in: z.number().optional() });
 // Text only: as a number, an ID this long would be rounded to someone else's.
-const account = z.object({ user_id: z.string(), username: z.string() });
+const accounts = z.object({ data: z.array(z.object({ id: z.string(), username: z.string() })) });
 
 const media = z.object({
   data: z.array(
@@ -54,11 +50,14 @@ export class InstagramError extends Error {}
 type Config = {
   appId: string;
   appSecret: string;
+  /** Names the permissions and the redirect address saved in the Meta app. */
+  loginConfigId: string;
   appUrl: string;
   fetch?: typeof fetch;
   readingMs?: number;
 };
 
+/** Meta's "Instagram API with Unified Login", the only one new Meta apps can use. */
 export function liveInstagram(config: Config): Instagram {
   const send = config.fetch ?? fetch;
   /** For all of someone's reels together. What was read by then is used. */
@@ -100,57 +99,48 @@ export function liveInstagram(config: Config): Instagram {
   }
 
   return {
-    authorizeUrl(state) {
+    authorizeUrl(state, { popup }) {
       const params = new URLSearchParams({
         client_id: config.appId,
+        config_id: config.loginConfigId,
         redirect_uri: redirectUri,
         response_type: "code",
-        scope: SCOPES.join(","),
+        // Without this, someone signed in to Facebook is never offered Instagram.
+        prompt: "login",
         state,
+        ...(popup && { display: "popup" }),
       });
-      return `https://www.instagram.com/oauth/authorize?${params}`;
+      return `https://www.facebook.com/dialog/oauth?${params}`;
     },
 
     async signIn(code) {
-      const short = await call(
-        maybeWrapped(shortToken),
-        "https://api.instagram.com/oauth/access_token",
+      const { access_token: accessToken, expires_in: seconds } = await get(
+        token,
+        "oauth/access_token",
         {
-          method: "POST",
-          body: new URLSearchParams({
-            client_id: config.appId,
-            client_secret: config.appSecret,
-            grant_type: "authorization_code",
-            redirect_uri: redirectUri,
-            code,
-          }),
+          client_id: config.appId,
+          client_secret: config.appSecret,
+          redirect_uri: redirectUri,
+          code,
         },
       );
-      const long = await get(longToken, "access_token", {
-        grant_type: "ig_exchange_token",
-        client_secret: config.appSecret,
-        access_token: short.access_token,
+      const shared = await get(accounts, "me/assigned_instagram_accounts", {
+        fields: "id,username",
+        limit: "100",
+        access_token: accessToken,
       });
-      const found = await get(maybeWrapped(account), `${VERSION}/me`, {
-        fields: "user_id,username",
-        access_token: long.access_token,
-      });
-      return {
-        id: found.user_id,
-        username: found.username,
-        accessToken: long.access_token,
-        expiresAt: new Date(Date.now() + long.expires_in * 1000),
-      };
+      const expiresAt = seconds ? new Date(Date.now() + seconds * 1000) : null;
+      return shared.data.map((account) => ({ ...account, accessToken, expiresAt }));
     },
 
-    async recentReels(accessToken, limit) {
+    async recentReels({ id, accessToken }, limit) {
       const deadline = AbortSignal.timeout(readingMs);
       const read = <T>(schema: z.ZodType<T>, path: string, params: Record<string, string>) =>
         get(schema, path, { ...params, access_token: accessToken }, deadline);
       const videos: z.output<typeof media>["data"] = [];
       let after: string | undefined;
       for (let page = 0; page < 10 && videos.length < limit; page++) {
-        const answer = await read(media, `${VERSION}/me/media`, {
+        const answer = await read(media, `${id}/media`, {
           fields: "id,media_type,permalink,timestamp",
           limit: "50",
           ...(after && { after }),
@@ -163,13 +153,13 @@ export function liveInstagram(config: Config): Instagram {
       const describe = async (video: (typeof videos)[number]): Promise<PastReel> => {
         const [caption, ...values] = await Promise.all([
           optional(
-            read(z.object({ caption: z.string().optional() }), `${VERSION}/${video.id}`, {
+            read(z.object({ caption: z.string().optional() }), video.id, {
               fields: "caption",
             }),
           ),
           ...METRICS.map((metric) =>
             optional(
-              read(insight, `${VERSION}/${video.id}/insights`, {
+              read(insight, `${video.id}/insights`, {
                 metric,
               }),
             ),

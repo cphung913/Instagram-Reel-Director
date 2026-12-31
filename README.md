@@ -24,9 +24,11 @@ Claude has no stand-in: ideas and scripts need `ANTHROPIC_API_KEY` in `.env` and
 it, the app says what is missing instead of making something up. While you use the stand-in sign-in
 with a key, start the website with `pnpm dev -H localhost`, so nobody else on your network can sign
 in and spend money on it.
+To sign in with a real Instagram account, follow [docs/instagram.md](docs/instagram.md).
 Integration tests use a second database: `docker compose exec postgres createdb -U reel reel_test`.
 
-`pnpm check` runs the fast checks and `pnpm test:e2e` the browser tests.
+`pnpm check` runs the fast checks, `pnpm test:fail-first` tries new unit tests on the old code, and
+`pnpm test:e2e` runs the browser tests.
 
 ## Find out more
 
