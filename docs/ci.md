@@ -17,24 +17,43 @@ After a merge, Railway deploys `main` and the live site is checked. See [deploy.
 
 A pull request runs what its changes can affect. `main` runs everything after each merge.
 
-| Job                                                     | On a pull request                                                                        | On `main`                 |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------- |
-| Format, lint, types, migrations, workflow lint          | Always                                                                                   | Always                    |
-| Unit and integration tests                              | The test files that import something that changed, directly or through other files       | All, with coverage limits |
-| Playwright on desktop Chrome and iPhone Safari's engine | The journey from sign-in to a finished video, and the tests of the features that changed | All                       |
-| The production image, started and checked               | When settings, dependencies, the Dockerfile or how the app starts changed                | Always                    |
-| Dependency audit                                        | When dependencies changed                                                                | Always                    |
+| Job                                                     | On a pull request                                                                    | On `main`                 |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------- |
+| Formatting                                              | Always                                                                               | Always                    |
+| Lint, types, migrations, workflow lint                  | Unless only text changed                                                             | Always                    |
+| Unit and integration tests                              | The test files that import something that changed, directly or through other files   | All, with coverage limits |
+| Playwright on desktop Chrome and iPhone Safari's engine | The journey from sign-in to a finished video, and the tests tagged with what changed | All                       |
+| The production image, started and checked               | When settings, dependencies, the Dockerfile or how the app starts changed            | Always                    |
+| Dependency audit                                        | When dependencies changed                                                            | Always                    |
 
 `.github/scripts/ci-plan.mjs` makes the choice, and each run's summary page shows it. A file that the
-script doesn't know runs everything, so a new kind of file is slow rather than untested. App code
-outside the script's `areas` list runs every browser test. When a feature gets its own browser tests,
-add its files there.
+script doesn't know runs everything, so a new kind of file is slow rather than untested.
+
+### Tags
+
+Every browser test has one or more tags that say which part of the app it covers, such as `@film`:
+
+```ts
+test("a take plays only for its owner", { tag: "@film" }, async ({ page }) => {
+```
+
+The `areas` list in the script says which tags cover which code. Code that isn't on the list runs
+every browser test. `@core` marks the whole journey, which runs for any change to app code in `src`.
+A new tag needs an area, and `tests/unit/ci-plan.test.ts` fails without one.
+
+CI labels each pull request with the tags it runs, such as `tests: film`. Add a label by hand to run
+more, or `tests: all` for every browser test. Removing one doesn't skip tests that the changed files
+ask for.
+
+Unit and integration tests need no tags, because their imports already say what they cover.
+
+### Reading the result
 
 "CI passed" compares the results with that choice. A job that was skipped without being left out on
 purpose fails it.
 
-Browser tests spread over more machines as spec files are added, one per four files and six at most.
-Tests within a file stay on one machine, so split a long file.
+Browser tests spread over more machines as tests are added, one for every 16 and six at most. Tests
+within a file stay on one machine, so split a long file.
 
 To run everything on a branch, choose "Run workflow" for CI in the Actions tab.
 

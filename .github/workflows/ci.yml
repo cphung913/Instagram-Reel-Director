@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+    # A label such as "tests: film" adds tests, so adding one starts a new run.
+    types: [opened, reopened, synchronize, labeled]
   push:
     branches: [main]
   # Runs everything on any branch, from the Actions tab.
@@ -29,9 +31,32 @@ jobs:
         with: { fetch-depth: 2 }
       - id: plan
         run: node .github/scripts/ci-plan.mjs
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+
+  # Shows on the pull request which tests it runs. Labels set by a workflow start no new run.
+  label:
+    name: Label the pull request
+    needs: plan
+    # Pull requests from forks and Dependabot get no right to set labels.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]' &&
+      fromJSON(needs.plan.outputs.plan).labels[0] != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - run: jq '{labels}' <<< "$PLAN" | gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --input - --silent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ needs.plan.outputs.plan }}
+          PR: ${{ github.event.pull_request.number }}
 
   static:
     name: Format, lint and types
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -39,19 +64,23 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm format:check
       - run: pnpm lint
+        if: ${{ fromJSON(needs.plan.outputs.plan).code }}
       - run: pnpm typecheck
+        if: ${{ fromJSON(needs.plan.outputs.plan).code }}
       - name: Check that migrations match the schema
+        if: ${{ fromJSON(needs.plan.outputs.plan).code }}
         run: |
           pnpm db:generate --name drift
           git add --intent-to-add drizzle
           git diff --exit-code drizzle
       - name: Check that no migration on main was changed or removed
-        if: ${{ github.event_name == 'pull_request' }}
+        if: ${{ github.event_name == 'pull_request' && fromJSON(needs.plan.outputs.plan).code }}
         run: |
           git fetch --quiet --depth 1 origin main
           git diff --exit-code --no-renames --diff-filter=MDT FETCH_HEAD -- 'drizzle/*.sql' ||
             { echo "::error::Add a new migration instead, because this one may already have run. If you didn't touch it, bring main into this branch."; exit 1; }
       - name: Check the workflow files
+        if: ${{ fromJSON(needs.plan.outputs.plan).code }}
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.9@sha256:a0383f60d92601e2694e24b24d37df7b6a40bed7cedbc447611c50009bf02d94 -color
 
   unit:
@@ -88,7 +117,7 @@ jobs:
   e2e:
     name: End-to-end tests (${{ matrix.shard }})
     needs: plan
-    if: ${{ fromJSON(needs.plan.outputs.plan).specs[0] != null }}
+    if: ${{ fromJSON(needs.plan.outputs.plan).tags[0] != null }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -106,10 +135,10 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm exec playwright install --with-deps --only-shell chromium webkit
       - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
-      - run: xargs pnpm test:e2e --shard "$SHARD" <<< "$SPECS"
+      - run: pnpm test:e2e --shard "$SHARD" --grep "$GREP"
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-          SPECS: ${{ join(fromJSON(needs.plan.outputs.plan).specs, ' ') }}
+          GREP: ${{ fromJSON(needs.plan.outputs.plan).grep }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:

@@ -35,7 +35,11 @@ trusts people with write access, so it stops accidents and not a determined pers
 
 December 31, 2026. The owner asked for CI that stays fast as the project grows, without every test on
 every pull request. A full run took three and a half minutes, two of them browser tests, and both
-grow with the app. GitHub's merge queue would run everything just before each merge, but it isn't
+grow with the app. The owner also asked for tags on tests and on pull requests. Changed files pick the
+tags and the labels follow, because a label that someone forgets would hide a test. Labels set by
+hand only add tests.
+
+GitHub's merge queue would run everything just before each merge, but it isn't
 offered for repositories owned by a personal account. So the full run comes right after the merge,
 and a failure there opens an issue. Reopen this if `main` breaks often, or if the repository moves
 to an organization. See [ci.md](ci.md).
