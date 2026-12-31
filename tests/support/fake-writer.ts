@@ -17,6 +17,7 @@ export const fakeWriter: Writer = {
       tasteSummary: accepted.length ? `Liked: ${accepted.map((idea) => idea.hook).join("; ")}` : "",
       ideas: Array.from({ length: count }, (_, i) => ({
         hook: `Sample hook number ${used + i + 1}`,
+        about: `Sample story number ${used + i + 1}`,
         fit: accepted.length
           ? `Close to "${accepted[0]!.hook}", which you accepted.`
           : "Your planning reels are saved most.",

@@ -195,5 +195,15 @@ test("Gemini is told about the idea, not the account behind it", async () => {
   const { id } = await createUser(db);
   const writeScript = vi.fn(fakeWriter.writeScript);
   await createReel(db, id, await addTypedIdea(db, id, "Hook"), { ...fakeWriter, writeScript });
-  expect(writeScript.mock.calls[0]![1]).toEqual({ hook: "Hook", fit: "" });
+  expect(writeScript.mock.calls[0]![1]).toEqual({ hook: "Hook", about: "", fit: "" });
+});
+
+test("a suggested idea's script is written from what the reel is about", async () => {
+  const { id } = await createUser(db);
+  await suggestIdeas(db, id, fakeWriter);
+  const [idea] = await listIdeas(db, id, "pending");
+  const writeScript = vi.fn(fakeWriter.writeScript);
+  await createReel(db, id, idea!.id, { ...fakeWriter, writeScript });
+  expect(idea!.about).toContain("Sample story");
+  expect(writeScript.mock.calls[0]![1]).toMatchObject({ about: idea!.about });
 });

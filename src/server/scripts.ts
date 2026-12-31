@@ -96,8 +96,8 @@ async function writeReel(
     where: and(eq(ideas.id, ideaId), eq(ideas.userId, userId), ne(ideas.status, "rejected")),
   });
   if (!idea) throw new UserError("That idea is no longer in your list. Reload to see your ideas.");
-  const { hook, fit } = idea;
-  const script = await writer.writeScript(await creatorContext(db, userId), { hook, fit });
+  const { hook, about, fit } = idea;
+  const script = await writer.writeScript(await creatorContext(db, userId), { hook, about, fit });
   const written = script.parts.map(withinLimits).filter(saysSomething).slice(0, MAX_PARTS);
   if (!written.length) throw new UserError("No script came back. Please try again.");
 

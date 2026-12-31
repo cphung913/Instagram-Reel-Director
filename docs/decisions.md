@@ -103,6 +103,14 @@ the recent ones to Gemini with each request for ideas or scripts. The user can e
 summary, and the app then leaves it alone until the user clears it
 ([#4](https://github.com/cphung913/instagram-reel-director/pull/4)).
 
+### The survey is enough without past reels
+
+December 31, 2026. The owner's account has no reels, so ideas have to come from the survey alone. It
+asks for things that happened and what viewers say, because in a trial with a small local model,
+Gemma 4 E4B, the old three questions gave ideas anyone could post. Two answers need some detail: with
+"I go to the gym" the model had nothing to write but gaps. Profiles saved before the survey grew are
+sent back to it once. Reopen the wording when real creators have filled it in.
+
 ### AI watches every take, and its verdict is only advice
 
 December 31, 2026. Owner. Gemini judges the hook, words, delivery, energy, pacing, framing, lighting

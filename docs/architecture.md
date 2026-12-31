@@ -22,14 +22,14 @@ Postgres, and the worker takes it from there.
 
 ## From idea to video
 
-| Step    | What happens                                                                           | Code                                                   |
-| ------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Sign in | Instagram confirms the account, and the allowed list decides whether it may come in    | `src/app/api/auth/instagram`, `src/server/accounts.ts` |
-| Profile | Gemini drafts topics, audience and style from recent reels, and the user corrects them | `src/server/profiles.ts`                               |
-| Ideas   | Gemini suggests five ideas, and the user accepts or rejects each one                   | `src/server/ideas.ts`                                  |
-| Script  | Gemini writes a script in parts, and the user edits, moves or rewrites them            | `src/server/scripts.ts`                                |
-| Film    | The browser uploads takes. The worker converts them and has Gemini watch them          | `src/server/clips.ts`, `src/media`                     |
-| Finish  | The worker joins the chosen takes into one MP4                                         | `src/server/exports.ts`, `src/media/build.ts`          |
+| Step    | What happens                                                                                       | Code                                                   |
+| ------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Sign in | Instagram confirms the account, and the allowed list decides whether it may come in                | `src/app/api/auth/instagram`, `src/server/accounts.ts` |
+| Profile | The user answers a survey. Gemini can draft three of the answers from past reels, if there are any | `src/survey.ts`, `src/server/profiles.ts`              |
+| Ideas   | Gemini suggests five ideas, and the user accepts or rejects each one                               | `src/server/ideas.ts`                                  |
+| Script  | Gemini writes a script in parts, and the user edits, moves or rewrites them                        | `src/server/scripts.ts`                                |
+| Film    | The browser uploads takes. The worker converts them and has Gemini watch them                      | `src/server/clips.ts`, `src/media`                     |
+| Finish  | The worker joins the chosen takes into one MP4                                                     | `src/server/exports.ts`, `src/media/build.ts`          |
 
 A reel's step is worked out from its parts and takes each time, in `listReels`. It is not saved, so
 it can't disagree with them.
@@ -77,7 +77,7 @@ been `processing` for an hour counts as stuck, and the page offers a retry.
 | Table           | Holds                                                                        |
 | --------------- | ---------------------------------------------------------------------------- |
 | `users`         | The Instagram account and its encrypted access token                         |
-| `profiles`      | Topics, audience, style and the taste summary                                |
+| `profiles`      | The answers to the survey and the taste summary                              |
 | `past_reels`    | Captions and results of the 20 most recent reels at each read                |
 | `ideas`         | Every idea, whether it was accepted, and why                                 |
 | `reels`,`parts` | The script, and the chosen take of each part                                 |

@@ -22,7 +22,8 @@ export async function readReels(): Promise<FormState> {
       },
       encryptionKey: env().TOKEN_ENCRYPTION_KEY,
     });
-    if (!count) return "No reels found, so please describe your account below.";
+    if (!count)
+      return "No reels found on this account, and that's fine. Your ideas will come from your answers below.";
     const missing = refused.length
       ? ` For some of them, this didn't come through from Instagram: ${refused.join(", ")}.`
       : "";
@@ -40,8 +41,14 @@ export async function save(_state: FormState, form: FormData): Promise<FormState
       user.id,
       {
         topics: text(form, "topics"),
+        background: text(form, "background"),
         audience: text(form, "audience"),
+        audienceQuestions: text(form, "audienceQuestions"),
         style: text(form, "style"),
+        opinions: text(form, "opinions"),
+        goal: text(form, "goal"),
+        filming: text(form, "filming"),
+        avoid: text(form, "avoid"),
       },
       form.has("tasteShown")
         ? { shown: text(form, "tasteShown", 5000), text: text(form, "tasteSummary", 2000) }

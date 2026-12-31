@@ -6,7 +6,7 @@ import { addTypedIdea, creatorContext, decideIdea, listIdeas, suggestIdeas } fro
 import { getProfile, saveProfile } from "@/server/profiles";
 import { testDatabaseUrl } from "../support/database";
 import { fakeWriter } from "../support/fake-writer";
-import { createUser } from "../support/users";
+import { answers, createUser } from "../support/users";
 
 const { db, close } = connect(testDatabaseUrl);
 afterAll(close);
@@ -31,10 +31,36 @@ test("later suggestions are told what was accepted, rejected and why", async () 
   expect((await getProfile(db, id)).tasteSummary).toContain(first!.hook);
 });
 
+test("ideas are asked for with the whole survey, and keep what the reel is about", async () => {
+  const { id } = await createUser(db);
+  await saveProfile(db, id, answers);
+  const suggest = vi.fn(fakeWriter.suggestIdeas);
+  await suggestIdeas(db, id, { ...fakeWriter, suggestIdeas: suggest });
+  expect(suggest.mock.calls[0]![0]).toMatchObject({ profile: answers, pastReels: [] });
+  const saved = await listIdeas(db, id, "pending");
+  expect(saved.map((idea) => idea.about)).toContain("Sample story number 1");
+});
+
+test("no taste is claimed before the first decision", async () => {
+  const { id } = await createUser(db);
+  const guessing = {
+    ...fakeWriter,
+    suggestIdeas: async () => ({
+      tasteSummary: "Likes chess",
+      ideas: [{ hook: "Hook", about: "", fit: "" }],
+    }),
+  };
+  await suggestIdeas(db, id, guessing);
+  expect((await getProfile(db, id)).tasteSummary).toBe("");
+  const [idea] = await listIdeas(db, id, "pending");
+  await decideIdea(db, id, idea!.id, "accepted", null);
+  await suggestIdeas(db, id, guessing);
+  expect((await getProfile(db, id)).tasteSummary).toBe("Likes chess");
+});
+
 test("an edited taste summary is never overwritten", async () => {
   const { id } = await createUser(db);
-  const profile = { topics: "a", audience: "b", style: "c" };
-  await saveProfile(db, id, profile, { shown: "", text: "Mine" });
+  await saveProfile(db, id, answers, { shown: "", text: "Mine" });
   await addTypedIdea(db, id, "Something I like");
   await suggestIdeas(db, id, fakeWriter);
   expect((await getProfile(db, id)).tasteSummary).toBe("Mine");

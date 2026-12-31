@@ -7,7 +7,7 @@ import { stepPath } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
 import { listIdeas } from "@/server/ideas";
-import { getProfile } from "@/server/profiles";
+import { getProfile, surveyDone } from "@/server/profiles";
 import { listReels } from "@/server/scripts";
 import { requireUser } from "@/server/session";
 import { addOwn, decide, suggest } from "./actions";
@@ -18,7 +18,7 @@ const working = "Working on it. Writing the script can take a minute.";
 
 export default async function IdeasPage() {
   const user = await requireUser();
-  if (!(await getProfile(db(), user.id)).confirmed) redirect("/profile");
+  if (!surveyDone(await getProfile(db(), user.id))) redirect("/profile");
   const [undecided, saved, reels] = await Promise.all([
     listIdeas(db(), user.id, "pending"),
     listIdeas(db(), user.id, "accepted"),
@@ -40,6 +40,7 @@ export default async function IdeasPage() {
             {undecided.map((idea, i) => (
               <li key={idea.id} className={`poster ${colours[i]}`}>
                 <h3>{idea.hook}</h3>
+                {idea.about && <p>{idea.about}</p>}
                 <p className="muted">{idea.fit}</p>
                 <ActionForm action={decide} pending={working}>
                   <input type="hidden" name="idea" value={idea.id} />

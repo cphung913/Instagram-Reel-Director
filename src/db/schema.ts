@@ -47,8 +47,14 @@ const userId = () =>
 export const profiles = pgTable("profiles", {
   userId: userId().primaryKey(),
   topics: text("topics").notNull().default(""),
+  background: text("background").notNull().default(""),
   audience: text("audience").notNull().default(""),
+  audienceQuestions: text("audience_questions").notNull().default(""),
   style: text("style").notNull().default(""),
+  opinions: text("opinions").notNull().default(""),
+  goal: text("goal").notNull().default(""),
+  filming: text("filming").notNull().default(""),
+  avoid: text("avoid").notNull().default(""),
   tasteSummary: text("taste_summary").notNull().default(""),
   /** Once the user edits the summary, the app never overwrites it. */
   tasteEdited: boolean("taste_edited").notNull().default(false),
@@ -79,6 +85,7 @@ export const ideas = pgTable(
     id: id(),
     userId: userId(),
     hook: text("hook").notNull(),
+    about: text("about").notNull().default(""),
     fit: text("fit").notNull().default(""),
     source: ideaSource("source").notNull(),
     status: ideaStatus("status").notNull().default("pending"),

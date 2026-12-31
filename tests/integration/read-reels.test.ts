@@ -3,7 +3,7 @@ import { connect } from "@/db/client";
 import { getPastReels, saveProfile } from "@/server/profiles";
 import { testDatabaseUrl } from "../support/database";
 import { fakeInstagram } from "../support/fake-instagram";
-import { createUser, encryptionKey } from "../support/users";
+import { answers, createUser, encryptionKey } from "../support/users";
 
 const { requireUser, revalidatePath } = vi.hoisted(() => ({
   requireUser: vi.fn(),
@@ -29,7 +29,7 @@ beforeEach(() => revalidatePath.mockClear());
 
 test("reading reels again for a confirmed profile needs no Gemini key", async () => {
   const user = await createUser(db);
-  await saveProfile(db, user.id, { topics: "chess", audience: "beginners", style: "dry" });
+  await saveProfile(db, user.id, answers);
   requireUser.mockResolvedValue(user);
   expect(await readReels()).toEqual({ done: "Read 3 recent reels." });
 });
@@ -40,4 +40,12 @@ test("without a key the draft fails by name, and the page still shows the reels 
   expect((await readReels()).error).toContain("GEMINI_API_KEY");
   expect(await getPastReels(db, user.id)).toHaveLength(3);
   expect(revalidatePath).toHaveBeenCalledWith("/profile");
+});
+
+test("an account without reels is told that its answers are enough", async () => {
+  requireUser.mockResolvedValue(await createUser(db));
+  vi.spyOn(fakeInstagram, "recentReels").mockResolvedValueOnce({ reels: [], refused: [] });
+  const { done, error } = await readReels();
+  expect(error).toBeUndefined();
+  expect(done).toContain("Your ideas will come from your answers");
 });

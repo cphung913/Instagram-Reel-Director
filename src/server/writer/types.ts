@@ -1,6 +1,22 @@
 import type { ReelResults } from "@/server/instagram/types";
 
-export type ProfileText = { topics: string; audience: string; style: string };
+/** The survey, in the creator's own words. Ideas rest on it, most of all before any reel is posted. */
+export type ProfileText = {
+  topics: string;
+  /** What they have done themselves, which is all an idea may claim about them. */
+  background: string;
+  audience: string;
+  /** What that audience asks, and what the creator tells them. */
+  audienceQuestions: string;
+  style: string;
+  opinions: string;
+  goal: string;
+  filming: string;
+  avoid: string;
+};
+
+/** The answers that past reels can suggest. */
+export type ProfileDraft = Pick<ProfileText, "topics" | "audience" | "style">;
 
 /** One part of a script, filmed as one clip. */
 export type PartText = {
@@ -21,17 +37,20 @@ export type CreatorContext = {
   scriptEdits: { byCreator: boolean; request: string | null; before: PartText; after: PartText }[];
 };
 
+/** `about` is what the reel says after the hook. Empty for an idea the creator typed. */
+export type IdeaText = { hook: string; about: string; fit: string };
+
 export type Suggestions = {
   tasteSummary: string;
-  ideas: { hook: string; fit: string }[];
+  ideas: IdeaText[];
 };
 
 export interface Writer {
-  draftProfile(pastReels: CreatorContext["pastReels"]): Promise<ProfileText>;
+  draftProfile(pastReels: CreatorContext["pastReels"]): Promise<ProfileDraft>;
   suggestIdeas(context: CreatorContext, count: number): Promise<Suggestions>;
   writeScript(
     context: CreatorContext,
-    idea: { hook: string; fit: string },
+    idea: IdeaText,
   ): Promise<{ title: string; parts: PartText[] }>;
   rewritePart(
     context: CreatorContext,

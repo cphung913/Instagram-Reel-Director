@@ -3,7 +3,7 @@ import type { Db } from "@/db/client";
 import { ideas, profiles, scriptEdits, type Idea } from "@/db/schema";
 import { UserError } from "./errors";
 import { oneAtATime } from "./one-at-a-time";
-import { aboutReel, getPastReels, getProfile } from "./profiles";
+import { aboutReel, getPastReels, getProfile, surveyAnswers } from "./profiles";
 import type { CreatorContext, Writer } from "./writer";
 
 const BATCH = 5;
@@ -35,7 +35,7 @@ export async function creatorContext(db: Db, userId: string): Promise<CreatorCon
     }),
   ]);
   return {
-    profile: { topics: profile.topics, audience: profile.audience, style: profile.style },
+    profile: surveyAnswers(profile),
     tasteSummary: profile.tasteSummary,
     pastReels: reels.map(aboutReel),
     decidedIdeas: decided.map((idea) => ({
@@ -63,7 +63,8 @@ async function suggest(db: Db, userId: string, writer: Writer) {
       "Film, save or reject some of these first, so the next ideas can learn from it.",
     );
   const { ideas: suggested, ...answer } = await writer.suggestIdeas(context, BATCH);
-  const tasteSummary = answer.tasteSummary.trim();
+  // With nothing decided there is no taste yet, only the model repeating the survey.
+  const tasteSummary = context.decidedIdeas.length ? answer.tasteSummary.trim() : "";
   if (!suggested.length) throw new UserError("No new ideas came back. Please try again.");
 
   await db.transaction(async (tx) => {
