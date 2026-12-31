@@ -80,7 +80,7 @@ function parseJson(text: string): unknown {
 }
 
 /** Says what to fix, because trying again won't help. */
-function refusal(error: InstanceType<typeof Anthropic.APIError>): string {
+function refusal(error: { status: number | undefined; error: unknown }): string {
   if (error instanceof Anthropic.AuthenticationError)
     return "Claude didn't accept the API key. Correct ANTHROPIC_API_KEY and restart the app.";
   const answer = z.object({ error: z.object({ message: z.string() }) }).safeParse(error.error);
