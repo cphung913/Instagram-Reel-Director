@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { everyAccount } from "./tests/e2e/accounts";
 
 const port = Number(process.env.E2E_PORT ?? 3100);
 const baseURL = `http://localhost:${port}`;
@@ -14,8 +15,11 @@ const env = {
   APP_URL: baseURL,
   SESSION_SECRET: "end-to-end-tests-only-session-secret",
   TOKEN_ENCRYPTION_KEY: "end-to-end-tests-only-encryption-key",
-  FAKE_SERVICES: "true",
-  ANTHROPIC_API_KEY: "end-to-end-tests-only-key",
+  ALLOWED_INSTAGRAM_IDS: everyAccount(),
+  META_APP_ID: "1",
+  META_APP_SECRET: "end-to-end-tests-only",
+  META_LOGIN_CONFIG_ID: "2",
+  GEMINI_API_KEY: "end-to-end-tests-only-key",
   STORAGE_DIR: "test-results/storage",
 };
 

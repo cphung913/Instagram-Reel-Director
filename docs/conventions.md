@@ -15,7 +15,8 @@ to do. This page covers what they can't check. The rules that matter most are in
   `decideIdea` only touches pending ideas, and `finishUpload` stops when the clip is already there.
 - Give a script part's text a version, and refuse a change based on an old one. `savePart` does this
   and keeps what was typed. The profile has no version, so there the last save wins.
-- Wrap slow, paid work for a user in `oneAtATime`, so a second tab doesn't pay twice.
+- Wrap a user's slow work that costs money or uses up a limit in `oneAtATime`, so a second tab
+  doesn't spend twice.
 - Delete files last inside the transaction. If that fails, the rows stay and the user can try again.
 - Expect the worker to find its clip or reel deleted. Its job carries the folder so it can clean up.
 
@@ -33,7 +34,7 @@ to do. This page covers what they can't check. The rules that matter most are in
 - Read what people type, IDs and numbers with `text`, `idFrom` and `wholeNumber` from
   `src/server/fields.ts`. Compare the value of a pressed button with the ones you expect.
 - Check answers from other services with a Zod schema, as `src/server/instagram/live.ts` does.
-- Send people's text to Claude through `data()` in `src/server/writer/claude.ts`. It marks the text
+- Send people's text to Gemini through `data()` in `src/server/writer/gemini.ts`. It marks the text
   as material, so words inside it aren't taken as instructions.
 - Open an uploaded file only with `upload()` from `src/media/run.ts`. Without it, a playlist that
   poses as a video could make ffmpeg open other files.
@@ -60,7 +61,7 @@ to do. This page covers what they can't check. The rules that matter most are in
 | ----------- | ------------------- | ------------------------------------------------------------------ |
 | Unit        | `tests/unit`        | Logic, answers from other services, settings                       |
 | Integration | `tests/integration` | The database, the queue and ffmpeg, for real                       |
-| End to end  | `tests/e2e`         | What a person does, on desktop and phone sizes, with fake services |
+| End to end  | `tests/e2e`         | What a person does, on desktop and phone sizes, with faked network |
 | Smoke       | `tests/smoke`       | The production image in CI, and the live site after a deploy       |
 
 - Test what a user or caller can notice, not how the code does it.

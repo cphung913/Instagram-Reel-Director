@@ -49,9 +49,8 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           <>
             <InstagramSignIn />
             <p className="muted">
-              {env().FAKE_SERVICES
-                ? "Demo mode: this signs in to a practice account, not your Instagram."
-                : "Meta's sign-in opens. Choose Instagram there. Needs a public business or creator account."}
+              Meta&apos;s sign-in opens. Choose Instagram there. Needs a public business or creator
+              account.
             </p>
           </>
         )}

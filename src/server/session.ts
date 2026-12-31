@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db/client";
 import type { User } from "@/db/schema";
 import { env } from "@/env";
-import { allowedAccounts, findAllowedUser } from "./accounts";
+import { findAllowedUser } from "./accounts";
 
 type SessionData = { userId?: string; oauthState?: string; oauthPopup?: boolean };
 
@@ -24,7 +24,7 @@ export async function session() {
 
 export async function currentUser(): Promise<User | null> {
   const { userId } = await session();
-  return userId ? findAllowedUser(db(), userId, allowedAccounts(env())) : null;
+  return userId ? findAllowedUser(db(), userId, env().ALLOWED_INSTAGRAM_IDS) : null;
 }
 
 export async function requireUser(): Promise<User> {

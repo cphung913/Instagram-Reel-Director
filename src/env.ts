@@ -39,16 +39,14 @@ const workerSchema = z
 const signInSettings = ["META_APP_ID", "META_APP_SECRET", "META_LOGIN_CONFIG_ID"] as const;
 
 export const missingSignInSettings = (
-  env: { FAKE_SERVICES: unknown } & { [key in (typeof signInSettings)[number]]?: string },
-) => (env.FAKE_SERVICES ? [] : signInSettings.filter((key) => !env[key]));
+  env: Partial<Record<(typeof signInSettings)[number], string>>,
+) => signInSettings.filter((key) => !env[key]);
 
 const schema = z
   .object({
     ...shared,
     APP_URL: z.url().transform((v) => v.replace(/\/$/, "")),
     SESSION_SECRET: z.string().min(32),
-    /** Swaps Instagram for a stand-in. Nothing stands in for Claude. */
-    FAKE_SERVICES: optional.transform((v) => v === "true" || v === "instagram"),
     TOKEN_ENCRYPTION_KEY: z.string().min(32),
     ALLOWED_INSTAGRAM_IDS: optional.transform((v) =>
       (v ?? "")
@@ -59,31 +57,24 @@ const schema = z
     META_APP_ID: optional,
     META_APP_SECRET: optional,
     META_LOGIN_CONFIG_ID: optional,
-    ANTHROPIC_API_KEY: optional,
+    GEMINI_API_KEY: optional,
+    /** Writes profiles, ideas and scripts. Each model has its own free limit. */
+    GEMINI_MODEL: optional.transform((v) => v ?? "gemini-helium"),
     /** Set by Railway. The health check reports it, to tell which version is live. */
     RAILWAY_GIT_COMMIT_SHA: optional,
   })
   .superRefine((env, ctx) => {
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
-    if (!env.FAKE_SERVICES) checkBucket(env, issue);
+    checkBucket(env, issue);
     if (env.RAILWAY_ENVIRONMENT_NAME) {
       if (!env.APP_URL.startsWith("https://")) issue("APP_URL", "must start with https://");
       for (const key of ["SESSION_SECRET", "TOKEN_ENCRYPTION_KEY"] as const)
         if (env[key].includes("change-me")) issue(key, "is still the example value");
-      // Without it a local copy still runs, and says so where Claude is needed.
-      if (!env.ANTHROPIC_API_KEY)
-        issue("ANTHROPIC_API_KEY", "is required on a deployed environment");
-    }
-    if (env.FAKE_SERVICES) {
-      // Fake sign-in lets anyone in, so it must never reach a deployed app.
-      if (env.RAILWAY_ENVIRONMENT_NAME)
-        issue("FAKE_SERVICES", "cannot be used on a deployed environment");
-      return;
-    }
-    // A local copy starts without these, and its front page says that sign-in isn't set up.
-    if (env.RAILWAY_ENVIRONMENT_NAME)
+      // Without these a local copy still runs, and says what is missing where it is needed.
+      if (!env.GEMINI_API_KEY) issue("GEMINI_API_KEY", "is required on a deployed environment");
       for (const key of missingSignInSettings(env)) issue(key, "is required to sign in");
+    }
   });
 
 export type Env = z.output<typeof schema>;

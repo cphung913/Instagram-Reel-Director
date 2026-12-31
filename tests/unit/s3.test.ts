@@ -50,7 +50,6 @@ beforeAll(async () => {
       APP_URL: "http://localhost",
       SESSION_SECRET: "x".repeat(32),
       TOKEN_ENCRYPTION_KEY: "x".repeat(32),
-      FAKE_SERVICES: "true",
       BUCKET: "media",
       ENDPOINT: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
       ACCESS_KEY_ID: "id",

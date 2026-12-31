@@ -55,11 +55,18 @@ it.
 
 ## Product
 
+### Nothing in the app is faked
+
+December 31, 2026. Owner. The app used to come with a demo account and canned ideas, so a test could
+look like it worked when it didn't. Now a missing setting or a refused call is named on screen. The
+cost is that trying the app needs a Meta app and a Gemini key. Browser tests run the real code and
+answer its network calls from `tests/support/outside-world.ts`.
+
 ### Only listed Instagram accounts can sign in
 
-December 28, 2026. Meta must approve an app before strangers can use it, and every user costs money
-for Claude. `ALLOWED_INSTAGRAM_IDS` is checked on each request, so someone taken off the list is
-locked out as soon as the changed setting is live
+December 28, 2026. Meta must approve an app before strangers can use it, and every user costs
+money or uses up the free limit for Gemini. `ALLOWED_INSTAGRAM_IDS` is checked on each
+request, so someone taken off the list is locked out as soon as the changed setting is live
 ([#2](https://github.com/cphung913/instagram-reel-director/pull/2)). Reopen this together with
 Meta's app review.
 
@@ -79,7 +86,7 @@ uses. The steps are in [instagram.md](instagram.md).
 ### Learning means remembering
 
 December 27, 2026. No model is trained. The app saves decisions, reasons and script edits, and sends
-the recent ones to Claude with each request for ideas or scripts. The user can edit the taste
+the recent ones to Gemini with each request for ideas or scripts. The user can edit the taste
 summary, and the app then leaves it alone until the user clears it
 ([#4](https://github.com/cphung913/instagram-reel-director/pull/4)).
 
@@ -137,22 +144,36 @@ December 28, 2026. It opens files that come from outside. On Railway it knows on
 the bucket, and ffmpeg is given neither
 ([#6](https://github.com/cphung913/instagram-reel-director/pull/6)).
 
-### Claude writes, with a fallback model
+### Gemini writes, on its free tier
 
-December 28, 2026. Ideas and scripts use Claude Opus 5.6. Anthropic's automatic fallback answers
-when it declines a request. Prompts are in `src/server/writer/claude.ts`. Opus 5.6 needs 30-day data
-retention on the Claude account ([#4](https://github.com/cphung913/instagram-reel-director/pull/4)).
-No real answer has been judged yet.
+December 31, 2026. The owner doesn't want to pay for a model during development. Claude wrote before
+and has no free tier. Gemini has one, it can also watch video with sound, and one key covers both. A
+model on the owner's 16 GB Mac would share its memory with everything else and write worse.
+
+- `gemini-helium` writes by default. Google shows the free limits only in AI Studio. Others report
+  about 20 requests a day for it and 500 for `gemini-3.5-flash-lite`. `GEMINI_MODEL` changes it.
+- The app never changes models by itself. A used-up limit is shown, with what to do.
+- On the free tier Google may use what is sent to improve its products, and people may read it. The
+  [terms](https://ai.google.dev/gemini-api/terms) also ask for a paid project once people in the EEA,
+  Switzerland or the UK use the app. Turn on billing before anyone but the owner uses it.
+
+No real answer has been judged yet. Reopen this when the app is about to be deployed.
+
+### Stacked blocks are flex columns, not grids
+
+December 31, 2026. Safari's engine lays out a grid inside a grid many times over. The script page
+nests about six, and one more column rule froze it. As flex columns, a layout takes 2 ms instead of
+about 100. Only the phone tests in CI, which use that engine, notice.
 
 ## Known gaps
 
 These were left open on purpose, or found in review and judged small:
 
-- Nothing has run against real Instagram, the real Claude, Railway, a real bucket or an iPhone clip.
+- Nothing has run against real Instagram, the real Gemini, Railway, a real bucket or an iPhone clip.
 - Instagram access isn't renewed. The Meta app's configuration decides whether and when it ends.
   Signing in again replaces it.
 - Signing out clears one browser. A copied cookie works for up to 30 days, unless the account leaves
   the allowed list.
-- Nothing in the app caps what one person spends on Claude. The limit in the Claude Console does.
+- Nothing in the app caps what one person spends on Gemini. The limits of the Google project do.
 - An upload given up halfway leaves its pieces in storage until the part, reel or account is deleted.
 - "Very quiet" and "silence" are guesses, to be tuned on real clips.

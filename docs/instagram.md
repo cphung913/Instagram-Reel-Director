@@ -34,12 +34,11 @@ in needs Meta's App Review.
 
 | Setting                          | Value                                                                |
 | -------------------------------- | -------------------------------------------------------------------- |
-| `FAKE_SERVICES`                  | Empty                                                                |
 | `APP_URL`                        | `https://localhost:3000`, matching the redirect URL                  |
 | `META_APP_ID`, `META_APP_SECRET` | From the Meta app, under App settings, Basic. Not the Instagram ones |
 | `META_LOGIN_CONFIG_ID`           | The `config_id` in the Login URL that step 4 shows                   |
 | `ALLOWED_INSTAGRAM_IDS`          | Empty at first                                                       |
-| `ANTHROPIC_API_KEY`              | Your Claude key                                                      |
+| `GEMINI_API_KEY`                 | A key from [Google AI Studio](https://aistudio.google.com/api-keys)  |
 
 Meta only returns to an HTTPS address, so start the website with `pnpm dev:https` (add `-p 3001` for
 another port). The first time, it makes a certificate for your computer and asks for your computer's
