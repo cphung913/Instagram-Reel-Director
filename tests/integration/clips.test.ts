@@ -411,3 +411,28 @@ test("nobody can have someone else's take watched", async () => {
   await expect(askForCritique(db, queue, stranger, id)).rejects.toThrow("no longer exists");
   expect(queue.jobs).toHaveLength(1);
 });
+
+test("a critique stuck for an hour can be asked for again, but not one for an unprepared take", async () => {
+  const { userId, queue, add, clip } = await start();
+  const id = await add();
+  await askForCritique(db, queue, userId, id);
+  expect((await clip(id)).critiqueStatus).toBeNull();
+
+  const watching = { status: "ready", critiqueStatus: "processing" } as const;
+  await db.update(clips).set(watching).where(eq(clips.id, id));
+  await askForCritique(db, queue, userId, id);
+  expect(queue.jobs).toHaveLength(1);
+  await db
+    .update(clips)
+    .set({ updatedAt: new Date(Date.now() - 61 * 60 * 1000) })
+    .where(eq(clips.id, id));
+  await askForCritique(db, queue, userId, id);
+  expect(queue.jobs).toHaveLength(2);
+
+  await db
+    .update(clips)
+    .set({ critiqueStatus: "ready", updatedAt: new Date(Date.now() - 61 * 60 * 1000) })
+    .where(eq(clips.id, id));
+  await askForCritique(db, queue, userId, id);
+  expect(queue.jobs).toHaveLength(2);
+});

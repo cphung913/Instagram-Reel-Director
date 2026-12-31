@@ -17,7 +17,8 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Run `pnpm worker` in a second terminal. It checks and converts the clips you upload.
+Run `pnpm worker` in a second terminal. It checks and converts the clips you
+upload, and has Gemini watch them. Restart it after changing `.env`.
 
 The example settings use a stand-in for Instagram, so "Continue with Instagram" signs straight in.
 Gemini has no stand-in: ideas and scripts need `GEMINI_API_KEY` in `.env`. Without it, the app says
