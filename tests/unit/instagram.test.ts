@@ -1,7 +1,12 @@
 import { expect, test, vi } from "vitest";
 import { liveInstagram } from "@/server/instagram/live";
 
-const config = { appId: "app", appSecret: "hush", appUrl: "https://reels.example" };
+const config = {
+  appId: "app",
+  appSecret: "hush",
+  loginConfigId: "login",
+  appUrl: "https://reels.example",
+};
 
 function answering(answers: Record<string, unknown>) {
   const send = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -13,58 +18,81 @@ function answering(answers: Record<string, unknown>) {
   return { send, instagram: liveInstagram({ ...config, fetch: send as typeof fetch }) };
 }
 
-const long = { "/access_token": { access_token: "long", token_type: "bearer", expires_in: 3600 } };
-const me = { "/v26.0/me": { user_id: "178", username: "creator" } };
+const TOKEN = "/v26.0/oauth/access_token";
+const SHARED = "/v26.0/me/assigned_instagram_accounts";
+const creator = { id: "17841400000000001", username: "creator" };
 
-test("sends people to Instagram with the state and exact callback address", () => {
-  const url = new URL(liveInstagram(config).authorizeUrl("state-1"));
-  expect(url.origin + url.pathname).toBe("https://www.instagram.com/oauth/authorize");
-  expect(Object.fromEntries(url.searchParams)).toMatchObject({
+test("sends people to Meta with the state, saved login and exact callback address", () => {
+  const address = (popup: boolean) =>
+    new URL(liveInstagram(config).authorizeUrl("state-1", { popup }));
+  const url = address(true);
+  expect(url.origin + url.pathname).toBe("https://www.facebook.com/dialog/oauth");
+  expect(Object.fromEntries(url.searchParams)).toEqual({
     client_id: "app",
+    config_id: "login",
+    display: "popup",
+    prompt: "login",
+    redirect_uri: "https://reels.example/api/auth/instagram/callback",
+    response_type: "code",
     state: "state-1",
+  });
+  expect(address(false).searchParams.has("display")).toBe(false);
+});
+
+test("signs in with every account that was shared", async () => {
+  const { send, instagram } = answering({
+    [TOKEN]: { access_token: "long", token_type: "bearer", expires_in: 3600 },
+    [SHARED]: { data: [creator, { id: "2", username: "other" }] },
+  });
+  const accounts = await instagram.signIn("code-1");
+  expect(accounts).toMatchObject([
+    { ...creator, accessToken: "long" },
+    { id: "2", username: "other", accessToken: "long" },
+  ]);
+  expect(accounts[0]!.expiresAt!.getTime()).toBeGreaterThan(Date.now() + 3_500_000);
+  const asked = new URL(String(send.mock.calls[0]![0]));
+  expect(asked.origin).toBe("https://graph.facebook.com");
+  expect(Object.fromEntries(asked.searchParams)).toEqual({
+    client_id: "app",
+    client_secret: "hush",
+    code: "code-1",
     redirect_uri: "https://reels.example/api/auth/instagram/callback",
   });
+  expect(String(send.mock.calls[1]![0])).toContain("access_token=long");
 });
 
-test.each([
-  ["wrapped, as documented", { data: [{ access_token: "short", user_id: "1" }] }],
-  ["unwrapped", { access_token: "short", user_id: 1 }],
-])("signs in when the token answer is %s", async (_name, answer) => {
-  const { send, instagram } = answering({ "/oauth/access_token": answer, ...long, ...me });
-  const account = await instagram.signIn("code-1");
-  expect(account).toMatchObject({ id: "178", username: "creator", accessToken: "long" });
-  expect(account.expiresAt.getTime()).toBeGreaterThan(Date.now() + 3_500_000);
-  expect(String(send.mock.calls[0]![1]!.body)).toContain("code=code-1");
-  expect(String(send.mock.calls[1]![0])).toContain("access_token=short");
+test("a token without an end date has none", async () => {
+  const { instagram } = answering({
+    [TOKEN]: { access_token: "long" },
+    [SHARED]: { data: [creator] },
+  });
+  expect((await instagram.signIn("code"))[0]!.expiresAt).toBeNull();
 });
 
-test("the account answer may be wrapped, but its ID must be exact", async () => {
-  const signIn = (answer: unknown) =>
-    answering({
-      "/oauth/access_token": { access_token: "short" },
-      ...long,
-      "/v26.0/me": answer,
-    }).instagram.signIn("code");
-  const wrapped = { data: [{ user_id: "17841400000000001", username: "creator" }] };
-  expect(await signIn(wrapped)).toMatchObject({ id: "17841400000000001" });
-  await expect(signIn({ user_id: 178, username: "creator" })).rejects.toThrow("Unexpected answer");
+test("an account ID must be exact", async () => {
+  const { instagram } = answering({
+    [TOKEN]: { access_token: "long" },
+    [SHARED]: { data: [{ id: 178, username: "creator" }] },
+  });
+  await expect(instagram.signIn("code")).rejects.toThrow("Unexpected answer");
 });
 
 test("errors never carry the token or app secret", async () => {
-  const { instagram } = answering({ "/oauth/access_token": { access_token: "short" } });
+  const { instagram } = answering({ [TOKEN]: { access_token: "long" } });
   const error = await instagram.signIn("code").catch((e: Error) => e);
-  expect(String(error)).toContain("Instagram said 400 (/access_token)");
-  expect(String(error)).not.toMatch(/short|hush/);
+  expect(String(error)).toContain(`Instagram said 400 (${SHARED})`);
+  expect(String(error)).not.toMatch(/long|hush/);
 });
 
 test("an unexpected answer and no answer are both reported", async () => {
-  await expect(answering({ "/oauth/access_token": [] }).instagram.signIn("c")).rejects.toThrow(
+  await expect(answering({ [TOKEN]: [] }).instagram.signIn("c")).rejects.toThrow(
     "Unexpected answer",
   );
   const down = liveInstagram({ ...config, fetch: () => Promise.reject(new Error("offline")) });
   await expect(down.signIn("c")).rejects.toThrow("did not answer");
 });
 
+const account = { id: "178", accessToken: "t" };
 const reel = (id: string, media_type = "VIDEO") => ({
   id,
   media_type,
@@ -75,7 +103,7 @@ const reel = (id: string, media_type = "VIDEO") => ({
 test("reads reels and keeps what came through when some results are refused", async () => {
   const send = async (input: string | URL | Request) => {
     const url = new URL(String(input));
-    if (url.pathname.endsWith("/me/media"))
+    if (url.pathname.endsWith("/178/media"))
       return Response.json({ data: [reel("1"), reel("2", "IMAGE"), reel("3")] });
     const metric = url.searchParams.get("metric");
     if (metric === "views") return Response.json({ data: [{ values: [{ value: 120 }] }] });
@@ -83,7 +111,7 @@ test("reads reels and keeps what came through when some results are refused", as
     return new Response("refused", { status: 400 });
   };
   const reels = await liveInstagram({ ...config, fetch: send as typeof fetch }).recentReels(
-    "t",
+    account,
     20,
   );
   expect(reels.map((r) => r.id)).toEqual(["1", "3"]);
@@ -95,7 +123,7 @@ test("reads further pages only until it has enough", async () => {
   const pages: string[] = [];
   const send = async (input: string | URL | Request) => {
     const url = new URL(String(input));
-    if (!url.pathname.endsWith("/me/media")) return new Response("", { status: 400 });
+    if (!url.pathname.endsWith("/178/media")) return new Response("", { status: 400 });
     const after = url.searchParams.get("after") ?? "0";
     pages.push(after);
     return Response.json({
@@ -103,14 +131,17 @@ test("reads further pages only until it has enough", async () => {
       paging: { next: "https://next", cursors: { after: String(Number(after) + 1) } },
     });
   };
-  const reels = await liveInstagram({ ...config, fetch: send as typeof fetch }).recentReels("t", 3);
+  const reels = await liveInstagram({ ...config, fetch: send as typeof fetch }).recentReels(
+    account,
+    3,
+  );
   expect(reels).toHaveLength(3);
   expect(pages).toEqual(["0", "1"]);
 });
 
 test("a slow Instagram is given up on, and what it did send is kept", async () => {
   const send = async (input: string | URL | Request, init?: RequestInit) => {
-    if (new URL(String(input)).pathname.endsWith("/me/media"))
+    if (new URL(String(input)).pathname.endsWith("/178/media"))
       return Response.json({ data: [reel("1"), reel("2")] });
     return new Promise<Response>((_, reject) =>
       init!.signal!.aborted
@@ -119,5 +150,5 @@ test("a slow Instagram is given up on, and what it did send is kept", async () =
     );
   };
   const instagram = liveInstagram({ ...config, fetch: send as typeof fetch, readingMs: 50 });
-  expect((await instagram.recentReels("t", 20)).map((r) => r.results)).toEqual([{}, {}]);
+  expect((await instagram.recentReels(account, 20)).map((r) => r.results)).toEqual([{}, {}]);
 });

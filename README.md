@@ -20,6 +20,7 @@ pnpm dev
 Run `pnpm worker` in a second terminal. It checks and converts the clips you upload.
 
 The example settings use a stand-in for Instagram, so "Continue with Instagram" signs straight in.
+To sign in with a real Instagram account, follow [docs/instagram.md](docs/instagram.md).
 Integration tests use a second database: `docker compose exec postgres createdb -U reel reel_test`.
 
 `pnpm check` runs the fast checks and `pnpm test:e2e` the browser tests.
