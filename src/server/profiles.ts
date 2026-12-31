@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { pastReels, profiles, users, type PastReelRow, type Profile, type User } from "@/db/schema";
+import { QUESTIONS } from "@/survey";
 import { decrypt } from "./crypto";
 import { UserError } from "./errors";
 import { logError } from "./log";
@@ -24,6 +25,25 @@ export const getPastReels = (db: Db, userId: string) =>
     orderBy: desc(pastReels.postedAt),
     limit: REELS_READ,
   });
+
+/** The survey, without what else a profile holds. */
+export const surveyAnswers = (profile: ProfileText): ProfileText => ({
+  topics: profile.topics,
+  background: profile.background,
+  audience: profile.audience,
+  audienceQuestions: profile.audienceQuestions,
+  style: profile.style,
+  opinions: profile.opinions,
+  goal: profile.goal,
+  filming: profile.filming,
+  avoid: profile.avoid,
+});
+
+const unanswered = (answers: ProfileText) =>
+  QUESTIONS.find(({ name, atLeast }) => answers[name].length < atLeast);
+
+/** False for a new profile, and for one saved before the survey asked what it asks now. */
+export const surveyDone = (profile: Profile) => profile.confirmed && !unanswered(profile);
 
 /** The part of a past reel that Claude is given. */
 export const aboutReel = ({ caption, postedAt, results }: PastReelRow) => ({
@@ -53,7 +73,7 @@ async function readAndDraft(
   } catch (error) {
     logError("Reading past reels failed", error);
     throw new UserError(
-      "Instagram didn't share your reels. Sign out and in again to renew access, or fill in your profile yourself.",
+      "Instagram didn't share your reels. Sign out and in again to renew access, or answer the questions yourself.",
     );
   }
   if (!found.length) return 0;
@@ -93,8 +113,13 @@ export async function saveProfile(
   input: ProfileText,
   taste?: { shown: string; text: string },
 ) {
-  if (!input.topics || !input.audience || !input.style)
-    throw new UserError("Please fill in topics, audience and style.");
+  const missing = unanswered(input);
+  if (missing)
+    throw new UserError(
+      input[missing.name]
+        ? `Please say a bit more under “${missing.label}” Ideas can only be as specific as your answers.`
+        : `Please answer “${missing.label}”`,
+    );
   await getProfile(db, userId);
   await db
     .update(profiles)

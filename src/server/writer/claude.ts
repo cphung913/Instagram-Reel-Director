@@ -28,9 +28,16 @@ const suggestionsSchema = z.object({
   ideas: z.array(
     z.object({
       hook: z.string().describe("The first line said to camera, under 15 words"),
+      about: z
+        .string()
+        .describe(
+          "What the reel then says and shows, in one or two sentences. Name the actual tip, story or opinion, not that there is one",
+        ),
       fit: z
         .string()
-        .describe("Why it suits this creator, in one sentence, citing what it rests on"),
+        .describe(
+          "Why it suits this creator, in one sentence, naming the answer, past reel or decision it rests on",
+        ),
     }),
   ),
 });
@@ -50,6 +57,18 @@ const scriptSchema = z.object({
 /** `<` is written as an escape, so nothing inside can close the block early. */
 const data = (value: unknown) =>
   `<data>\n${JSON.stringify(value, null, 1).replaceAll("<", "\\u003c")}\n</data>`;
+
+/** Only names what there is, so that a new creator's ideas don't refer to reels they never posted. */
+function learning({ pastReels, decidedIdeas }: CreatorContext) {
+  return [
+    pastReels.length
+      ? "Lean on past reels that did well."
+      : "They have no past reels here, so never mention any.",
+    decidedIdeas.length
+      ? "Lean on the ideas they accepted, and avoid what they rejected and the reasons they gave."
+      : "They haven't decided on any ideas yet, so leave the taste summary empty.",
+  ].join(" ");
+}
 
 /** JSON.parse quotes the text it can't read in its error, which would put it in the logs. */
 function parseJson(text: string): unknown {
@@ -125,7 +144,18 @@ export function claudeWriter(client: Anthropic, totalMs = 270_000): Writer {
     async suggestIdeas(context: CreatorContext, count) {
       const answer = await ask(
         suggestionsSchema,
-        `Suggest exactly ${count} new reel ideas for this creator, each clearly different from the others and from every idea already listed. Lean on what they accepted and on past reels that did well, and avoid what they rejected and the reasons they gave. Follow their taste summary where there is one, and return an updated version that keeps what still holds.\n\n${data(context)}`,
+        `Suggest exactly ${count} new reel ideas for this creator, each clearly different from the others and from every idea already listed.
+
+Their profile is a survey they filled in. Build each idea on something specific in it: something they did, a question their audience asks, an opinion they hold. Start each of the ${count} from a different answer, and at least one from their background. An idea that anyone in their field could post is not good enough.
+
+For each idea, write:
+- hook: the first line they say to camera, under 15 words, in their style. It makes their audience want the answer.
+- about: what they say after the hook, in one or two sentences. Give the actual answer, story or reason, not "talk about" it. Everything about the creator, such as what they did, own, eat or think and why, must be in the survey. Where it isn't, leave a gap in [square brackets] that names the missing detail.
+- fit: one sentence that tells the creator, as "you", which of their answers this comes from and why it suits their audience.
+
+Suggest only what they can film where they say they film, and nothing that touches what they want to avoid.
+
+${learning(context)} Follow their taste summary where there is one, and return an updated version that keeps what still holds.\n\n${data(context)}`,
       );
       return { ...answer, ideas: answer.ideas.slice(0, count) };
     },

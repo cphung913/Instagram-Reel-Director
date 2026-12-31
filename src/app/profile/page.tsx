@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { ActionForm, SavedText } from "@/components/action-form";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
-import { getPastReels, getProfile } from "@/server/profiles";
+import { getPastReels, getProfile, surveyDone } from "@/server/profiles";
 import { requireUser } from "@/server/session";
+import { SURVEY } from "@/survey";
 import { readReels, removeAccount, save } from "./actions";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -17,8 +18,10 @@ export default async function ProfilePage() {
     getPastReels(db(), user.id),
   ]);
 
+  const done = surveyDone(profile);
+
   return (
-    <Shell title={profile.confirmed ? "Your profile" : "What are your reels about?"}>
+    <Shell title={done ? "Your profile" : "Tell us what to base ideas on"}>
       <p className="lead">
         Ideas and scripts are based on this. Signed in as <strong>@{user.username}</strong>.
       </p>
@@ -42,7 +45,8 @@ export default async function ProfilePage() {
           </ul>
         ) : (
           <p className="muted">
-            The app can read your 20 most recent reels and draft the answers below for you to check.
+            Haven&apos;t posted any? Skip this. Your answers below are enough. If you have, the app
+            can read your 20 most recent reels and draft a few of the answers for you to check.
           </p>
         )}
         <ActionForm action={readReels} pending="Reading your reels. This can take a minute.">
@@ -51,19 +55,25 @@ export default async function ProfilePage() {
       </section>
 
       <ActionForm action={save} className="card stack">
-        <label>
-          Topics
-          <SavedText name="topics" rows={2} required maxLength={1000} saved={profile.topics} />
-        </label>
-        <label>
-          Who they&apos;re for
-          <SavedText name="audience" rows={2} required maxLength={1000} saved={profile.audience} />
-        </label>
-        <label>
-          Your style
-          <SavedText name="style" rows={2} required maxLength={1000} saved={profile.style} />
-        </label>
-        {profile.confirmed ? (
+        {SURVEY.map(({ title, questions }) => (
+          <section key={title} className="stack" aria-label={title}>
+            <h2>{title}</h2>
+            {questions.map(({ name, label, hint, atLeast }) => (
+              <label key={name}>
+                {label}
+                <span className="muted">{hint}</span>
+                <SavedText
+                  name={name}
+                  rows={2}
+                  required={atLeast > 0}
+                  maxLength={1000}
+                  saved={profile[name]}
+                />
+              </label>
+            ))}
+          </section>
+        ))}
+        {done ? (
           <label>
             Your taste so far
             <SavedText name="tasteSummary" rows={4} maxLength={2000} saved={profile.tasteSummary} />
@@ -77,7 +87,7 @@ export default async function ProfilePage() {
         ) : (
           <input type="hidden" name="next" value="ideas" />
         )}
-        <button className="button">{profile.confirmed ? "Save" : "Save and see ideas"}</button>
+        <button className="button">{done ? "Save" : "Save and see ideas"}</button>
       </ActionForm>
 
       <section className="stack">

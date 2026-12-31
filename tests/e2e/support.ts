@@ -11,11 +11,21 @@ export async function signIn(page: Page) {
   return callback.toString();
 }
 
+/** Answers what has to be answered, and leaves the optional questions empty. */
+export async function answerSurvey(page: Page) {
+  for (const [question, answer] of [
+    ["What do you want to make reels about?", "Desk habits"],
+    ["What have you done yourself", "Worked from home for six years with two kids"],
+    ["Who are your reels for?", "People working from home"],
+    ["What do they ask", "How do I stop checking my phone?"],
+    ["How do you talk", "Calm and practical"],
+  ] as const)
+    await page.getByLabel(question).fill(answer);
+}
+
 export async function signInWithProfile(page: Page) {
   await signIn(page);
-  await page.getByLabel("Topics").fill("Desk habits");
-  await page.getByLabel("Who they're for").fill("People working from home");
-  await page.getByLabel("Your style").fill("Calm and practical");
+  await answerSurvey(page);
   await page.getByRole("button", { name: "Save and see ideas" }).click();
   await expect(page.getByRole("heading", { name: "Pick an idea" })).toBeVisible();
 }

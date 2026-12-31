@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { expect, test, vi } from "vitest";
 import { claudeWriter } from "@/server/writer/claude";
 import type { CreatorContext } from "@/server/writer/types";
+import { answers } from "../support/users";
 
 function answering(status: number, body: object) {
   const send = vi.fn(async () => Response.json(body, { status }));
@@ -24,7 +25,7 @@ const message = (content: unknown, stop_reason = "end_turn") => ({
 });
 
 const context: CreatorContext = {
-  profile: { topics: "chess", audience: "beginners", style: "dry" },
+  profile: answers,
   tasteSummary: "Hates lists",
   pastReels: [],
   decidedIdeas: [{ hook: "Old hook", accepted: false, reason: "too long" }],
@@ -33,7 +34,7 @@ const context: CreatorContext = {
 };
 
 test("sends the creator's data and returns no more ideas than asked for", async () => {
-  const ideas = [1, 2, 3].map((n) => ({ hook: `Hook ${n}`, fit: "Fits" }));
+  const ideas = [1, 2, 3].map((n) => ({ hook: `Hook ${n}`, about: "Story", fit: "Fits" }));
   const { writer, sent } = answering(200, message({ tasteSummary: "Hates lists.", ideas }));
   const answer = await writer.suggestIdeas(context, 2);
   expect(answer.ideas.map((idea) => idea.hook)).toEqual(["Hook 1", "Hook 2"]);
@@ -43,8 +44,25 @@ test("sends the creator's data and returns no more ideas than asked for", async 
   expect(request).not.toHaveProperty("fallbacks");
   expect(request.model).toBe("claude-opus-5-6");
   expect(request.output_config.format.type).toBe("json_schema");
-  for (const part of ["Hates lists", "Old hook", "too long", "chess"])
+  for (const part of ["Hates lists", "Old hook", "too long", ...Object.values(answers)])
     expect(request.messages[0].content).toContain(part);
+});
+
+test("a creator without reels or decisions isn't told to lean on them", async () => {
+  const empty = message({ tasteSummary: "", ideas: [] });
+  const prompt = async (context: CreatorContext) => {
+    const { writer, sent } = answering(200, empty);
+    await writer.suggestIdeas(context, 5);
+    return sent().messages[0].content as string;
+  };
+  const isNew = await prompt({ ...context, tasteSummary: "", decidedIdeas: [] });
+  expect(isNew).toContain("They have no past reels here");
+  expect(isNew).toContain("leave the taste summary empty");
+  const reel = { caption: "Forks", postedAt: new Date(), results: { views: 9 } };
+  const known = await prompt({ ...context, pastReels: [reel] });
+  expect(known).toContain("Lean on past reels that did well");
+  expect(known).toContain("avoid what they rejected");
+  expect(known).not.toContain("no past reels");
 });
 
 test.each([
@@ -85,7 +103,9 @@ test("a script answer is returned as written", async () => {
     parts: [{ words: "", shot: "Desk", framing: "Wide", targetSeconds: 3 }],
   };
   const { writer, sent } = answering(200, message(script));
-  expect(await writer.writeScript(context, { hook: "New hook", fit: "" })).toEqual(script);
+  expect(await writer.writeScript(context, { hook: "New hook", about: "", fit: "" })).toEqual(
+    script,
+  );
   expect(sent().messages[0].content).toContain("New hook");
 });
 

@@ -1,29 +1,48 @@
 import { expect, test } from "@playwright/test";
-import { expectAccessible, signIn, signInWithProfile } from "./support";
+import { answerSurvey, expectAccessible, signIn, signInWithProfile } from "./support";
+
+const topics = "What do you want to make reels about?";
+
+test("an answer without detail is sent back and kept, then ideas say what the reel is about", async ({
+  page,
+}) => {
+  await signIn(page);
+  await answerSurvey(page);
+  const background = page.getByLabel("What have you done yourself");
+  await background.fill("I have a desk");
+  await page.getByRole("button", { name: "Save and see ideas" }).click();
+  await expect(page.getByText("Please say a bit more under")).toBeVisible();
+  await expect(background).toHaveValue("I have a desk");
+  await background.fill("Worked from home for six years");
+  await page.getByRole("button", { name: "Save and see ideas" }).click();
+  await page.getByRole("button", { name: "Show five ideas" }).click();
+  await expect(page.getByText("Sample story number 1", { exact: true })).toBeVisible();
+});
 
 test("past reels draft a profile, and the creator corrects it", async ({ page }) => {
   await signIn(page);
-  await expect(page.getByRole("heading", { name: "What are your reels about?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tell us what to base ideas on" })).toBeVisible();
   await page.getByRole("button", { name: "Read my reels" }).click();
   await expect(page.getByText("Read 3 recent reels.")).toBeVisible();
   await expect(page.getByText("48,200 views")).toBeVisible();
-  await expect(page.getByLabel("Topics")).toHaveValue(/desk habits/);
+  await expect(page.getByLabel(topics)).toHaveValue(/desk habits/);
   await expectAccessible(page);
 
-  await page.getByLabel("Topics").fill("Chess openings");
+  await answerSurvey(page);
+  await page.getByLabel(topics).fill("Chess openings");
   await page.getByRole("button", { name: "Save and see ideas" }).click();
   await expect(page.getByRole("heading", { name: "Pick an idea" })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
-  await expect(page.getByLabel("Topics")).toHaveValue("Chess openings");
+  await expect(page.getByLabel(topics)).toHaveValue("Chess openings");
 });
 
 test("typing survives a draft that arrives meanwhile", async ({ page }) => {
   await signIn(page);
-  await page.getByLabel("Topics").fill("My own words");
+  await page.getByLabel(topics).fill("My own words");
   await page.getByRole("button", { name: "Read my reels" }).click();
-  await expect(page.getByLabel("Your style")).toHaveValue(/Calm/);
-  await expect(page.getByLabel("Topics")).toHaveValue("My own words");
+  await expect(page.getByLabel("How do you talk")).toHaveValue(/Calm/);
+  await expect(page.getByLabel(topics)).toHaveValue("My own words");
 });
 
 test("a dropped connection says so and keeps what was typed", async ({ page }) => {

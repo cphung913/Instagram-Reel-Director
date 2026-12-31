@@ -22,7 +22,7 @@ export async function readReels(): Promise<FormState> {
     revalidatePath("/profile");
     return count
       ? `Read ${count} recent reels.`
-      : "No reels found, so please describe your account below.";
+      : "There are no reels on this account yet, and that's fine. Your ideas will come from your answers below.";
   });
 }
 
@@ -33,8 +33,14 @@ export async function save(_state: FormState, form: FormData): Promise<FormState
       user.id,
       {
         topics: text(form, "topics"),
+        background: text(form, "background"),
         audience: text(form, "audience"),
+        audienceQuestions: text(form, "audienceQuestions"),
         style: text(form, "style"),
+        opinions: text(form, "opinions"),
+        goal: text(form, "goal"),
+        filming: text(form, "filming"),
+        avoid: text(form, "avoid"),
       },
       form.has("tasteShown")
         ? { shown: text(form, "tasteShown", 5000), text: text(form, "tasteSummary", 2000) }

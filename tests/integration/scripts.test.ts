@@ -195,5 +195,5 @@ test("Claude is told about the idea, not the account behind it", async () => {
   const { id } = await createUser(db);
   const writeScript = vi.fn(fakeWriter.writeScript);
   await createReel(db, id, await addTypedIdea(db, id, "Hook"), { ...fakeWriter, writeScript });
-  expect(writeScript.mock.calls[0]![1]).toEqual({ hook: "Hook", fit: "" });
+  expect(writeScript.mock.calls[0]![1]).toEqual({ hook: "Hook", about: "", fit: "" });
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn, startReel } from "./support";
+import { answerSurvey, signIn, startReel } from "./support";
 
 const scripts = /\/_next\/static\/.*\.js/;
 
@@ -10,9 +10,7 @@ test("nothing typed is lost while the page is still loading", async ({ page }) =
     await route.continue();
   });
   await page.reload({ waitUntil: "commit" });
-  await page.getByLabel("Topics").fill("Desk habits");
-  await page.getByLabel("Who they're for").fill("People working from home");
-  await page.getByLabel("Your style").fill("Calm and practical");
+  await answerSurvey(page);
   await page.getByRole("button", { name: "Save and see ideas" }).click();
   await expect(page.getByRole("heading", { name: "Pick an idea" })).toBeVisible();
 });

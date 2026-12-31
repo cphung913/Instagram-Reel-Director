@@ -9,11 +9,12 @@ import {
   getProfile,
   importPastReels,
   saveProfile,
+  surveyDone,
 } from "@/server/profiles";
 import { testDatabaseUrl } from "../support/database";
 import { fakeWriter } from "../support/fake-writer";
 import { temporaryStorage } from "../support/media";
-import { createUser, encryptionKey } from "../support/users";
+import { answers, createUser, encryptionKey } from "../support/users";
 
 const { db, close } = connect(testDatabaseUrl);
 afterAll(close);
@@ -24,7 +25,6 @@ const services = {
   writer: fakeWriter,
   encryptionKey,
 };
-const mine = { topics: "chess", audience: "beginners", style: "dry" };
 
 test("reading reels stores them once and drafts a profile", async () => {
   const user = await createUser(db);
@@ -43,7 +43,7 @@ test("reading reels stores them once and drafts a profile", async () => {
 
 test("reading reels again leaves a confirmed profile alone", async () => {
   const user = await createUser(db);
-  await saveProfile(db, user.id, mine);
+  await saveProfile(db, user.id, answers);
   const draftProfile = vi.fn(fakeWriter.draftProfile);
   await importPastReels(db, user, { ...services, writer: { ...fakeWriter, draftProfile } });
   expect(draftProfile).not.toHaveBeenCalled();
@@ -55,7 +55,7 @@ test("a profile confirmed while the draft is being written wins", async () => {
   const slowWriter = {
     ...fakeWriter,
     draftProfile: async () => {
-      await saveProfile(db, user.id, mine);
+      await saveProfile(db, user.id, answers);
       return { topics: "draft", audience: "draft", style: "draft" };
     },
   };
@@ -70,7 +70,7 @@ test("no reels, and an Instagram refusal, both leave room to fill it in by hand"
   expect(await importPastReels(db, user, { ...services, instagram: none })).toBe(0);
   const refusing = { ...none, recentReels: () => Promise.reject(new Error("expired")) };
   await expect(importPastReels(db, user, { ...services, instagram: refusing })).rejects.toThrow(
-    "fill in your profile yourself",
+    "answer the questions yourself",
   );
 });
 
@@ -81,26 +81,26 @@ const taste = async (userId: string) => {
 
 test("editing the taste summary keeps it, clearing it hands it back", async () => {
   const user = await createUser(db);
-  await saveProfile(db, user.id, mine, { shown: "", text: "" });
+  await saveProfile(db, user.id, answers, { shown: "", text: "" });
   expect(await taste(user.id)).toEqual(["", false]);
-  await saveProfile(db, user.id, mine, { shown: "", text: "No lists" });
-  await saveProfile(db, user.id, mine, { shown: "No lists", text: "No lists" });
+  await saveProfile(db, user.id, answers, { shown: "", text: "No lists" });
+  await saveProfile(db, user.id, answers, { shown: "No lists", text: "No lists" });
   expect(await taste(user.id)).toEqual(["No lists", true]);
-  await saveProfile(db, user.id, mine, { shown: "No lists", text: "" });
+  await saveProfile(db, user.id, answers, { shown: "No lists", text: "" });
   expect(await taste(user.id)).toEqual(["", false]);
 });
 
 test("saving from an old page neither undoes nor claims a newer summary", async () => {
   const user = await createUser(db);
-  await saveProfile(db, user.id, mine, { shown: "", text: "No lists" });
-  await saveProfile(db, user.id, mine, { shown: "Old", text: "Old" });
-  await saveProfile(db, user.id, mine);
+  await saveProfile(db, user.id, answers, { shown: "", text: "No lists" });
+  await saveProfile(db, user.id, answers, { shown: "Old", text: "Old" });
+  await saveProfile(db, user.id, answers);
   expect(await taste(user.id)).toEqual(["No lists", true]);
   await db
     .update(profiles)
     .set({ tasteSummary: "New", tasteEdited: false })
     .where(eq(profiles.userId, user.id));
-  await saveProfile(db, user.id, mine, { shown: "Old", text: "Old" });
+  await saveProfile(db, user.id, answers, { shown: "Old", text: "Old" });
   expect(await taste(user.id)).toEqual(["New", false]);
 });
 
@@ -124,7 +124,37 @@ test("details Instagram refuses the second time are kept from the first", async 
 
 test("an unfinished profile is refused", async () => {
   const user = await createUser(db);
-  await expect(saveProfile(db, user.id, { ...mine, style: "" })).rejects.toThrow("fill in");
+  await expect(saveProfile(db, user.id, { ...answers, style: "" })).rejects.toThrow(
+    "Please answer “How do you talk",
+  );
+  expect(surveyDone(await getProfile(db, user.id))).toBe(false);
+});
+
+test("an answer too thin to base ideas on is sent back, naming the question", async () => {
+  const user = await createUser(db);
+  const thin = { ...answers, background: "I go to the gym" };
+  await expect(saveProfile(db, user.id, thin)).rejects.toThrow(
+    "say a bit more under “What have you done yourself",
+  );
+  expect((await getProfile(db, user.id)).background).toBe("");
+});
+
+test("every answer is saved, and the optional ones can stay empty", async () => {
+  const user = await createUser(db);
+  await saveProfile(db, user.id, answers);
+  expect(await getProfile(db, user.id)).toMatchObject(answers);
+  await saveProfile(db, user.id, { ...answers, opinions: "", goal: "", filming: "", avoid: "" });
+  expect(surveyDone(await getProfile(db, user.id))).toBe(true);
+});
+
+test("a profile saved before the survey grew has to be completed", async () => {
+  const user = await createUser(db);
+  await saveProfile(db, user.id, answers);
+  await db
+    .update(profiles)
+    .set({ background: "", audienceQuestions: "" })
+    .where(eq(profiles.userId, user.id));
+  expect(surveyDone(await getProfile(db, user.id))).toBe(false);
 });
 
 test("deleting an account takes everything with it, and nobody else's", async () => {
