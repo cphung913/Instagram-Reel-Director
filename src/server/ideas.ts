@@ -80,7 +80,7 @@ async function suggest(db: Db, userId: string, writer: Writer) {
 
 /** Deciding twice changes nothing, so a double tap is harmless. */
 export async function decideIdea(
-  db: Db,
+  db: Pick<Db, "update">,
   userId: string,
   ideaId: string,
   decision: "accepted" | "rejected",

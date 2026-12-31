@@ -31,6 +31,15 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
   return (
     <Shell title={reel.title}>
       <ReelSteps reelId={reel.id} current="film" />
+      <div className="stack">
+        <p>
+          Film each part below and upload the video. Basic checks look at sound, length, resolution
+          and whether you filmed upright. Nothing looks at your delivery, lighting or framing yet.
+        </p>
+        <Link href={stepPath(reel.id, "script")} className="button quiet">
+          Edit script
+        </Link>
+      </div>
       <p>
         {chosen} of {parts.length} parts have a take to use.
       </p>
@@ -83,7 +92,7 @@ function Take({ clip, part, number }: { clip: Clip; part: Part; number: number }
           (clip.problems.length ? (
             <span className="badge again">Try again</span>
           ) : (
-            <span className="badge good">Good to use</span>
+            <span className="badge good">Basic checks passed</span>
           ))}
         {scriptChanged(clip, part) && <span className="badge">Script changed</span>}
         {inUse && <span className="badge">In the reel</span>}

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { inspect, makeClip } from "../support/media";
-import { expectAccessible, startReel } from "./support";
+import { editScript, expectAccessible, startReel } from "./support";
 
 test("from sign-in to a finished video", async ({ page, request }) => {
   await startReel(page, "My morning reset");
@@ -54,12 +54,13 @@ test("a phone gets its share menu, with the video in it", async ({ page }) => {
     };
   });
   await startReel(page, "Short one");
+  await editScript(page);
   for (const part of [3, 2]) {
     await page.getByText(`Delete part ${part}`).click();
     await page.getByRole("button", { name: "Delete part" }).click();
     await expect(page.getByText(`Delete part ${part}`)).toHaveCount(0);
   }
-  await page.getByRole("link", { name: "Film", exact: true }).click();
+  await page.getByRole("link", { name: "Go to filming" }).click();
   await page.getByLabel("Add a take").setInputFiles(await makeClip());
   const film = page.url();
   await page.getByRole("link", { name: "Finish the reel" }).click({ timeout: 20_000 });
