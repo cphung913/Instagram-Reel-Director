@@ -19,9 +19,16 @@ export default async function ProfilePage() {
 
   return (
     <Shell title={profile.confirmed ? "Your profile" : "What are your reels about?"}>
-      <p className="lead">
-        Ideas and scripts are based on this. Signed in as <strong>@{user.username}</strong>.
-      </p>
+      <div className="me">
+        <span className="avatar" aria-hidden="true">
+          {user.username[0]}
+        </span>
+        <p>
+          <strong>@{user.username}</strong>
+          <br />
+          <span className="muted">Ideas and scripts are based on this profile.</span>
+        </p>
+      </div>
 
       <section className="card">
         <h2>Past reels</h2>

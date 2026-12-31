@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ActionForm, SavedText } from "@/components/action-form";
+import { covers } from "@/components/covers";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
 import { listIdeas } from "@/server/ideas";
@@ -18,17 +19,19 @@ export default async function IdeasPage() {
     listIdeas(db(), user.id, "accepted"),
   ]);
 
+  const colours = covers(undecided.map((idea) => idea.id));
+
   return (
     <Shell title="Pick an idea">
       <section aria-labelledby="new-ideas" className="stack">
         <h2 id="new-ideas">New ideas</h2>
         {undecided.length > 0 && (
-          <ul className="ideas">
-            {undecided.map((idea) => (
-              <li key={idea.id} className="card stack">
+          <ul className="posters">
+            {undecided.map((idea, i) => (
+              <li key={idea.id} className={`poster ${colours[i]}`}>
                 <h3>{idea.hook}</h3>
                 <p className="muted">{idea.fit}</p>
-                <ActionForm action={decide} className="decide" pending="Saving">
+                <ActionForm action={decide} pending="Saving">
                   <input type="hidden" name="idea" value={idea.id} />
                   <label>
                     Why? (optional)
