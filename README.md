@@ -21,7 +21,8 @@ Run `pnpm worker` in a second terminal. It checks and converts the clips you upl
 
 Nothing in the app is faked. Signing in needs a Meta app, which [docs/instagram.md](docs/instagram.md)
 sets up, and ideas and scripts need `ANTHROPIC_API_KEY` in `.env` and cost money. While a setting is
-missing the app still runs, and says which one where it is needed.
+missing the app still runs, and says which one where it is needed. The first sign-in is turned away with
+the account ID to put in `ALLOWED_INSTAGRAM_IDS`.
 Integration tests use a second database: `docker compose exec postgres createdb -U reel reel_test`.
 
 `pnpm check` runs the fast checks and `pnpm test:e2e` the browser tests.
