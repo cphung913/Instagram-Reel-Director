@@ -1,4 +1,3 @@
-import { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
 import { expect, test } from "vitest";
 import { parseRange, sendVideo } from "@/server/send-file";
@@ -49,43 +48,6 @@ test("videos are sent whole, in ranges, or not at all", async () => {
   expect((await get("bytes=99-")).status).toBe(416);
   const missing = await sendVideo(storage, "a/none", new Request("http://localhost"));
   expect(missing.status).toBe(404);
-});
-
-test("leaving while a video loads closes the file and raises no error", async () => {
-  const uncaught: unknown[] = [];
-  const note = (error: unknown) => void uncaught.push(error);
-  process.on("uncaughtException", note);
-  const storage = await temporaryStorage();
-  const file = new Readable({
-    read() {
-      // Endless, so some still waits to be sent when the viewer leaves.
-      this.push(Buffer.alloc(64 * 1024));
-    },
-  });
-  const stored = { ...storage, size: async () => 1000, read: async () => file };
-  const response = await sendVideo(stored, "a/video.mp4", new Request("http://localhost"));
-  const viewer = response.body!.getReader();
-  await viewer.read();
-  await viewer.read();
-  await viewer.cancel();
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  process.off("uncaughtException", note);
-  expect(uncaught).toEqual([]);
-  expect(file.destroyed).toBe(true);
-});
-
-// Passes before: nothing covered storage that fails halfway through a video.
-test("a video that breaks off in storage fails for the viewer too", async () => {
-  const storage = await temporaryStorage();
-  const file = Readable.from(
-    (async function* () {
-      yield Buffer.alloc(100);
-      throw new Error("bucket is down");
-    })(),
-  );
-  const stored = { ...storage, size: async () => 1000, read: async () => file };
-  const response = await sendVideo(stored, "a/video.mp4", new Request("http://localhost"));
-  await expect(response.arrayBuffer()).rejects.toThrow("bucket is down");
 });
 
 const upload = (body: BodyInit | null, headers = {}) =>

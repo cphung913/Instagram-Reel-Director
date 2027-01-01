@@ -1,4 +1,4 @@
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 import type { ByteRange, Storage } from "./storage/types";
 
 /** `null` means the whole file, `"outside"` a range the file doesn't have. */
@@ -32,24 +32,6 @@ export async function sendVideo(
   });
   if (range) headers.set("Content-Range", `bytes ${range.start}-${range.end}/${size}`);
   if (downloadName) headers.set("Content-Disposition", `attachment; filename="${downloadName}"`);
-  const file = await storage.read(key, range ?? undefined);
-  return new Response(webStream(file), { status: range ? 206 : 200, headers });
-}
-
-/**
- * In place of `Readable.toWeb`, which throws where nothing can catch it when a viewer leaves while
- * a chunk waits to be sent. Here such a chunk only fails `pull`, which a cancelled stream ignores.
- */
-function webStream(file: Readable): ReadableStream<Uint8Array> {
-  const chunks = file[Symbol.asyncIterator]() as AsyncIterator<Uint8Array>;
-  return new ReadableStream({
-    async pull(controller) {
-      const next = await chunks.next();
-      if (next.done) controller.close();
-      else controller.enqueue(next.value);
-    },
-    cancel() {
-      file.destroy();
-    },
-  });
+  const body = Readable.toWeb(await storage.read(key, range ?? undefined)) as ReadableStream;
+  return new Response(body, { status: range ? 206 : 200, headers });
 }
