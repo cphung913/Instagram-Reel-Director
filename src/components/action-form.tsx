@@ -27,7 +27,7 @@ type Props = {
   keep?: string;
 };
 
-type Sent = { form: FormData; answered?: (saved: boolean) => void };
+type Sent = { form: FormData; onAnswer?: (saved: boolean) => void };
 type Result = FormState & { saves: number; answers: number };
 
 /** What fields need to know about the form around them. */
@@ -69,8 +69,8 @@ export function ActionForm({ action, children, className, pending, keep }: Props
     }
   }
 
-  const [state, dispatch, busy] = useActionState(
-    async (previous: Result, { form, answered }: Sent) => {
+  const [answered, dispatch, busy] = useActionState(
+    async (previous: Result, { form, onAnswer }: Sent) => {
       let saved = false;
       try {
         const next = await action(previous, form);
@@ -81,7 +81,8 @@ export function ActionForm({ action, children, className, pending, keep }: Props
           if (keep) forgetUnsaved(keep);
           setRestored(null);
         }
-        if (next.goTo) router.push(next.goTo);
+        // Gone when the user went somewhere else meanwhile.
+        if (next.goTo && formRef.current) router.push(next.goTo);
         return {
           ...next,
           saves: previous.saves + (next.error ? 0 : 1),
@@ -92,11 +93,18 @@ export function ActionForm({ action, children, className, pending, keep }: Props
         if (!(error instanceof TypeError)) throw error;
         return { ...previous, done: undefined, error: "The connection dropped. Please try again." };
       } finally {
-        answered?.(saved);
+        onAnswer?.(saved);
       }
     },
     { saves: 0, answers: 0 },
   );
+  const [dropped, setDropped] = useState<{ times: number; after?: Result }>({ times: 0 });
+  // Dropping the typing makes the fields follow the saved text again, as saving does.
+  const state: Result = {
+    ...(dropped.after === answered ? { answers: answered.answers } : answered),
+    saves: answered.saves + dropped.times,
+  };
+  const outdated = state.version === "newest";
 
   useEffect(() => {
     if (!keep) return;
@@ -104,26 +112,36 @@ export function ActionForm({ action, children, className, pending, keep }: Props
       const form = formRef.current!;
       // Already being saved. If that fails, the typing is still kept.
       if (busy) return true;
+      // Something newer is saved. Only pressing Save may replace it, never a link.
+      if (outdated) return false;
       if (!form.reportValidity()) return false;
       pressed.current = null;
-      return new Promise((answered) =>
-        startTransition(() => dispatch({ form: new FormData(form), answered })),
+      return new Promise((onAnswer) =>
+        startTransition(() => dispatch({ form: new FormData(form), onAnswer })),
       );
     });
     return () => void savers.delete(keep);
-  }, [keep, busy, dispatch]);
+  }, [keep, busy, outdated, dispatch]);
 
   // Someone who scrolled away during a long wait isn't pulled back.
   useEffect(() => {
     if (!pressed.current || onScreen(pressed.current))
       messageRef.current?.scrollIntoView({ block: "nearest" });
-  }, [state]);
+  }, [answered]);
 
   const onType = (name: string | undefined, text: string | null) => {
     setTyped(true);
     if (!keep || !name) return;
     const version = formRef.current!.querySelector<HTMLInputElement>("input[data-version]");
     keepUnsaved(keep, name, text, version ? Number(version.value) : undefined);
+    if (!readUnsaved(keep)) setRestored(null);
+  };
+
+  const drop = () => {
+    if (keep) forgetUnsaved(keep);
+    setRestored(null);
+    setTyped(false);
+    setDropped({ times: dropped.times + 1, after: answered });
   };
 
   const answer = state.done ?? (restored && !state.error && "What you typed here isn't saved yet.");
@@ -152,6 +170,11 @@ export function ActionForm({ action, children, className, pending, keep }: Props
         <p ref={messageRef} className="notice" role="alert">
           {state.error}
         </p>
+      )}
+      {(restored || outdated) && !busy && (
+        <button type="button" className="button quiet" onClick={drop}>
+          Drop what I typed
+        </button>
       )}
     </form>
   );

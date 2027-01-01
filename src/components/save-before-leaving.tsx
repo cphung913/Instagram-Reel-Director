@@ -37,13 +37,15 @@ export function SaveBeforeLeaving() {
       event.stopPropagation();
       if (!saving) void saveAndGo(unsaved, link.pathname + link.search + link.hash);
     };
-    const onInput = () => setRefused(false);
+    const again = () => setRefused(false);
     // On the window, to come before the link's own handler.
     window.addEventListener("click", onClick, true);
-    window.addEventListener("input", onInput);
+    window.addEventListener("input", again);
+    window.addEventListener("submit", again);
     return () => {
       window.removeEventListener("click", onClick, true);
-      window.removeEventListener("input", onInput);
+      window.removeEventListener("input", again);
+      window.removeEventListener("submit", again);
     };
   }, [refused, router]);
 

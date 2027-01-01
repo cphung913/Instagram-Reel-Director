@@ -172,8 +172,9 @@ January 1, 2027. "Go to filming" used to drop unsaved script edits. Links now sa
 every pause was the other choice, but each save becomes an example that later scripts learn from, and
 half a sentence is a bad one. If a save fails, the first tap stays and the next one leaves, so an
 unfinished survey traps nobody. Browsers can't reliably hold back a reload or the back button, so
-unsaved typing is also kept in the browser tab, together with the version it builds on. Closing the
-tab drops it.
+unsaved typing is also kept in the browser tab, for a script part together with the version it builds
+on. Closing the tab drops it. Once a newer edit was found, only pressing Save replaces it, never a
+link. The survey has no version, so there the last save wins, also when a link made it.
 
 ### The worker gets one app secret
 

@@ -134,3 +134,57 @@ test(
     await expect.poll(() => inSight(part.getByRole("alert"))).toBe(true);
   },
 );
+
+test(
+  "only pressing Save replaces a newer edit, and that edit can be looked at first",
+  { tag: "@scripts" },
+  async ({ page }) => {
+    await startReel(page);
+    await editScript(page);
+    const part = firstPart(page);
+    const save = page.getByRole("button", { name: "Save part 1" });
+    await part.getByLabel("Say").fill("Mine");
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    await other.getByLabel("Say").first().fill("Newer");
+    await other.getByRole("button", { name: "Save part 1" }).click();
+    await expect(other.getByText("Saved.")).toBeVisible();
+
+    await save.click();
+    await expect(part.getByRole("alert")).toContainText("changed somewhere else");
+    await page.getByRole("link", { name: "Go to filming" }).click();
+    await expect(page.getByText("Tap again to leave")).toBeVisible();
+    await part.getByLabel("Say").fill("Mine again");
+    await page.getByRole("link", { name: "Go to filming" }).click();
+    await expect(page.getByText("Tap again to leave")).toBeVisible();
+    await other.reload();
+    await expect(other.getByLabel("Say").first()).toHaveValue("Newer");
+
+    await part.getByRole("button", { name: "Drop what I typed" }).click();
+    await expect(part.getByLabel("Say")).toHaveValue("Newer");
+    await expect(part.getByRole("alert")).toBeHidden();
+    await page.reload();
+    await expect(part.getByLabel("Say")).toHaveValue("Newer");
+    await part.getByLabel("Say").fill("Newest");
+    await save.click();
+    await expect(part.getByText("Saved.")).toBeVisible();
+  },
+);
+
+test(
+  "the warning about leaving goes away once the typing is saved",
+  { tag: "@scripts" },
+  async ({ page, context }) => {
+    await startReel(page);
+    await editScript(page);
+    const part = firstPart(page);
+    await part.getByLabel("Say").fill("Mine");
+    await context.setOffline(true);
+    await page.getByRole("link", { name: "Go to filming" }).click();
+    await expect(page.getByText("Tap again to leave")).toBeVisible();
+    await context.setOffline(false);
+    await part.getByRole("button", { name: "Save part 1" }).click();
+    await expect(part.getByText("Saved.")).toBeVisible();
+    await expect(page.getByText("Tap again to leave")).toBeHidden();
+  },
+);
