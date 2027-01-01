@@ -13,6 +13,7 @@ import {
   rewritePart,
   savePart,
 } from "@/server/scripts";
+import type { Writer } from "@/server/writer";
 import { testDatabaseUrl } from "../support/database";
 import { fakeWriter } from "../support/fake-writer";
 import { temporaryStorage } from "../support/media";
@@ -57,6 +58,33 @@ test("filming a new idea accepts it with its reason, but only once the script is
   expect(await listIdeas(db, id, "accepted")).toMatchObject([
     { id: idea!.id, decisionReason: "Fits me", decidedAt: expect.any(Date) },
   ]);
+});
+
+test("a second script or rewrite is turned away while Gemini is writing", async () => {
+  const { userId, reelId, read } = await start(db);
+  const [part] = await read();
+  const idea = await addTypedIdea(db, userId, "Another hook");
+  const askAgain = async () => {
+    await expect(createReel(db, userId, idea, fakeWriter)).rejects.toThrow("Still working");
+    await expect(
+      rewritePart(db, userId, { partId: part!.id, version: 1 }, "again", fakeWriter),
+    ).rejects.toThrow("Still working");
+  };
+  const busyWriter: Writer = {
+    ...fakeWriter,
+    writeScript: async (...asked) => {
+      await askAgain();
+      return fakeWriter.writeScript(...asked);
+    },
+    rewritePart: async (...asked) => {
+      await askAgain();
+      return fakeWriter.rewritePart(...asked);
+    },
+  };
+  await rewritePart(db, userId, { partId: part!.id, version: 1 }, "first", busyWriter);
+  expect((await read())[0]!.words).toBe("Rewritten: first");
+  const second = await createReel(db, userId, idea, busyWriter);
+  expect((await listReels(db, userId)).map((reel) => reel.id)).toEqual([second, reelId]);
 });
 
 test("a script with odd lengths is brought within limits, and an empty one refused", async () => {
