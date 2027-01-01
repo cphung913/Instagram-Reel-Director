@@ -143,6 +143,15 @@ December 27, 2026. Editing in the browser could be slow or crash on a phone, and
 to stay open. A paid editing service costs more and gets everyone's clips. The price is one more
 process to run.
 
+### Dead air is found by how sound holds, not by silence
+
+January 1, 2027. A tap on the phone or a noisy room used to keep the whole pause before the first
+word. Now the limit sits above the room's own noise, and a sound that fades at once doesn't count as
+a word. A lost word is worse than a pause left in, so the cut gives up when the room is nearly as
+loud as the voice, and a tap that echoes for long still keeps its pause. A shot without words keeps
+its sound as filmed, and is only lowered when louder than the voice. The limits in
+`src/media/build.ts` come from made-up sounds and a computer's voice. Tune them on real takes.
+
 ### The job queue lives in Postgres
 
 December 28, 2026. pg-boss needs no extra service. The history doesn't record a comparison with
