@@ -32,6 +32,7 @@ its products, and people there may read it
 [here](https://aistudio.google.com/rate-limit).
 
 Integration tests use a second database: `docker compose exec postgres createdb -U reel reel_test`.
+Browser tests make their own, `reel_e2e`, so the app can stay open while they run.
 
 `pnpm check` runs the fast checks, `pnpm test:fail-first` tries new unit tests on the old code, and
 `pnpm test:e2e` runs the browser tests.

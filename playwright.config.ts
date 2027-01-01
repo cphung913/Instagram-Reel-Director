@@ -10,8 +10,14 @@ const launchOptions = { executablePath: process.env.CHROMIUM_PATH };
 /** Answers calls to other companies. Only loaded here, never by the app. */
 const outsideWorld = "NODE_OPTIONS='--import ./tests/support/outside-world.ts'";
 
+// Not the real app's database. Its worker would take the tests' jobs, and theirs would take its jobs.
+const database = process.env.E2E_DATABASE_URL ?? "postgres://reel:reel@localhost:5432/reel_e2e";
+if (!new URL(database).pathname.endsWith("_e2e"))
+  throw new Error("The browser tests' database must end in _e2e, to keep them out of the real app");
+
+/** Every setting in .env.example, because one that is left out would come from the real .env. */
 const env = {
-  DATABASE_URL: process.env.E2E_DATABASE_URL ?? "postgres://reel:reel@localhost:5432/reel_dev",
+  DATABASE_URL: database,
   APP_URL: baseURL,
   SESSION_SECRET: "end-to-end-tests-only-session-secret",
   TOKEN_ENCRYPTION_KEY: "end-to-end-tests-only-encryption-key",
@@ -20,7 +26,14 @@ const env = {
   META_APP_SECRET: "end-to-end-tests-only",
   META_LOGIN_CONFIG_ID: "2",
   GEMINI_API_KEY: "end-to-end-tests-only-key",
+  GEMINI_MODEL: "",
+  GEMINI_CRITIQUE_MODEL: "",
   STORAGE_DIR: "test-results/storage",
+  BUCKET: "",
+  ENDPOINT: "",
+  REGION: "",
+  ACCESS_KEY_ID: "",
+  SECRET_ACCESS_KEY: "",
 };
 
 export default defineConfig({
@@ -40,7 +53,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `pnpm db:migrate && pnpm build && PORT=${port} ${outsideWorld} pnpm start`,
+      command: `pnpm tsx tests/support/e2e-database.ts && pnpm db:migrate && pnpm build && PORT=${port} ${outsideWorld} pnpm start`,
       url: `${baseURL}/api/health`,
       reuseExistingServer: false,
       timeout: 180_000,
