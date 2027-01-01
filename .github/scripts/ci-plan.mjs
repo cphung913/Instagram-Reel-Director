@@ -37,7 +37,7 @@ export const areas = [
   ["src/server/gemini.ts", ["film", "profile", "ideas", "scripts"]],
   ["src/server/ideas.ts", ["ideas"]],
   ["src/server/instagram/", ["sign-in", "profile"]],
-  ["src/server/profiles.ts", ["profile", "ideas"]],
+  ["src/server/profiles.ts", ["profile", "ideas", "account"]],
   ["src/server/scripts.ts", ["scripts"]],
   ["src/server/writer/", ["profile", "ideas", "scripts"]],
 ];
@@ -50,17 +50,23 @@ const everything = { code: true, tests: "all", tags: "all", image: true, audit: 
 const rules = [
   [/\.md$|^\.claude\//, nothing],
   [/^\.railway\/|^\.github\/(dependabot\.yml|ruleset)/, code],
-  [/^(\.env\.example|\.gitignore|docker-compose\.yml)$/, code],
+  [/^(\.gitignore|docker-compose\.yml)$/, code],
   // Read by tests/unit/project-rules.test.ts, which no import leads to.
   [/^eslint\.config\.mjs$|^\.github\/workflows\/(?!ci\.yml)/, { ...code, tests: "all" }],
   [/^\.github\/scripts\/(?!ci-plan)|^scripts\//, { ...code, tests: "all" }],
   [/^vitest\.config\.ts$/, { ...code, tests: "all" }],
+  // Read as text by tests/unit/e2e-settings.test.ts and tests/unit/covers.test.ts.
+  [/^\.env\.example$/, { ...code, tests: "all" }],
+  [/^src\/app\/globals\.css$/, { ...code, tests: "all", tags: "all" }],
   [/^tests\/(unit|integration)\//, { ...code, tests: "changed" }],
   [
     /^tests\/smoke\/|^(playwright\.smoke\.config\.ts|Dockerfile|\.dockerignore)$/,
     { ...code, image: true },
   ],
-  [/^playwright\.config\.ts$|^tests\/e2e\/(?!.*\.spec\.ts$)/, { ...code, tags: "all" }],
+  [
+    /^playwright\.config\.ts$|^tests\/e2e\/(?!.*\.spec\.ts$)/,
+    { ...code, tests: "changed", tags: "all" },
+  ],
   // What only the real image shows: settings, starting the worker, migrating, the health check.
   // tests/integration/worker.test.ts starts the worker as a program, so no import leads to it.
   [/^src\/worker\.ts$/, { ...code, tests: "all", tags: "all", image: true }],

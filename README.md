@@ -17,8 +17,8 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Run `pnpm worker` in a second terminal, or [in Docker](#video-on-a-mac). It checks and converts the clips you
-upload, and has Gemini watch them. Restart it after changing `.env`.
+Run `pnpm worker` in a second terminal, or [in Docker](#video-on-a-mac). It checks and converts the
+clips you upload, and has Gemini watch them. Restart it after changing `.env`.
 
 Nothing in the app is faked. Signing in needs a Meta app, which [docs/instagram.md](docs/instagram.md)
 sets up, and ideas and scripts need `GEMINI_API_KEY` in `.env`. While a setting is missing the app
@@ -30,6 +30,12 @@ To get a free key, sign in at [Google AI Studio](https://aistudio.google.com/api
 its products, and people there may read it
 ([terms](https://ai.google.dev/gemini-api/terms)). Your limits are shown
 [here](https://aistudio.google.com/rate-limit).
+
+Integration tests use a second database: `docker compose exec postgres createdb -U reel reel_test`.
+Browser tests make their own, `reel_e2e`, so the app can stay open while they run.
+
+`pnpm check` runs the fast checks, `pnpm test:fail-first` tries new unit tests on the old code, and
+`pnpm test:e2e` runs the browser tests.
 
 ### Video on a Mac
 
@@ -53,11 +59,6 @@ docker run --rm --init --name reel-worker --env-file .env -v "$PWD/.data:/app/.d
 
 Build it again after updating the code. Either way, stop the worker with Ctrl-C whenever you like. It
 goes on with unfinished work when it starts again. The tests for HDR need the filter too.
-
-Integration tests use a second database: `docker compose exec postgres createdb -U reel reel_test`.
-
-`pnpm check` runs the fast checks, `pnpm test:fail-first` tries new unit tests on the old code, and
-`pnpm test:e2e` runs the browser tests.
 
 ## Find out more
 
