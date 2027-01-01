@@ -125,10 +125,20 @@ never changes which take is in the reel. The measured checks for sideways, very 
 quiet clips still do. Captions wait for real clips too
 ([#7](https://github.com/cphung913/instagram-reel-director/pull/7)).
 
+Gemini looks at one picture a second unless asked for more, and that could miss most of a hook. The app
+asks for four, and for fewer once a take passes 75 seconds, because every picture counts against the
+free plan's limit per minute. Four is a guess until real clips have been tried.
+
 ### "Try again" is advice
 
 December 28, 2026. Only a real problem earns it, and the user can use the take anyway. Length and
 low resolution are tips.
+
+### The finish page compares the script with the takes, not with the time of the build
+
+January 1, 2027. A finished video doesn't change when its script does. The page names the parts whose
+words or shot differ from what their take was filmed for. That also catches a change made before the
+build, and it goes away when the change is undone. Comparing times would do neither.
 
 ## Technology
 
@@ -142,6 +152,15 @@ estimate made then, Supabase with separate hosting would have cost more.
 December 27, 2026. Editing in the browser could be slow or crash on a phone, and the page would have
 to stay open. A paid editing service costs more and gets everyone's clips. The price is one more
 process to run.
+
+### Dead air is found by how sound holds, not by silence
+
+January 1, 2027. A tap on the phone or a noisy room used to keep the whole pause before the first
+word. Now the limit sits above the room's own noise, and a sound that fades at once doesn't count as
+a word. A lost word is worse than a pause left in, so the cut gives up when the room is nearly as
+loud as the voice, and a tap that echoes for long still keeps its pause. A shot without words keeps
+its sound as filmed, and is only lowered when louder than the voice. The limits in
+`src/media/build.ts` come from made-up sounds and a computer's voice. Tune them on real takes.
 
 ### The job queue lives in Postgres
 
@@ -175,6 +194,13 @@ unfinished survey traps nobody. Browsers can't reliably hold back a reload or th
 unsaved typing is also kept in the browser tab, for a script part together with the version it builds
 on. Closing the tab drops it. Once a newer edit was found, only pressing Save replaces it, never a
 link. The survey has no version, so there the last save wins, also when a link made it.
+
+### A rewrite is found again by its text
+
+January 1, 2027. `script_edits` doesn't say which part an edit belongs to. "Undo rewrite" looks for
+the user's newest rewrite that reads exactly like the part now, so it is offered until the part is
+edited, and needs no new column. Two parts rewritten into the very same text could be mixed up. Undoing
+is saved as the user's own edit, because later scripts should learn that the rewrite wasn't liked.
 
 ### The worker gets one app secret
 
@@ -234,4 +260,6 @@ These were left open on purpose, or found in review and judged small:
   the allowed list.
 - Nothing in the app caps what one person spends on Gemini. The limits of the Google project do.
 - An upload given up halfway leaves its pieces in storage until the part, reel or account is deleted.
+- On Node 22, leaving a page while a video loads can log an uncaught `ERR_INVALID_STATE`. It comes from
+  Node's own `Readable.toWeb`, and Node 24, which CI and the production image use, doesn't do it.
 - "Very quiet" and "silence" are guesses, to be tuned on real clips.

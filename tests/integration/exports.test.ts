@@ -120,6 +120,31 @@ test("an old video whose files couldn't be deleted goes with the next build", as
   expect(await finished()).toHaveLength(1);
 });
 
+test("the list says how far each reel is", async () => {
+  const halfway = await start(2);
+  const inList = async (userId: string) => (await listReels(db, userId))[0];
+  expect(await inList(halfway.userId)).toMatchObject({ filmed: 2, partCount: 3, build: null });
+
+  const { userId, storage, parts, begin, process, latest } = await start();
+  expect(await inList(userId)).toMatchObject({ filmed: 3, partCount: 3, build: null });
+  await begin();
+  expect(await inList(userId)).toMatchObject({ build: "processing" });
+  await process({ ...storage, put: () => Promise.reject(new Error("bucket is down")) });
+  expect(await inList(userId)).toMatchObject({ build: "failed" });
+  await begin();
+  await process();
+  expect(await inList(userId)).toMatchObject({ build: "ready", finished: true });
+
+  // A newer build counts, not the video that is still there from before.
+  await movePart(db, userId, (await parts())[0]!.id, 1);
+  await begin();
+  expect(await inList(userId)).toMatchObject({ build: "processing", finished: false });
+  const old = new Date(Date.now() - 61 * 60 * 1000);
+  const { id } = await latest();
+  await db.update(reelExports).set({ updatedAt: old }).where(eq(reelExports.id, id));
+  expect(await inList(userId)).toMatchObject({ build: "failed" });
+});
+
 test("a part without a take, or takes that are far too long, can't be built", async () => {
   await expect((await start(2)).begin()).rejects.toThrow("Every part needs a take");
   await expect((await start(3, 101)).begin()).rejects.toThrow("over 5 minutes");

@@ -3,8 +3,8 @@
  * and a failed save, and is gone once the tab is closed.
  */
 export type Unsaved = {
-  /** The version of the saved text that the typing builds on, for forms that have one. */
-  version?: number;
+  /** What `SavedVersion` held when the typing began, for forms that have one. */
+  version?: string;
   fields: Record<string, string>;
 };
 
@@ -18,7 +18,7 @@ export function readUnsaved(key: string): Unsaved | null {
 export const forgetUnsaved = (key: string) => sessionStorage.removeItem(place(key));
 
 /** Keeps one field. `null` means it is back to what is saved. */
-export function keepUnsaved(key: string, name: string, text: string | null, version?: number) {
+export function keepUnsaved(key: string, name: string, text: string | null, version?: string) {
   const { fields, ...kept } = readUnsaved(key) ?? { version, fields: {} };
   delete fields[name];
   if (text !== null) fields[name] = text;
