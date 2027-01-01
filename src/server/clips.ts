@@ -322,16 +322,19 @@ export async function processCritique(
 
 /** The user can use any take that plays, whatever the checks said. */
 export async function chooseClip(db: Db, userId: string, clipId: string) {
-  const notReady = "That take isn't ready to use.";
+  const gone = "That take no longer exists.";
   const clip = await getClip(db, userId, clipId);
-  if (!clip) throw new UserError(notReady);
+  if (!clip) throw new UserError(gone);
   await changePart(db, userId, clip.partId, async (tx, part) => {
-    // Looked up with the reel locked, because it may have been deleted meanwhile.
-    const take = and(eq(clips.id, clipId), eq(clips.partId, part.id), eq(clips.status, "ready"));
-    if (!(await tx.$count(clips, take))) throw new UserError(notReady);
+    // Looked up again with the reel locked, because it may have been deleted meanwhile.
+    const take = await tx.query.clips.findFirst({
+      where: and(eq(clips.id, clip.id), eq(clips.partId, part.id)),
+    });
+    if (!take) throw new UserError(gone);
+    if (take.status !== "ready") throw new UserError("That take isn't ready to use.");
     await tx
       .update(parts)
-      .set({ chosenClipId: clipId, chosenByUser: true })
+      .set({ chosenClipId: clip.id, chosenByUser: true })
       .where(eq(parts.id, part.id));
   });
 }
@@ -341,8 +344,8 @@ export async function deleteClip(db: Db, storage: Storage, userId: string, clipI
   const clip = await getClip(db, userId, clipId);
   if (!clip) return;
   await changePart(db, userId, clip.partId, async (tx, part) => {
-    await tx.delete(clips).where(and(eq(clips.id, clipId), eq(clips.partId, part.id)));
-    if (part.chosenClipId === clipId) await useBestTake(tx, part.id);
+    await tx.delete(clips).where(and(eq(clips.id, clip.id), eq(clips.partId, part.id)));
+    if (part.chosenClipId === clip.id) await useBestTake(tx, part.id);
     // Last, so that a failure here undoes the rest and the user can try again.
     await storage.deletePrefix(clip.folder);
   });

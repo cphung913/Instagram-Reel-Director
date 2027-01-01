@@ -107,9 +107,17 @@ test(
       part.locator(".take").filter({ has: page.getByText(`Take ${number}`, { exact: true }) });
     await part.getByLabel("Add a take").setInputFiles(await makeClip());
     await expect(take(1).getByText("In the reel")).toBeVisible({ timeout: 20_000 });
+    // A take that plays isn't folded away when the next one is ready.
+    const play = (video: HTMLVideoElement) => {
+      video.muted = video.loop = true;
+      return video.play();
+    };
+    await take(1).locator("video").evaluate(play);
     await part.getByLabel("Add another take").setInputFiles(await makeClip());
     await expect(take(2).getByText("In the reel")).toBeVisible({ timeout: 20_000 });
+    await expect(take(1).locator("video")).toBeVisible();
 
+    await page.reload();
     await expect(take(2).locator("video")).toBeVisible();
     await expect(take(1).locator("video")).toBeHidden();
     await expect(take(1).getByText("Basic checks passed")).toBeVisible();

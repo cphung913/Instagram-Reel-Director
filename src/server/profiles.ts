@@ -1,9 +1,10 @@
 import { and, desc, eq, gte, notInArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { pastReels, profiles, users, type PastReelRow, type Profile, type User } from "@/db/schema";
-import { QUESTIONS } from "@/survey";
+import { MAX_ANSWER, QUESTIONS } from "@/survey";
 import { decrypt } from "./crypto";
 import { UserError } from "./errors";
+import { text } from "./fields";
 import { logError } from "./log";
 import type { Instagram } from "./instagram";
 import { InstagramError, type Reason } from "./instagram/errors";
@@ -53,6 +54,12 @@ export const surveyAnswers = (profile: ProfileText): ProfileText => ({
   filming: profile.filming,
   avoid: profile.avoid,
 });
+
+/** Reads the survey from its form. An answer that is too long is sent back with its question. */
+export function surveyFrom(form: FormData): ProfileText {
+  const typed = QUESTIONS.map(({ name, label }) => [name, text(form, name, MAX_ANSWER, label)]);
+  return surveyAnswers(Object.fromEntries(typed) as ProfileText);
+}
 
 const unanswered = (answers: ProfileText) =>
   QUESTIONS.find(({ name, atLeast }) => answers[name].length < atLeast);
@@ -138,13 +145,14 @@ async function readAndDraft(
     });
 
   if (!(await getProfile(db, user.id)).confirmed) {
-    const draft = await services.writer.draftProfile(
+    const { topics, audience, style } = await services.writer.draftProfile(
       (await getPastReels(db, user.id)).map(aboutReel),
     );
+    const fits = (answer: string) => answer.trim().slice(0, MAX_ANSWER);
     // Checked again here, in case the user confirmed their own words meanwhile.
     await db
       .update(profiles)
-      .set(draft)
+      .set({ topics: fits(topics), audience: fits(audience), style: fits(style) })
       .where(and(eq(profiles.userId, user.id), eq(profiles.confirmed, false)));
   }
   return { count: found.length, refused };

@@ -11,6 +11,10 @@ type Question = {
 /** Real models write ideas anyone could post from answers like "I go to the gym". */
 const SOME_DETAIL = 20;
 
+/** The most characters an answer can have. Two or three questions with real answers need room. */
+export const MAX_ANSWER = 3000;
+export const MAX_TASTE = 2000;
+
 /**
  * What a creator is asked about themselves. It has to be enough for good ideas without a single
  * past reel, so it asks for things that happened and things people say, not for descriptions.

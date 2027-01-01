@@ -195,7 +195,7 @@ test("nobody can add to, see or change someone else's takes", async () => {
   const id = await film();
   const { id: stranger } = await createUser(db);
   expect(await getClip(db, stranger, id)).toBeNull();
-  await expect(chooseClip(db, stranger, id)).rejects.toThrow("isn't ready");
+  await expect(chooseClip(db, stranger, id)).rejects.toThrow("no longer exists");
   await expect(retryClip(db, queue, stranger, id)).rejects.toThrow("no longer exists");
   const services = { storage, queue };
   await expect(upload(services, stranger, part.id, good)).rejects.toThrow("no longer exists");
@@ -224,7 +224,8 @@ test("deleting a take removes only its files, and the newest good take replaces 
   const bad = await film(silent);
   await chooseClip(db, userId, bad);
 
-  await deleteClip(db, storage, userId, bad);
+  // An ID means the same in capitals.
+  await deleteClip(db, storage, userId, bad.toUpperCase());
   expect(await getClip(db, userId, bad)).toBeNull();
   expect((await storage.files()).some((file) => file.includes(bad))).toBe(false);
   expect(await storage.files()).toHaveLength(4);
@@ -293,7 +294,7 @@ test("choosing a take while it is being deleted says that it's gone", async () =
     },
   };
   await deleteClip(db, deleting, userId, id);
-  expect(String(await choosing)).toContain("isn't ready to use");
+  expect(String(await choosing)).toContain("no longer exists");
   expect((await parts())[0]!.chosenClipId).toBeNull();
 });
 

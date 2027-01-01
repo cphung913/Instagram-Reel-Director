@@ -1,6 +1,7 @@
 import { and, desc, eq, ne } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { ideas, profiles, scriptEdits, type Idea } from "@/db/schema";
+import { MAX_TASTE } from "@/survey";
 import { UserError } from "./errors";
 import { oneAtATime } from "./one-at-a-time";
 import { aboutReel, getPastReels, getProfile, surveyAnswers } from "./profiles";
@@ -68,7 +69,9 @@ async function suggest(db: Db, userId: string, writer: Writer) {
     );
   const { ideas: suggested, ...answer } = await writer.suggestIdeas(context, BATCH);
   // With nothing decided there is no taste yet, only the model repeating the survey.
-  const tasteSummary = context.decidedIdeas.length ? answer.tasteSummary.trim() : "";
+  const tasteSummary = context.decidedIdeas.length
+    ? answer.tasteSummary.trim().slice(0, MAX_TASTE)
+    : "";
   if (!suggested.length) throw new UserError("No new ideas came back. Please try again.");
 
   await db.transaction(async (tx) => {

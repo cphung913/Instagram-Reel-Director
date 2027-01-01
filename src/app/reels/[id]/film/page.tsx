@@ -5,6 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { TakeCritique } from "@/components/take-critique";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ClipUpload } from "@/components/clip-upload";
+import { Fold } from "@/components/fold";
 import { ReelSteps, stepPath } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { WorkerNotice } from "@/components/worker-notice";
@@ -110,7 +111,7 @@ type TakeProps = { clip: Clip; part: Part; number: number; newest: boolean; noWo
 function Take({ clip, part, number, newest, noWorker }: TakeProps) {
   const inUse = part.chosenClipId === clip.id;
   return (
-    <details open={inUse || newest}>
+    <Fold open={inUse || newest}>
       <summary>
         <div className="row">
           <h3>Take {number}</h3>
@@ -124,7 +125,8 @@ function Take({ clip, part, number, newest, noWorker }: TakeProps) {
         <details>
           <summary>Delete take {number}</summary>
           <p>
-            This deletes the video and its feedback. It can&apos;t be undone.
+            This deletes the video and its feedback. It can&apos;t be undone. A finished reel with
+            this take in it stays until you build a new one.
             {inUse && " If another take passed the basic checks, the newest one replaces it."}
           </p>
           <ActionForm action={remove} pending="Deleting">
@@ -133,7 +135,7 @@ function Take({ clip, part, number, newest, noWorker }: TakeProps) {
           </ActionForm>
         </details>
       </div>
-    </details>
+    </Fold>
   );
 }
 

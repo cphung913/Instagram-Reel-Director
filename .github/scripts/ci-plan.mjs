@@ -26,6 +26,7 @@ export const areas = [
   ["src/app/reels/", ["scripts"]],
   ["src/app/signed-in/", ["sign-in"]],
   ["src/components/clip-upload.tsx", ["film"]],
+  ["src/components/fold.tsx", ["film"]],
   ["src/components/instagram-sign-in.tsx", ["sign-in"]],
   ["src/components/save-video.tsx", ["finish"]],
   ["src/components/take-critique.tsx", ["film"]],

@@ -141,6 +141,12 @@ typing mistake or an idea that has been filmed says nothing of the kind. So the 
 similar idea can be suggested again. The page says so. Rejected ideas can't be deleted, because they
 keep similar ones away. A reel made from a deleted idea stays.
 
+### The finish page compares the script with the takes, not with the time of the build
+
+January 1, 2027. A finished video doesn't change when its script does. The page names the parts whose
+words or shot differ from what their take was filmed for. That also catches a change made before the
+build, and it goes away when the change is undone. Comparing times would do neither.
+
 ## Technology
 
 ### Railway runs everything
@@ -261,4 +267,6 @@ These were left open on purpose, or found in review and judged small:
   the allowed list.
 - Nothing in the app caps what one person spends on Gemini. The limits of the Google project do.
 - An upload given up halfway leaves its pieces in storage until the part, reel or account is deleted.
+- On Node 22, leaving a page while a video loads can log an uncaught `ERR_INVALID_STATE`. It comes from
+  Node's own `Readable.toWeb`, and Node 24, which CI and the production image use, doesn't do it.
 - "Very quiet" and "silence" are guesses, to be tuned on real clips.
