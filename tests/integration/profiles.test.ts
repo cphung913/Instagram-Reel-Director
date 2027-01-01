@@ -46,7 +46,7 @@ test("reels are not read a second time while the first is going on", async () =>
   const user = await createUser(db);
   const recentReels = vi.fn(async () => {
     await expect(importPastReels(db, user, services)).rejects.toThrow("Still working");
-    return { reels: PAST_REELS, refused: [] };
+    return { reels: PAST_REELS, listedAll: true, refused: [], problem: null };
   });
   await importPastReels(db, user, { ...services, instagram: { recentReels } });
   expect(recentReels).toHaveBeenCalledOnce();
