@@ -1,5 +1,5 @@
-import { createReadStream } from "node:fs";
-import { mkdtemp, readdir } from "node:fs/promises";
+import { createReadStream, existsSync } from "node:fs";
+import { chmod, mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { run } from "@/media/run";
@@ -12,6 +12,7 @@ export async function temporaryStorage() {
   const root = await folder();
   return {
     ...localStorage(root),
+    root,
     async files() {
       const entries = await readdir(root, { recursive: true, withFileTypes: true });
       return entries.filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name));
@@ -68,4 +69,23 @@ export async function inspect(file: string) {
   const video = streams.find((stream) => stream.codec_type === "video")!;
   const audio = streams.find((stream) => stream.codec_type === "audio")!;
   return { video, audio, seconds: Number(format.duration), tags: format.tags ?? {} };
+}
+
+/**
+ * A folder for the PATH with an ffmpeg that runs `script`, except when it is asked for its filters.
+ * `$REAL` is the real one.
+ */
+export async function otherFfmpeg(script: string, filters = 'exec "$REAL" "$@"') {
+  const bin = await folder();
+  const real = (process.env.PATH ?? "")
+    .split(path.delimiter)
+    .map((entry) => path.join(entry, "ffmpeg"))
+    .find((file) => existsSync(file));
+  const file = path.join(bin, "ffmpeg");
+  await writeFile(
+    file,
+    `#!/bin/sh\nREAL='${real}'\ncase "$*" in *-filters*) ${filters};; esac\n${script}\n`,
+  );
+  await chmod(file, 0o755);
+  return `${bin}${path.delimiter}${process.env.PATH}`;
 }

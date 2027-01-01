@@ -17,7 +17,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Run `pnpm worker` in a second terminal. It checks and converts the clips you
+Run `pnpm worker` in a second terminal, or [in Docker](#video-on-a-mac). It checks and converts the clips you
 upload, and has Gemini watch them. Restart it after changing `.env`.
 
 Nothing in the app is faked. Signing in needs a Meta app, which [docs/instagram.md](docs/instagram.md)
@@ -30,6 +30,29 @@ To get a free key, sign in at [Google AI Studio](https://aistudio.google.com/api
 its products, and people there may read it
 ([terms](https://ai.google.dev/gemini-api/terms)). Your limits are shown
 [here](https://aistudio.google.com/rate-limit).
+
+### Video on a Mac
+
+iPhones film in HDR, and converting that takes an ffmpeg with the `zscale` filter. Homebrew's plain
+`ffmpeg` doesn't have it. `ffmpeg-full` does, but Homebrew doesn't put it on the PATH by itself:
+
+```sh
+brew install ffmpeg-full
+export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"   # also add this line to ~/.zshrc
+ffmpeg -filters | grep zscale                          # prints a line when it works
+```
+
+Or run the worker in Docker, whose ffmpeg has the filter:
+
+```sh
+docker build -t reel-director .
+docker run --rm --init --name reel-worker --env-file .env -v "$PWD/.data:/app/.data" \
+  -e DATABASE_URL=postgres://reel:reel@host.docker.internal:5432/reel_dev \
+  reel-director node_modules/.bin/tsx src/worker.ts
+```
+
+Build it again after updating the code. Either way, stop the worker with Ctrl-C whenever you like. It
+goes on with unfinished work when it starts again. The tests for HDR need the filter too.
 
 Integration tests use a second database: `docker compose exec postgres createdb -U reel reel_test`.
 

@@ -48,7 +48,12 @@ test("no list of changes, as on main, runs everything", () => {
 });
 
 test("tests that nothing imports from still run when what they read changes", () => {
-  for (const file of ["eslint.config.mjs", ".github/workflows/codeql.yml", "drizzle/0001_x.sql"])
+  for (const file of [
+    "eslint.config.mjs",
+    ".github/workflows/codeql.yml",
+    "drizzle/0001_x.sql",
+    "src/worker.ts",
+  ])
     expect(plan([file], tests).tests).toBe("all");
 });
 
