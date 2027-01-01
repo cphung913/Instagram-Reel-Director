@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandMark } from "./brand-mark";
+import { SaveBeforeLeaving } from "./save-before-leaving";
 import { StillWorking } from "./still-working";
 import { Tabs } from "./tabs";
 
@@ -24,6 +25,7 @@ export function Shell({ title, working, children }: Props) {
         <h1>{title}</h1>
         <StillWorking working={working} />
         {children}
+        <SaveBeforeLeaving />
       </main>
     </>
   );

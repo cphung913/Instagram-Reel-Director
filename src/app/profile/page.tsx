@@ -68,7 +68,7 @@ export default async function ProfilePage() {
         </ActionForm>
       </section>
 
-      <ActionForm action={save} className="card stack">
+      <ActionForm action={save} className="card stack" pending="Saving" keep={`profile-${user.id}`}>
         {SURVEY.map(({ title, questions }) => (
           <section key={title} className="stack" aria-label={title}>
             <h2>{title}</h2>
@@ -87,7 +87,7 @@ export default async function ProfilePage() {
             ))}
           </section>
         ))}
-        {done ? (
+        {done && (
           <label>
             Your taste so far
             <SavedText name="tasteSummary" rows={4} maxLength={2000} saved={profile.tasteSummary} />
@@ -98,10 +98,10 @@ export default async function ProfilePage() {
                 : "Written from the ideas you accept and reject. If you edit it, your version stays."}
             </span>
           </label>
-        ) : (
-          <input type="hidden" name="next" value="ideas" />
         )}
-        <button className="button">{done ? "Save" : "Save and see ideas"}</button>
+        <button className="button" name="next" value={done ? "stay" : "ideas"}>
+          {done ? "Save" : "Save and see ideas"}
+        </button>
       </ActionForm>
 
       <section className="stack">

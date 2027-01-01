@@ -84,16 +84,16 @@ The website sees whether a worker is running by the name on its database connect
 
 ## What is saved
 
-| Table           | Holds                                                                        |
-| --------------- | ---------------------------------------------------------------------------- |
-| `users`         | The Instagram account and its encrypted access token                         |
-| `profiles`      | The answers to the survey and the taste summary                              |
-| `past_reels`    | Captions and results of the 20 most recent reels at each read                |
-| `ideas`         | Every idea, whether it was accepted, and why                                 |
-| `reels`,`parts` | The script, and the chosen take of each part                                 |
-| `script_edits`  | Each part before and after every edit or rewrite, for later scripts          |
-| `clips`         | Takes, what the checks and the AI found, and the script they were filmed for |
-| `reel_exports`  | Finished videos and the takes they are made of                               |
+| Table           | Holds                                                                          |
+| --------------- | ------------------------------------------------------------------------------ |
+| `users`         | The Instagram account and its encrypted access token                           |
+| `profiles`      | The answers to the survey and the taste summary                                |
+| `past_reels`    | Captions and results of the latest 20 reels at each read, without deleted ones |
+| `ideas`         | Every idea, whether it was accepted, and why                                   |
+| `reels`,`parts` | The script, and the chosen take of each part                                   |
+| `script_edits`  | Each part before and after every edit or rewrite, for later scripts            |
+| `clips`         | Takes, what the checks and the AI found, and the script they were filmed for   |
+| `reel_exports`  | Finished videos and the takes they are made of                                 |
 
 Every row belongs to a user, directly or through its reel. Files sit under
 `users/<user>/<reel>/<part>/<clip>`, and finished videos under `users/<user>/<reel>/finished`.

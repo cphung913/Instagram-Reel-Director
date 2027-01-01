@@ -61,9 +61,24 @@ async function gemini(request: Request): Promise<Response> {
   });
 }
 
+/** Sign-in codes that Meta turns down, and what it says then. */
+const REFUSED_CODES: Record<string, object> = {
+  "wrong-secret": { message: "Error validating client secret.", code: 1 },
+  "wrong-address": {
+    message: "Error validating verification code.",
+    code: 100,
+    error_subcode: 36008,
+  },
+  "too-often": { message: "Application request limit reached", code: 4 },
+  strange: { message: "Something new", code: 99999 },
+};
+
 /** Each sign-in code is its own account, so tests can sign in as different people. */
 function instagram({ pathname, searchParams }: URL): Response {
   const path = pathname.replace(/^\/v[\d.]+\//, "");
+  const code = searchParams.get("code");
+  if (code && Object.hasOwn(REFUSED_CODES, code))
+    return Response.json({ error: REFUSED_CODES[code] }, { status: 400 });
   if (path === "oauth/access_token")
     return Response.json({ access_token: searchParams.get("code") });
   if (path === "me/assigned_instagram_accounts")
