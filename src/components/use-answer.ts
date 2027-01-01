@@ -20,8 +20,9 @@ export function useAnswer<State, Sent>(
   const [failure, setFailure] = useState<{ error: unknown }>();
   // Next.js puts what the action changed on the page in the transition that the call starts in.
   const [refreshing, startTransition] = useTransition();
-  // While rendering, so that Next.js sees redirects and the error page sees the rest.
-  if (failure) throw failure.error;
+  // While rendering, so that Next.js sees redirects and the error page sees the rest. Not before the
+  // page has changed, or a redirect would show the old page once more with its fields empty.
+  if (failure && !refreshing) throw failure.error;
   // Not before the page has changed too, or saved fields would show the old text in between.
   if (answer && !refreshing) {
     setAnswer(undefined);
