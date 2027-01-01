@@ -7,6 +7,11 @@ test(
   { tag: ["@core", "@finish"] },
   async ({ page, request }) => {
     await startReel(page, "My morning reset");
+    const film = page.url();
+    const tile = page.getByRole("listitem").filter({ hasText: "My morning reset" });
+    await page.goto("/reels");
+    await expect(tile.getByText("0 of 3 filmed")).toBeVisible();
+    await page.goto(film);
     await page.getByRole("link", { name: "Finish", exact: true }).click();
     await expect(page.getByText("Parts 1, 2, and 3 still need a take.")).toBeVisible();
     await page.getByRole("link", { name: "Go to filming" }).click();
@@ -20,7 +25,10 @@ test(
     await expect(page.getByText("3 of 3 parts have a take to use.")).toBeVisible({
       timeout: 30_000,
     });
-    await page.getByRole("link", { name: "Finish the reel" }).click();
+    await page.goto("/reels");
+    await expect(tile.getByText("Ready to build")).toBeVisible();
+    await expectAccessible(page);
+    await tile.getByRole("link").click();
     await page.getByRole("button", { name: "Build reel" }).click();
     const video = page.locator("video");
     await expect(video).toBeVisible({ timeout: 30_000 });
@@ -44,6 +52,20 @@ test(
       .getByRole("link", { name: "My morning reset" })
       .click();
     await expect(page.locator("video")).toBeVisible();
+
+    // The video stays as it was filmed when the script changes, and the page says so.
+    const notice = page.getByText("The script of part 2 changed after you filmed it");
+    await expect(notice).toHaveCount(0);
+    await page.getByRole("link", { name: "Script", exact: true }).click();
+    await page.getByLabel("Say").nth(1).fill("Something else");
+    await page.getByRole("button", { name: "Save part 2" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+    await page.getByRole("link", { name: "Finish", exact: true }).click();
+    await expect(notice).toBeVisible();
+    await expect(page.locator("video")).toBeVisible();
+    await expectAccessible(page);
+    await page.getByRole("link", { name: "Film it again" }).click();
+    await expect(page).toHaveURL(film);
   },
 );
 

@@ -8,6 +8,7 @@ import { SaveVideo } from "@/components/save-video";
 import { Shell } from "@/components/shell";
 import { WorkerNotice } from "@/components/worker-notice";
 import { db } from "@/db/client";
+import { listClips, scriptChanged } from "@/server/clips";
 import { fileName, listExports } from "@/server/exports";
 import { isId } from "@/server/fields";
 import { isStuck, workerIsRunning } from "@/server/queue";
@@ -24,7 +25,17 @@ export default async function FinishPage({ params }: PageProps<"/reels/[id]/fini
   if (!script) notFound();
   const { reel, parts } = script;
   const missing = parts.flatMap((part, i) => (part.chosenClipId ? [] : [i + 1]));
-  const exports = await listExports(db(), reel.id);
+  const [exports, clips] = await Promise.all([
+    listExports(db(), reel.id),
+    listClips(
+      db(),
+      parts.map((part) => part.id),
+    ),
+  ]);
+  const outdated = parts.flatMap((part, i) => {
+    const take = clips.find((clip) => clip.id === part.chosenClipId);
+    return take && scriptChanged(take, part) ? [i + 1] : [];
+  });
 
   const latest = exports[0];
   const stuck = latest && isStuck(latest);
@@ -49,6 +60,16 @@ export default async function FinishPage({ params }: PageProps<"/reels/[id]/fini
           {latest.error ?? "Building the reel has stalled."}
         </p>
       )}
+      {outdated.length > 0 && (
+        <p>
+          The script of {numbered(outdated)} changed after you filmed{" "}
+          {outdated.length === 1 ? "it" : "them"}, so the reel still has the old version.{" "}
+          <Link href={`/reels/${reel.id}/film`}>
+            Film {outdated.length === 1 ? "it" : "them"} again
+          </Link>{" "}
+          to put the change in.
+        </p>
+      )}
       {ready && (
         // A new video gets a new player and share button, which hold on to the old one otherwise.
         <section key={ready.id} aria-label="Finished reel" className="stack">
@@ -67,8 +88,7 @@ export default async function FinishPage({ params }: PageProps<"/reels/[id]/fini
         !building &&
         (missing.length ? (
           <p>
-            {missing.length === 1 ? "Part" : "Parts"} {list.format(missing.map(String))} still{" "}
-            {missing.length === 1 ? "needs" : "need"} a take.{" "}
+            {capital(numbered(missing))} still {missing.length === 1 ? "needs" : "need"} a take.{" "}
             <Link href={`/reels/${reel.id}/film`}>Go to filming</Link>
           </p>
         ) : (
@@ -90,3 +110,6 @@ export default async function FinishPage({ params }: PageProps<"/reels/[id]/fini
 }
 
 const list = new Intl.ListFormat("en-US");
+const numbered = (parts: number[]) =>
+  `${parts.length === 1 ? "part" : "parts"} ${list.format(parts.map(String))}`;
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
