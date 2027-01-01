@@ -2,8 +2,16 @@ import { eq } from "drizzle-orm";
 import { afterAll, expect, test, vi } from "vitest";
 import { connect } from "@/db/client";
 import { users } from "@/db/schema";
-import { addTypedIdea, creatorContext, decideIdea, listIdeas, suggestIdeas } from "@/server/ideas";
+import {
+  addTypedIdea,
+  creatorContext,
+  decideIdea,
+  deleteIdea,
+  listIdeas,
+  suggestIdeas,
+} from "@/server/ideas";
 import { getProfile, saveProfile } from "@/server/profiles";
+import { createReel, getReel } from "@/server/scripts";
 import { testDatabaseUrl } from "../support/database";
 import { fakeWriter } from "../support/fake-writer";
 import { answers, createUser } from "../support/users";
@@ -144,4 +152,40 @@ test("a claim left behind by a crash runs out", async () => {
     .set({ busySince: minutesAgo(11) })
     .where(eq(users.id, id));
   await suggestIdeas(db, id, fakeWriter);
+});
+
+test("a deleted idea is forgotten, and the reel made from it stays", async () => {
+  const { id } = await createUser(db);
+  const idea = await addTypedIdea(db, id, "My first tournament");
+  const reelId = await createReel(db, id, idea, fakeWriter);
+  const { id: stranger } = await createUser(db);
+  await deleteIdea(db, stranger, idea);
+  expect(await listIdeas(db, id, "accepted")).toHaveLength(1);
+
+  await deleteIdea(db, id, idea);
+  await deleteIdea(db, id, idea);
+  expect((await creatorContext(db, id)).decidedIdeas).toEqual([]);
+  expect((await getReel(db, id, reelId))!.reel.ideaId).toBeNull();
+});
+
+test("a rejected idea can't be deleted, because it keeps the next ideas away from it", async () => {
+  const { id } = await createUser(db);
+  await suggestIdeas(db, id, fakeWriter);
+  const [idea] = await listIdeas(db, id, "pending");
+  await decideIdea(db, id, idea!.id, "rejected", null);
+  await deleteIdea(db, id, idea!.id);
+  expect(await listIdeas(db, id, "rejected")).toHaveLength(1);
+});
+
+test("an idea deleted while its script is written doesn't cost the script", async () => {
+  const { id } = await createUser(db);
+  const idea = await addTypedIdea(db, id, "My first tournament");
+  const reelId = await createReel(db, id, idea, {
+    ...fakeWriter,
+    writeScript: async (...args) => {
+      await deleteIdea(db, id, idea);
+      return fakeWriter.writeScript(...args);
+    },
+  });
+  expect((await getReel(db, id, reelId))!.reel.ideaId).toBeNull();
 });

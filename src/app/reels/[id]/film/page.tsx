@@ -21,7 +21,7 @@ import { isId } from "@/server/fields";
 import { workerIsRunning } from "@/server/queue";
 import { getReel } from "@/server/scripts";
 import { requireUser } from "@/server/session";
-import { choose, critique, retry } from "./actions";
+import { choose, critique, remove, retry } from "./actions";
 
 export const metadata: Metadata = { title: "Film" };
 
@@ -80,7 +80,13 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
                 <ul className="ideas">
                   {takes.map((clip, i) => (
                     <li key={clip.id} className="take">
-                      <Take clip={clip} part={part} number={takes.length - i} noWorker={noWorker} />
+                      <Take
+                        clip={clip}
+                        part={part}
+                        number={takes.length - i}
+                        newest={i === 0}
+                        noWorker={noWorker}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -98,23 +104,51 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
   );
 }
 
-type TakeProps = { clip: Clip; part: Part; number: number; noWorker: boolean };
+type TakeProps = { clip: Clip; part: Part; number: number; newest: boolean; noWorker: boolean };
 
-function Take({ clip, part, number, noWorker }: TakeProps) {
+/** Folded away unless it is in the reel or the newest, so the page stays short. */
+function Take({ clip, part, number, newest, noWorker }: TakeProps) {
   const inUse = part.chosenClipId === clip.id;
   return (
-    <>
-      <div className="row">
-        <h3>Take {number}</h3>
-        {clip.status === "ready" &&
-          (clip.problems.length ? (
-            <span className="badge again">Try again</span>
-          ) : (
-            <span className="badge good">Basic checks passed</span>
-          ))}
-        {scriptChanged(clip, part) && <span className="badge">Script changed</span>}
-        {inUse && <span className="badge">In the reel</span>}
+    <details open={inUse || newest}>
+      <summary>
+        <div className="row">
+          <h3>Take {number}</h3>
+          <TakeStatus clip={clip} />
+          {scriptChanged(clip, part) && <span className="badge">Script changed</span>}
+          {inUse && <span className="badge">In the reel</span>}
+        </div>
+      </summary>
+      <div className="stack">
+        <TakeBody clip={clip} number={number} inUse={inUse} noWorker={noWorker} />
+        <details>
+          <summary>Delete take {number}</summary>
+          <p>
+            This deletes the video and its feedback. It can&apos;t be undone.
+            {inUse && " If another take passed the basic checks, the newest one replaces it."}
+          </p>
+          <ActionForm action={remove} pending="Deleting">
+            <input type="hidden" name="clip" value={clip.id} />
+            <button className="button danger">Delete take</button>
+          </ActionForm>
+        </details>
       </div>
+    </details>
+  );
+}
+
+function TakeStatus({ clip }: { clip: Clip }) {
+  if (canRetry(clip)) return <span className="badge again">Couldn&apos;t be checked</span>;
+  if (clip.status === "processing") return <span className="badge">Not checked yet</span>;
+  if (clip.problems.length) return <span className="badge again">Try again</span>;
+  return <span className="badge good">Basic checks passed</span>;
+}
+
+type BodyProps = { clip: Clip; number: number; inUse: boolean; noWorker: boolean };
+
+function TakeBody({ clip, number, inUse, noWorker }: BodyProps) {
+  return (
+    <>
       {clip.status === "processing" && !canRetry(clip) && (
         <p className="muted">
           {noWorker

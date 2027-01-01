@@ -120,13 +120,16 @@ test("a saved idea can be filmed later", { tag: "@ideas" }, async ({ page }) => 
   await expect(page).toHaveURL(/\/film$/);
 });
 
-test("a typed idea is saved", { tag: "@ideas" }, async ({ page }) => {
+test("a typed idea is saved, and can be deleted", { tag: "@ideas" }, async ({ page }) => {
   await signInWithProfile(page);
   await page.getByLabel("What's the reel about?").fill("Why I stopped using timers");
   await page.getByRole("button", { name: "Save idea" }).click();
-  await expect(page.getByRole("region", { name: "Saved ideas" })).toContainText(
-    "stopped using timers",
-  );
+  const saved = page.getByRole("region", { name: "Saved ideas" });
+  await expect(saved).toContainText("stopped using timers");
+  await saved.getByText("Delete", { exact: true }).click();
+  await expectAccessible(page);
+  await saved.getByRole("button", { name: "Delete idea" }).click();
+  await expect(saved).toHaveText(/Ideas you save, film or type are kept here/);
 });
 
 test(

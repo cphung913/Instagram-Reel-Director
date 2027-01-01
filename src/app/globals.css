@@ -801,10 +801,38 @@ summary {
 }
 
 .take {
-  display: grid;
-  gap: 0.75rem;
-  padding-top: 1.25rem;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--line);
+}
+
+/* Not grids, for the same reason as above. */
+.take details {
+  display: block;
+}
+
+/* Keeps the arrow beside the badges when they wrap. */
+.take summary:has(.row) {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.take summary:has(.row)::before {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-0.15rem) rotate(-45deg);
+  content: "";
+}
+
+.take details[open] > summary:has(.row)::before {
+  transform: translateY(-0.15rem) rotate(45deg);
+}
+
+.take summary:has(.row)::-webkit-details-marker {
+  display: none;
 }
 
 .badge {

@@ -97,6 +97,16 @@ export async function decideIdea(
     .where(and(eq(ideas.id, ideaId), eq(ideas.userId, userId), eq(ideas.status, "pending")));
 }
 
+/**
+ * Forgets a saved idea for good, unlike rejecting one. Only saved ones, because rejected ideas keep
+ * similar ones away.
+ */
+export async function deleteIdea(db: Db, userId: string, ideaId: string) {
+  await db
+    .delete(ideas)
+    .where(and(eq(ideas.id, ideaId), eq(ideas.userId, userId), eq(ideas.status, "accepted")));
+}
+
 /** An idea the user typed counts as accepted: it says what they want to make. */
 export async function addTypedIdea(db: Db, userId: string, hook: string): Promise<string> {
   if (!hook) throw new UserError("Type your idea first.");

@@ -13,6 +13,7 @@ import {
   beingWatched,
   canAskForCritique,
   chooseClip,
+  deleteClip,
   finishUpload,
   getClip,
   listClips,
@@ -213,6 +214,87 @@ test("deleting a part needs the user to know about its takes, and removes their 
   const files = await storage.files();
   expect(files).toHaveLength(2);
   expect(files.every((file) => file.includes(other.id))).toBe(true);
+});
+
+test("deleting a take removes only its files, and the newest good take replaces it", async () => {
+  const { userId, storage, parts, film } = await start();
+  const chosen = async () => (await parts())[0]!;
+  const first = await film();
+  const second = await film();
+  const bad = await film(silent);
+  await chooseClip(db, userId, bad);
+
+  await deleteClip(db, storage, userId, bad);
+  expect(await getClip(db, userId, bad)).toBeNull();
+  expect((await storage.files()).some((file) => file.includes(bad))).toBe(false);
+  expect(await storage.files()).toHaveLength(4);
+  expect(await chosen()).toMatchObject({ chosenClipId: second, chosenByUser: false });
+  // Deleting it again, say after a double tap, is harmless.
+  await deleteClip(db, storage, userId, bad);
+
+  await deleteClip(db, storage, userId, second);
+  expect((await chosen()).chosenClipId).toBe(first);
+  await deleteClip(db, storage, userId, first);
+  expect((await chosen()).chosenClipId).toBeNull();
+  expect(await storage.files()).toEqual([]);
+});
+
+test("deleting another take leaves the user's choice alone", async () => {
+  const { userId, storage, parts, film } = await start();
+  const first = await film();
+  const second = await film();
+  await chooseClip(db, userId, first);
+  await deleteClip(db, storage, userId, second);
+  expect((await parts())[0]).toMatchObject({ chosenClipId: first, chosenByUser: true });
+});
+
+test("nobody can delete someone else's take", async () => {
+  const { userId, storage, film } = await start();
+  const id = await film();
+  const { id: stranger } = await createUser(db);
+  await deleteClip(db, storage, stranger, id);
+  expect(await getClip(db, userId, id)).not.toBeNull();
+  expect(await storage.files()).toHaveLength(2);
+});
+
+test("a take whose files can't be deleted stays, so deleting can be tried again", async () => {
+  const { userId, storage, parts, film } = await start();
+  const id = await film();
+  const failing = { ...storage, deletePrefix: () => Promise.reject(new Error("bucket is down")) };
+  await expect(deleteClip(db, failing, userId, id)).rejects.toThrow("bucket is down");
+  expect((await parts())[0]!.chosenClipId).toBe(id);
+});
+
+test("a take deleted on its own while it is processed leaves no files and isn't used", async () => {
+  const { userId, storage, parts, add, process } = await start();
+  const id = await add();
+  const slow = {
+    ...storage,
+    put: async (...args: Parameters<typeof storage.put>) => {
+      await deleteClip(db, storage, userId, id);
+      await storage.put(...args);
+    },
+  };
+  await process(id, slow);
+  expect(await storage.files()).toEqual([]);
+  expect((await parts())[0]!.chosenClipId).toBeNull();
+});
+
+test("choosing a take while it is being deleted says that it's gone", async () => {
+  const { userId, storage, parts, film } = await start();
+  const id = await film();
+  let choosing: Promise<unknown> = Promise.resolve("not started");
+  const deleting = {
+    ...storage,
+    deletePrefix: async (prefix: string) => {
+      choosing = chooseClip(db, userId, id).catch((error) => error);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await storage.deletePrefix(prefix);
+    },
+  };
+  await deleteClip(db, deleting, userId, id);
+  expect(String(await choosing)).toContain("isn't ready to use");
+  expect((await parts())[0]!.chosenClipId).toBeNull();
 });
 
 test("files that can't be deleted keep the reel, so deleting can be tried again", async () => {
