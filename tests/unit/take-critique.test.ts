@@ -32,6 +32,7 @@ test("the badge follows the worst verdict, and what matters most comes first", (
     note("hook", "redo", "Start sooner."),
   );
   expect(mixed).toContain("Worth another take");
+  expect(mixed).not.toContain("AI would keep this take");
   expect(mixed).toMatch(/Hook:.*Energy:.*Lighting:.*Framing:/);
   const kept = shown(note("energy", "improve", "Smile."), note("framing", "unclear"));
   expect(kept).toContain("AI would keep this take");

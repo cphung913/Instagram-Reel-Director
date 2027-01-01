@@ -76,6 +76,13 @@ test("a later minute is counted", async () => {
   expect(critique.notes).toContainEqual({ area: "pacing", ...pacing, at: 95 });
 });
 
+test("advice of only spaces counts as no advice", async () => {
+  const pacing = { seen: "Slow.", verdict: "improve", at: null, fix: "  " };
+  stubGemini(answered({ ...answer, notes: { ...notes, pacing } }));
+  const { notes: found } = await openCritic(settings).watch(take);
+  expect(found.find(({ area }) => area === "pacing")?.fix).toBe("");
+});
+
 test("the end of a take may be rounded up, and no further", async () => {
   const pacing = { seen: "Slow.", verdict: "improve", at: "00:10", fix: "Pause less." };
   const energy = { ...pacing, at: "00:11" };

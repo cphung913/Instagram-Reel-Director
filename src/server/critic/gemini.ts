@@ -103,7 +103,7 @@ export const geminiCritic = (gemini: Gemini): Critic => ({
           {
             inlineData: { mimeType: "video/mp4", data: video },
             videoMetadata: {
-              fps: Math.min(MOST_PICTURES_A_SECOND, Math.max(1, PICTURES / take.seconds)),
+              fps: Math.min(MOST_PICTURES_A_SECOND, PICTURES / take.seconds),
             },
           },
           {
