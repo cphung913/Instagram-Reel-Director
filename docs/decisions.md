@@ -130,6 +130,12 @@ quiet clips still do. Captions wait for real clips too
 December 28, 2026. Only a real problem earns it, and the user can use the take anyway. Length and
 low resolution are tips.
 
+### The finish page compares the script with the takes, not with the time of the build
+
+January 1, 2027. A finished video doesn't change when its script does. The page names the parts whose
+words or shot differ from what their take was filmed for. That also catches a change made before the
+build, and it goes away when the change is undone. Comparing times would do neither.
+
 ## Technology
 
 ### Railway runs everything
