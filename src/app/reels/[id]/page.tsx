@@ -101,6 +101,7 @@ function PartEditor({ part, index, last, takes }: PartProps) {
         action={save}
         className="stack"
         pending="Working on it. A rewrite can take a minute."
+        keep={`part-${part.id}`}
       >
         <input type="hidden" name="part" value={part.id} />
         <SavedVersion name="version" saved={version} />
