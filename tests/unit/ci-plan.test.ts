@@ -48,8 +48,23 @@ test("no list of changes, as on main, runs everything", () => {
 });
 
 test("tests that nothing imports from still run when what they read changes", () => {
-  for (const file of ["eslint.config.mjs", ".github/workflows/codeql.yml", "drizzle/0001_x.sql"])
-    expect(plan([file], tests).tests).toBe("all");
+  for (const file of [
+    "eslint.config.mjs",
+    ".github/workflows/codeql.yml",
+    "drizzle/0001_x.sql",
+    "src/app/globals.css",
+    ".env.example",
+  ])
+    expect(plan([file], tests).tests, file).toBe("all");
+});
+
+test("changed styles and deleting an account run the browser tests that show them", () => {
+  expect(plan(["src/app/globals.css"], tests).tags).toEqual(allTags);
+  expect(plan(["src/server/profiles.ts"], tests).tags).toContain("account");
+});
+
+test("the settings of the browser tests are checked when they change", () => {
+  expect(plan(["playwright.config.ts"], tests)).toMatchObject({ tests: "changed", tags: allTags });
 });
 
 test("a label adds tests and never takes any away", () => {
