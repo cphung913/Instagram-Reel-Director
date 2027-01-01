@@ -12,7 +12,8 @@ const voice = (from: number, to: number, volume = "0dB") =>
 
 /** A knock on the phone, which fades within a few hundredths of a second. */
 const tap = (at: number) => `0.7*sin(2*PI*900*t)*exp(-max(t-${at},0)/0.02)*gte(t,${at})`;
-const tone = (from: number, to: number) => `0.12*sin(2*PI*300*t)*between(t,${from},${to})`;
+const tone = (from: number, to: number, volume = 0.12) =>
+  `${volume}*sin(2*PI*300*t)*between(t,${from},${to})`;
 /** Steady room noise at about this level. */
 const room = (level: number) => `${10 ** (level / 20) * Math.sqrt(3)}*(random(0)*2-1)`;
 const sounds = (...parts: string[]) => `aevalsrc='${parts.join("+")}':s=48000`;
@@ -97,6 +98,17 @@ test("a very short first or last word is kept, even with a pause beside it", asy
 
 test("nothing is cut when the room is about as loud as the voice", async () => {
   expect(await range(sounds(tone(1, 2), room(-22)))).toEqual({ start: 0, end: 3 });
+});
+
+test("a quieter last phrase is kept in a loud room", async () => {
+  const { end } = await range(sounds(tone(1, 2), tone(2.5, 3.5, 0.07), room(-28)), 4.5);
+  expect(end).toBeGreaterThan(3.5);
+});
+
+test("a short sound right after the last word is kept as part of it", async () => {
+  const { end } = await range(sounds(tone(1, 2), tone(2.2, 2.25)), 4);
+  expect(end).toBeGreaterThan(2.25);
+  expect(end).toBeLessThan(2.6);
 });
 
 test("background sound of a shot without words isn't raised, only lowered when loud", async () => {
