@@ -62,6 +62,11 @@ test.each([
   ["another number", "five tips", "3 tips", "five tips"],
   ["a number that sounds alike", "seven tips", "Eleven tips", "seven tips"],
   ["an amount that sounds alike", "sixty dollars", "$16", "sixty dollars"],
+  ["a number with a hyphen", "forty nine minutes", "forty-five minutes", "forty nine minutes"],
+  ["digits where the script has words", "49 minutes", "forty-five minutes", "49 minutes"],
+  ["an amount in digits", "$60", "sixteen dollars", "$60"],
+  ["a large amount", "$50,000", "fifteen thousand dollars", "$50,000"],
+  ["a percentage in digits", "90%", "nineteen percent", "90%"],
   ["a short word that changes the meaning", "you can go", "You can't go", "You can go"],
   ["something else entirely", "buy milk tomorrow", "Stop using timers", "buy milk tomorrow"],
 ])("what was said wins over the script with %s", (_, model, script, expected) => {
@@ -74,7 +79,11 @@ test("hesitations are left out, unless the script has them", () => {
 });
 
 test("signs and emoji in the script don't show", () => {
-  expect(said(correctWords(heard("stop it now"), "Stop it 🔥 – now😀"))).toBe("Stop it now");
+  expect(said(correctWords(heard("stop it now"), "Stop it 🔥 – now👍🏽🇺🇸"))).toBe("Stop it now");
+});
+
+test("a number too long to say doesn't stop the captions", () => {
+  expect(said(correctWords(heard("call now"), `Call ${"1".repeat(400)} now`))).toBe("Call now");
 });
 
 test("corrected words keep the time they were said at", () => {

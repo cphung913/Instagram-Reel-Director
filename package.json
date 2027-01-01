@@ -13,7 +13,7 @@
     "build": "next build",
     "start": "next start",
     "worker": "tsx --env-file-if-exists=.env src/worker.ts",
-    "speech-model": "node scripts/get-speech-model.mjs",
+    "speech-model": "node --env-file-if-exists=.env scripts/get-speech-model.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "next typegen && eslint . --max-warnings 0",

@@ -1,4 +1,4 @@
-import { copyFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { UserError } from "@/server/errors";
 import { captionFile, FONT_FILE, phrases } from "./captions";
@@ -42,7 +42,9 @@ export async function build(takes: Take[], folder: string, output: string, hear?
       throw new UserError(
         "The worker's ffmpeg can't draw captions. Install ffmpeg-full as the README says, restart the worker and try again, or build the reel without captions.",
       );
-    await copyFile(FONT_FILE, path.join(folder, "captions.ttf"));
+    // Apart from the takes, because every file in the folder of fonts is read into memory.
+    await mkdir(fontsIn(folder), { recursive: true });
+    await copyFile(FONT_FILE, path.join(fontsIn(folder), "captions.ttf"));
   }
   const names: string[] = [];
   for (const [i, take] of takes.entries()) {
@@ -74,7 +76,7 @@ async function cut(
     const folder = path.dirname(captions.file);
     const said = correctWords(await captions.hear(file, folder), words);
     await writeFile(captions.file, captionFile(phrases(said, start, end)));
-    picture.push(`ass=${quoted(captions.file)}:fontsdir=${quoted(folder)}`);
+    picture.push(`ass=${quoted(captions.file)}:fontsdir=${quoted(fontsIn(folder))}`);
   }
   picture.push("format=yuv420p", COLOUR);
   const frames = Math.max(Math.round((end - start) / FRAME), 1);
@@ -95,6 +97,8 @@ async function cut(
     ...["-af", sound.join(","), ...VIDEO, "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", output],
   ]);
 }
+
+const fontsIn = (folder: string) => path.join(folder, "fonts");
 
 /** A path inside a filter, where ffmpeg gives quotes, colons and backslashes a meaning, twice. */
 const quoted = (file: string) =>

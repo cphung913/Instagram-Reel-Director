@@ -11,7 +11,7 @@ const NAME = "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8";
 const ADDRESS = `https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${NAME}.tar.bz2`;
 const SHA256 = "17f945007b52ccd8b7200ffc7c5652e9e8e961dfdf479cefcabd06cf5703630b";
 const FILES = ["model.int8.onnx", "tokens.txt"];
-const TARGET = path.resolve("models/speech");
+const TARGET = path.resolve(process.env.SPEECH_MODEL_DIR || "models/speech");
 
 if (FILES.every((file) => existsSync(path.join(TARGET, file)))) {
   console.log("The speech model is already here.");
