@@ -27,7 +27,7 @@ Postgres, and the worker takes it from there.
 | Sign in | Instagram confirms the account, and the allowed list decides whether it may come in                | `src/app/api/auth/instagram`, `src/server/accounts.ts` |
 | Profile | The user answers a survey. Gemini can draft three of the answers from past reels, if there are any | `src/survey.ts`, `src/server/profiles.ts`              |
 | Ideas   | Gemini suggests five ideas, and the user accepts or rejects each one                               | `src/server/ideas.ts`                                  |
-| Script  | Gemini writes a script in parts, and the user edits, moves or rewrites them                        | `src/server/scripts.ts`                                |
+| Script  | Gemini writes a script in parts, and the user edits, adds, moves or rewrites them                  | `src/server/scripts.ts`                                |
 | Film    | The browser uploads takes. The worker converts them and has Gemini watch them                      | `src/server/clips.ts`, `src/media`                     |
 | Finish  | The worker joins the chosen takes into one MP4                                                     | `src/server/exports.ts`, `src/media/build.ts`          |
 

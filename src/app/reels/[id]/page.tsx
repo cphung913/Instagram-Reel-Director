@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,9 +10,13 @@ import type { Part } from "@/db/schema";
 import { listClips } from "@/server/clips";
 import { isId } from "@/server/fields";
 import { isWorking } from "@/server/one-at-a-time";
-import { getReel, MAX_LENGTH, MAX_PART_SECONDS } from "@/server/scripts";
+import { getReel, MAX_LENGTH, MAX_PART_SECONDS, MAX_PARTS, rewrittenParts } from "@/server/scripts";
 import { requireUser } from "@/server/session";
-import { move, removePart, removeReel, save } from "./actions";
+import type { PartText } from "@/server/writer/types";
+import { add, move, removePart, removeReel, save } from "./actions";
+
+/** About one or two sentences. */
+const NEW_PART_SECONDS = 5;
 
 export const metadata: Metadata = { title: "Script" };
 
@@ -21,10 +26,13 @@ export default async function ScriptPage({ params }: PageProps<"/reels/[id]">) {
   const script = isId(id) ? await getReel(db(), user.id, id) : null;
   if (!script) notFound();
   const { reel, parts } = script;
-  const clips = await listClips(
-    db(),
-    parts.map((part) => part.id),
-  );
+  const [clips, rewritten] = await Promise.all([
+    listClips(
+      db(),
+      parts.map((part) => part.id),
+    ),
+    rewrittenParts(db(), user.id, parts),
+  ]);
   const total = parts.reduce((sum, part) => sum + part.targetSeconds, 0);
 
   return (
@@ -41,11 +49,32 @@ export default async function ScriptPage({ params }: PageProps<"/reels/[id]">) {
               part={part}
               index={index}
               last={index === parts.length - 1}
+              rewritten={rewritten.has(part.id)}
               takes={clips.filter((clip) => clip.partId === part.id).length}
             />
           </li>
         ))}
       </ol>
+      {parts.length < MAX_PARTS ? (
+        <ActionForm
+          action={add}
+          className="card stack"
+          pending="Adding it"
+          keep={`new-part-${reel.id}`}
+        >
+          <SavedVersion name="id" saved={randomUUID()} />
+          <input type="hidden" name="besides" value={parts[0]!.id} />
+          <details>
+            <summary>Add a part</summary>
+            <div className="stack" role="group" aria-label="New part">
+              <PartFields words="" shot="" framing="" targetSeconds={NEW_PART_SECONDS} />
+              <button className="button">Add part</button>
+            </div>
+          </details>
+        </ActionForm>
+      ) : (
+        <p className="muted">A reel can have at most {MAX_PARTS} parts.</p>
+      )}
       <Link href={`/reels/${reel.id}/film`} className="button">
         Go to filming
       </Link>
@@ -64,10 +93,41 @@ export default async function ScriptPage({ params }: PageProps<"/reels/[id]">) {
   );
 }
 
-type PartProps = { part: Part; index: number; last: boolean; takes: number };
+function PartFields({ words, shot, framing, targetSeconds }: PartText) {
+  return (
+    <>
+      <label>
+        Say
+        <SavedText name="words" rows={2} maxLength={MAX_LENGTH.words} saved={words} />
+      </label>
+      <label>
+        Film
+        <SavedText name="shot" rows={1} maxLength={MAX_LENGTH.shot} saved={shot} />
+      </label>
+      <div className="fields">
+        <label>
+          Framing
+          <SavedInput name="framing" maxLength={MAX_LENGTH.framing} saved={framing} />
+        </label>
+        <label>
+          Seconds
+          <SavedInput
+            name="targetSeconds"
+            type="number"
+            min={1}
+            max={MAX_PART_SECONDS}
+            required
+            saved={String(targetSeconds)}
+          />
+        </label>
+      </div>
+    </>
+  );
+}
 
-function PartEditor({ part, index, last, takes }: PartProps) {
-  const { words, shot, framing, targetSeconds, version } = part;
+type PartProps = { part: Part; index: number; last: boolean; rewritten: boolean; takes: number };
+
+function PartEditor({ part, index, last, rewritten, takes }: PartProps) {
   const name = `part ${index + 1}`;
   return (
     <>
@@ -105,33 +165,16 @@ function PartEditor({ part, index, last, takes }: PartProps) {
         keep={`part-${part.id}`}
       >
         <input type="hidden" name="part" value={part.id} />
-        <SavedVersion name="version" saved={version} />
-        <label>
-          Say
-          <SavedText name="words" rows={2} maxLength={MAX_LENGTH.words} saved={words} />
-        </label>
-        <label>
-          Film
-          <SavedText name="shot" rows={1} maxLength={MAX_LENGTH.shot} saved={shot} />
-        </label>
-        <div className="fields">
-          <label>
-            Framing
-            <SavedInput name="framing" maxLength={MAX_LENGTH.framing} saved={framing} />
-          </label>
-          <label>
-            Seconds
-            <SavedInput
-              name="targetSeconds"
-              type="number"
-              min={1}
-              max={MAX_PART_SECONDS}
-              required
-              saved={String(targetSeconds)}
-            />
-          </label>
+        <SavedVersion name="version" saved={part.version} />
+        <PartFields {...part} />
+        <div className="row">
+          <button className="button quiet">Save {name}</button>
+          {rewritten && (
+            <button className="button quiet" name="intent" value="undo" formNoValidate>
+              Undo rewrite
+            </button>
+          )}
         </div>
-        <button className="button quiet">Save {name}</button>
         <details>
           <summary>Rewrite {name}</summary>
           <div className="stack">

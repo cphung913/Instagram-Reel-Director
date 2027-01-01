@@ -180,3 +180,87 @@ test(
     await expect(other.getByLabel("Say").first()).toHaveValue("From the second tab");
   },
 );
+
+test("a part can be added, and a rewrite undone", { tag: "@scripts" }, async ({ page }) => {
+  await startReel(page);
+  await editScript(page);
+  const parts = page.getByRole("main").locator("ol > li");
+  await page.getByText("Add a part").click();
+  const adding = page.getByRole("group", { name: "New part" });
+  await adding.getByLabel("Say").fill("Tell me your version.");
+  await adding.getByRole("button", { name: "Add part" }).click();
+  await expect(parts).toHaveCount(4);
+  await expect(parts.nth(3).getByLabel("Say")).toHaveValue("Tell me your version.");
+  await expect(adding.getByLabel("Say")).toHaveValue("");
+  await expectAccessible(page);
+
+  // Typed but not added. Leaving adds it, like any other typing.
+  await adding.getByLabel("Say").fill("One more thing.");
+  await page.getByRole("link", { name: "Go to filming" }).click();
+  await expect(page.getByText("0 of 5 parts")).toBeVisible();
+  await expect(page.getByText("One more thing.")).toBeVisible();
+  await editScript(page);
+  await expect(parts).toHaveCount(5);
+
+  const last = parts.nth(3);
+  await expect(last.getByRole("button", { name: "Undo rewrite" })).toBeHidden();
+  await last.getByText("Rewrite part 4").click();
+  await last.getByRole("button", { name: "Rewrite", exact: true }).click();
+  await expect(last.getByLabel("Say")).toHaveValue("Rewritten: simpler");
+  await last.getByRole("button", { name: "Undo rewrite" }).click();
+  await expect(last.getByLabel("Say")).toHaveValue("Tell me your version.");
+  await expect(last.getByRole("button", { name: "Undo rewrite" })).toBeHidden();
+});
+
+test(
+  "undoing a rewrite never throws away what was typed since",
+  { tag: "@scripts" },
+  async ({ page }) => {
+    await startReel(page);
+    await editScript(page);
+    const part = page.getByRole("main").locator("ol > li").first();
+    await part.getByText("Rewrite part 1").click();
+    await part.getByRole("button", { name: "Rewrite", exact: true }).click();
+    await expect(part.getByLabel("Say")).toHaveValue("Rewritten: simpler");
+    await part.getByLabel("Film").fill("Garden");
+    await part.getByRole("button", { name: "Undo rewrite" }).click();
+    await expect(part.getByRole("alert")).toContainText("Save what you typed");
+    await expect(part.getByLabel("Film")).toHaveValue("Garden");
+    await part.getByRole("button", { name: "Drop what I typed" }).click();
+    await part.getByRole("button", { name: "Undo rewrite" }).click();
+    await expect(part.getByLabel("Say")).toHaveValue("Why I stopped using timers");
+  },
+);
+
+test("a part whose answer got lost is not added twice", { tag: "@scripts" }, async ({ page }) => {
+  await startReel(page);
+  await editScript(page);
+  const parts = page.getByRole("main").locator("ol > li");
+  const adding = page.getByRole("group", { name: "New part" });
+  await page.getByText("Add a part").click();
+  await adding.getByLabel("Say").fill("Only once.");
+  // The server gets the request, but its answer never arrives.
+  await page.route("**/reels/*", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  await adding.getByRole("button", { name: "Add part" }).click();
+  await expect(page.getByText("The connection dropped")).toBeVisible();
+  await page.unroute("**/reels/*");
+  await page.reload();
+  await expect(parts).toHaveCount(4);
+
+  await page.getByText("Add a part").click();
+  await adding.getByLabel("Say").fill("Changed since.");
+  await adding.getByRole("button", { name: "Add part" }).click();
+  await expect(page.getByText("already added")).toBeVisible();
+  await page.getByRole("link", { name: "Go to filming" }).click();
+  await expect(page.getByText("Tap again to leave")).toBeVisible();
+  await page.getByRole("button", { name: "Drop what I typed" }).click();
+  await expect(parts).toHaveCount(4);
+
+  await adding.getByLabel("Say").fill("A new one.");
+  await adding.getByRole("button", { name: "Add part" }).click();
+  await expect(parts).toHaveCount(5);
+});

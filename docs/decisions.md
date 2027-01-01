@@ -185,6 +185,13 @@ unsaved typing is also kept in the browser tab, for a script part together with 
 on. Closing the tab drops it. Once a newer edit was found, only pressing Save replaces it, never a
 link. The survey has no version, so there the last save wins, also when a link made it.
 
+### A rewrite is found again by its text
+
+January 1, 2027. `script_edits` doesn't say which part an edit belongs to. "Undo rewrite" looks for
+the user's newest rewrite that reads exactly like the part now, so it is offered until the part is
+edited, and needs no new column. Two parts rewritten into the very same text could be mixed up. Undoing
+is saved as the user's own edit, because later scripts should learn that the rewrite wasn't liked.
+
 ### The worker gets one app secret
 
 December 31, 2026. The worker opens files that come from outside, so it knows only the database, the

@@ -146,7 +146,7 @@ export function ActionForm({ action, children, className, pending, keep }: Props
     setTyped(true);
     if (!keep || !name) return;
     const version = formRef.current!.querySelector<HTMLInputElement>("input[data-version]");
-    keepUnsaved(keep, name, text, version ? Number(version.value) : undefined);
+    keepUnsaved(keep, name, text, version?.value);
     if (!readUnsaved(keep)) setRestored(null);
   };
 
@@ -158,6 +158,8 @@ export function ActionForm({ action, children, className, pending, keep }: Props
     setDropped({ times: dropped.times + 1, after: answered });
   };
 
+  // With a number, the typing itself was saved.
+  const unsavedError = keep && typed && state.error && typeof state.version !== "number";
   const answer = state.done ?? (restored && !state.error && "What you typed here isn't saved yet.");
   return (
     <form
@@ -189,7 +191,7 @@ export function ActionForm({ action, children, className, pending, keep }: Props
           {state.error}
         </p>
       )}
-      {(restored || outdated) && !busy && (
+      {(restored || outdated || unsavedError) && !busy && (
         <button type="reset" className="button quiet">
           Drop what I typed
         </button>
@@ -238,8 +240,9 @@ export function SavedInput({ saved, ...props }: Saved<"input">) {
 /**
  * The version that what is in the form builds on. While there is unsaved typing it stands still,
  * even when the page refreshes, so the server can tell that something newer was saved meanwhile.
+ * For something new it is the ID to save it under, so that sending it again can't add it twice.
  */
-export function SavedVersion({ name, saved }: { name: string; saved: number }) {
+export function SavedVersion({ name, saved }: { name: string; saved: number | string }) {
   const { result, typed, restored } = useContext(Form);
   const { answers, version } = result;
   const [base, setBase] = useState({ version: saved, answers, restored: nothing });

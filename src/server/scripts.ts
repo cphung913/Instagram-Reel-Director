@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import {
   clips,
@@ -21,7 +21,7 @@ import type { PartText, Writer } from "./writer/types";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export const MAX_PART_SECONDS = 90;
-const MAX_PARTS = 12;
+export const MAX_PARTS = 12;
 const MAX_TITLE = 200;
 
 export type ReelStep = "script" | "film" | "finish";
@@ -164,15 +164,82 @@ async function replaceText(
 
 export type PartVersion = { partId: string; version: number };
 
-/** Returns the version that is now saved. */
-export async function savePart(db: Db, userId: string, part: PartVersion, text: PartText) {
+function checkTyped(text: PartText) {
   if (!saysSomething(text))
     throw new UserError("Write what to say, or what to film if nobody speaks.");
   if (text.targetSeconds < 1 || text.targetSeconds > MAX_PART_SECONDS)
     throw new UserError(`A part can be 1 to ${MAX_PART_SECONDS} seconds long.`);
+}
+
+/** Returns the version that is now saved. */
+export async function savePart(db: Db, userId: string, part: PartVersion, text: PartText) {
+  checkTyped(text);
   const outdated =
     "This part was changed somewhere else, so nothing was saved. What you typed is still here. Save again to replace the other change, or drop what you typed to see it.";
   return replaceText(db, userId, part, text, { source: "user" }, outdated);
+}
+
+/**
+ * Adds a part at the end of the reel that the part `besides` is in. The page makes up the new ID, so
+ * a request that is sent again can't add the part twice.
+ */
+export async function addPart(
+  db: Db,
+  userId: string,
+  { id, besides }: { id: string; besides: string },
+  text: PartText,
+) {
+  checkTyped(text);
+  await changePart(db, userId, besides, async (tx, { reelId }, siblings) => {
+    const earlier = siblings.find((sibling) => sibling.id === id);
+    if (earlier && sameText(earlier, text)) return;
+    if (earlier)
+      throw new UserError(
+        "This part was already added. Change it in the list above, or drop what you typed here.",
+      );
+    if (siblings.length >= MAX_PARTS)
+      throw new UserError(`A reel can have at most ${MAX_PARTS} parts.`);
+    const position = siblings.at(-1)!.position + 1;
+    await tx.insert(parts).values({ id, reelId, position, ...partText(text) });
+  });
+}
+
+/** The newest rewrites that came up with exactly these texts. Edits don't say which part they were. */
+const rewritesInto = (db: Db, userId: string, texts: PartText[]) =>
+  db.query.scriptEdits.findMany({
+    where: and(
+      eq(scriptEdits.userId, userId),
+      eq(scriptEdits.source, "rewrite"),
+      inArray(scriptEdits.after, texts.map(partText)),
+    ),
+    orderBy: desc(scriptEdits.createdAt),
+  });
+
+/** The IDs of the parts that still read as a rewrite left them, so that it can be undone. */
+export async function rewrittenParts(db: Db, userId: string, own: Part[]): Promise<Set<string>> {
+  const rewrites = await rewritesInto(db, userId, own);
+  const undoable = own.filter((part) => rewrites.some(({ after }) => sameText(after, part)));
+  return new Set(undoable.map((part) => part.id));
+}
+
+/**
+ * Counts as the user's own edit, so that later scripts learn they didn't like the rewrite. `shown` is
+ * what the page's fields hold. Typing among it would be lost, so then nothing is undone.
+ */
+export async function undoRewrite(db: Db, userId: string, part: PartVersion, shown: PartText) {
+  const [found] = await db
+    .select({ part: parts })
+    .from(parts)
+    .innerJoin(reels, eq(parts.reelId, reels.id))
+    .where(and(eq(parts.id, part.partId), eq(reels.userId, userId)));
+  if (!found) throw new UserError("That part no longer exists.");
+  const [rewrite] = await rewritesInto(db, userId, [found.part]);
+  if (!rewrite) throw new UserError("There is no rewrite to undo. The part was changed since.");
+  const outdated = "This part was changed somewhere else, so the rewrite wasn't undone.";
+  if (found.part.version !== part.version) throw new OutdatedError(outdated);
+  if (!sameText(shown, found.part))
+    throw new UserError("Save what you typed or drop it first. Undoing the rewrite would lose it.");
+  await replaceText(db, userId, part, rewrite.before, { source: "user" }, outdated);
 }
 
 export const rewritePart = (
