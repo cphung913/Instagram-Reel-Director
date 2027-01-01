@@ -171,7 +171,7 @@ export async function savePart(db: Db, userId: string, part: PartVersion, text: 
   if (text.targetSeconds < 1 || text.targetSeconds > MAX_PART_SECONDS)
     throw new UserError(`A part can be 1 to ${MAX_PART_SECONDS} seconds long.`);
   const outdated =
-    "This part was changed somewhere else, so nothing was saved. What you typed is still here. Save again to replace the other change, or reload to see it.";
+    "This part was changed somewhere else, so nothing was saved. What you typed is still here. Save again to replace the other change, or drop what you typed to see it.";
   return replaceText(db, userId, part, text, { source: "user" }, outdated);
 }
 
