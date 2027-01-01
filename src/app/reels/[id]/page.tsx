@@ -3,12 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm, SavedInput, SavedText, SavedVersion } from "@/components/action-form";
+import { Gaps } from "@/components/gaps";
 import { ReelSteps } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
 import type { Part } from "@/db/schema";
 import { listClips } from "@/server/clips";
 import { isId } from "@/server/fields";
+import { isWorking } from "@/server/one-at-a-time";
 import { getReel, MAX_LENGTH, MAX_PART_SECONDS, MAX_PARTS, rewrittenParts } from "@/server/scripts";
 import { requireUser } from "@/server/session";
 import type { PartText } from "@/server/writer/types";
@@ -35,7 +37,7 @@ export default async function ScriptPage({ params }: PageProps<"/reels/[id]">) {
   const total = parts.reduce((sum, part) => sum + part.targetSeconds, 0);
 
   return (
-    <Shell title={reel.title}>
+    <Shell title={reel.title} working={isWorking(user)}>
       <ReelSteps reelId={reel.id} current="script" />
       <p>
         {parts.length} {parts.length === 1 ? "part" : "parts"}, about {total} seconds. Each part is
@@ -157,6 +159,7 @@ function PartEditor({ part, index, last, rewritten, takes }: PartProps) {
           </div>
         </ActionForm>
       </div>
+      <Gaps part={part} />
 
       <ActionForm
         action={save}

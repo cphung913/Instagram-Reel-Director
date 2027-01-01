@@ -35,6 +35,28 @@ test(
   },
 );
 
+test("saving never flashes the old text", { tag: "@scripts" }, async ({ page }) => {
+  await startReel(page);
+  await editScript(page);
+  const say = page.getByLabel("Say").first();
+  const save = page.getByRole("button", { name: "Save part 1" });
+  // Several times, because it depends on what the browser gets to first.
+  for (const text of ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"]) {
+    await say.fill(text);
+    const shown = say.evaluate(async (field: HTMLTextAreaElement) => {
+      const seen = new Set<string>();
+      for (let frame = 0; frame < 40; frame++) {
+        seen.add(field.value);
+        await new Promise(requestAnimationFrame);
+      }
+      return [...seen];
+    });
+    await save.click();
+    expect(await shown).toEqual([text]);
+    await expect(save).toBeEnabled();
+  }
+});
+
 test(
   "unfinished reels wait on the home screen until deleted",
   { tag: ["@scripts", "@home"] },
@@ -252,3 +274,25 @@ test("a part whose answer got lost is not added twice", { tag: "@scripts" }, asy
   await adding.getByRole("button", { name: "Add part" }).click();
   await expect(parts).toHaveCount(5);
 });
+
+test(
+  "a gap left in the script is pointed out before filming, until it is filled in",
+  { tag: ["@film", "@scripts"] },
+  async ({ page }) => {
+    await startReel(page);
+    await expect(page.getByText("Fill in")).toBeHidden();
+    await editScript(page);
+    const part = page.getByRole("main").locator("ol > li").nth(1);
+    await part.getByLabel("Say").fill("I saved [number] hours.");
+    await page.getByRole("link", { name: "Go to filming" }).click();
+    await expect(part.getByText("Fill in [number] before you film this part.")).toBeVisible();
+    await expectAccessible(page);
+
+    await part.getByRole("link", { name: "Fill it in" }).click();
+    await expect(page).toHaveURL(/#part-/);
+    await expect(part.getByText("Fill in [number] before you film this part.")).toBeVisible();
+    await part.getByLabel("Say").fill("I saved six hours.");
+    await part.getByRole("button", { name: "Save part 2" }).click();
+    await expect(part.getByText("Fill in")).toBeHidden();
+  },
+);

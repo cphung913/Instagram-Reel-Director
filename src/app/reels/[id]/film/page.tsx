@@ -6,6 +6,7 @@ import { TakeCritique } from "@/components/take-critique";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ClipUpload } from "@/components/clip-upload";
 import { Fold } from "@/components/fold";
+import { Gaps } from "@/components/gaps";
 import { ReelSteps, stepPath } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { WorkerNotice } from "@/components/worker-notice";
@@ -19,6 +20,7 @@ import {
   scriptChanged,
 } from "@/server/clips";
 import { isId } from "@/server/fields";
+import { isWorking } from "@/server/one-at-a-time";
 import { workerIsRunning } from "@/server/queue";
 import { getReel } from "@/server/scripts";
 import { requireUser } from "@/server/session";
@@ -41,7 +43,7 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
   const noWorker = waiting && !(await workerIsRunning(db()));
 
   return (
-    <Shell title={reel.title}>
+    <Shell title={reel.title} working={isWorking(user)}>
       <ReelSteps reelId={reel.id} current="film" />
       <div className="stack">
         <p>
@@ -73,6 +75,9 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              <Gaps part={part}>
+                <Link href={`${stepPath(reel.id, "script")}#part-${part.id}`}>Fill it in</Link>
+              </Gaps>
               <ClipUpload
                 partId={part.id}
                 label={takes.length ? "Add another take" : "Add a take"}

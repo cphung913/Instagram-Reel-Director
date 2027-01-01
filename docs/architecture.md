@@ -55,6 +55,10 @@ bucket and a local folder, and `BUCKET` picks.
 to do. `src/server/writer` holds the prompts for text, and `src/server/critic` the ones for watching
 takes.
 
+Gemini writes ideas and scripts while the website's request waits. The user can open other pages
+meanwhile, or reload: `isWorking` in `src/server/one-at-a-time.ts` tells each page that work goes on,
+and the page says so and refreshes until it is over.
+
 ## What happens to a take
 
 1. The browser makes up the clip's ID and sends the file in 4 MB pieces to

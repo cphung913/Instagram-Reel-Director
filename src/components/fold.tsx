@@ -7,7 +7,11 @@ export function Fold({ open, children }: { open: boolean; children: React.ReactN
   const details = useRef<HTMLDetailsElement>(null);
   // Only the first value is rendered, so that React doesn't change it later.
   const [first] = useState(open);
+  const followed = useRef(open);
   useEffect(() => {
+    // Nothing changed. The user may have folded it themselves before the page's scripts ran.
+    if (followed.current === open) return;
+    followed.current = open;
     const videos = [...details.current!.querySelectorAll("video")];
     if (open || videos.every((video) => video.paused)) details.current!.open = open;
   }, [open]);
