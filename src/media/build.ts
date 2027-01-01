@@ -7,6 +7,18 @@ import { run, upload } from "./run";
 const FRAME = 1 / 30;
 /** Kept before the first word and after the last one, so neither sounds clipped. */
 const BREATH = 0.15;
+/** How finely the talking is looked for, in seconds. Five minutes of it fit in what `run` keeps. */
+const STEP = 0.03;
+/** A word holds its level for at least this many steps, even "it" or "up". A tap fades sooner. */
+const HOLDS = 3;
+/** How far below its loudest moment a sound still holds its level, in dB. */
+const FADED = 10;
+/** Longer than any tap, however much the room echoes. */
+const SURELY_TALKING = 0.4;
+/** A short sound further than this from any word isn't part of one. */
+const APART = 0.3;
+/** How far a room's steady noise wavers above its usual level, in dB, with some to spare. */
+const ABOVE_ROOM = 6;
 /** How loud Instagram plays videos, in LUFS. */
 const TARGET = -14;
 /** More than this would mostly make the room's noise louder. */
@@ -35,7 +47,8 @@ async function cut({ file, seconds, speaks }: Take, output: string) {
   const { start, end } =
     speaks && volume !== null ? await speech(file, seconds, volume) : { start: 0, end: seconds };
   const frames = Math.max(Math.round((end - start) / FRAME), 1);
-  const boost = volume === null ? 0 : Math.min(TARGET - volume, MAX_BOOST);
+  // Without words there is only background, which stays as filmed unless it would drown the voice.
+  const boost = volume === null ? 0 : Math.min(TARGET - volume, speaks ? MAX_BOOST : 0);
   const sound = [
     "aresample=48000:async=1:first_pts=0",
     `volume=${boost.toFixed(2)}dB`,
@@ -52,22 +65,68 @@ async function cut({ file, seconds, speaks }: Take, output: string) {
   ]);
 }
 
-/** Where the talking starts and ends. Pauses in between stay as they are. */
+/**
+ * Where the talking starts and ends. Pauses in between stay as they are. When in doubt it cuts less,
+ * because a pause left in is a smaller fault than a lost word.
+ */
 export async function speech(file: string, seconds: number, volume: number) {
-  // Relative to the voice, so a quiet speaker isn't taken for silence.
-  const { stderr } = await run("ffmpeg", [
-    ...["-nostats", ...upload(file), "-map", "0:a:0"],
-    ...["-af", `silencedetect=noise=${(volume - 20).toFixed(1)}dB:duration=0.3`, "-f", "null", "-"],
-  ]);
-  const times = (name: string) =>
-    [...stderr.matchAll(new RegExp(`${name}: (-?[\\d.]+)`, "g"))].map((match) => Number(match[1]));
-  const [starts, ends] = [times("silence_start"), times("silence_end")];
-  const opening = starts[0] !== undefined && starts[0] <= 0.05 ? ends[0] : undefined;
-  const last = starts.at(-1);
-  // Silence that lasts to the end of the file has no end of its own in some versions.
-  const closes = last !== undefined && last > 0.05 && (ends[starts.length - 1] ?? seconds);
-  const start = Math.max((opening ?? 0) - BREATH, 0);
-  const end = closes && closes >= seconds - 0.1 ? Math.min(last + BREATH, seconds) : seconds;
+  const levels = await loudnessOverTime(file);
+  // The quietest moments are the room. Where nobody pauses they are part of the voice, so the limit
+  // stays well below the voice as a whole.
+  const room = levels.toSorted((a, b) => a - b)[Math.floor(levels.length * 0.05)] ?? -Infinity;
+  const limit = Math.max(volume - 25, Math.min(room + ABOVE_ROOM, volume - 10));
+  const sounds = soundsAbove(limit, levels);
+  let first = sounds.findIndex(isWord);
+  let last = sounds.findLastIndex(isWord);
   // Nothing but noise was found, so nothing is cut.
-  return end - start < 0.3 ? { start: 0, end: seconds } : { start, end };
+  if (first === -1) return { start: 0, end: seconds };
+  // A short sound right beside a word may be part of it, such as the "t" at the end of "that".
+  while (first > 0 && sounds[first]!.start - sounds[first - 1]!.end < APART) first--;
+  while (last < sounds.length - 1 && sounds[last + 1]!.start - sounds[last]!.end < APART) last++;
+  return {
+    start: Math.max(sounds[first]!.start - BREATH, 0),
+    end: Math.min(sounds[last]!.end + BREATH, seconds),
+  };
+}
+
+type Sound = { start: number; end: number; levels: number[] };
+
+function isWord({ levels }: Sound) {
+  const loudest = Math.max(...levels);
+  const held = levels.filter((level) => level > loudest - FADED);
+  return held.length >= HOLDS || levels.length >= SURELY_TALKING / STEP;
+}
+
+/** Stretches louder than the limit, in seconds. */
+function soundsAbove(limit: number, levels: number[]): Sound[] {
+  const sounds: Sound[] = [];
+  for (const [i, level] of levels.entries()) {
+    if (level <= limit) continue;
+    const [start, end] = [i * STEP, (i + 1) * STEP];
+    const before = sounds.at(-1);
+    if (before && start - before.end < STEP / 2) {
+      before.end = end;
+      before.levels.push(level);
+    } else sounds.push({ start, end, levels: [level] });
+  }
+  return sounds;
+}
+
+/** The average level of each step in dB. Averages, because noise has peaks far above its level. */
+async function loudnessOverTime(file: string) {
+  const measured = "lavfi.astats.Overall.RMS_level";
+  const { stdout } = await run("ffmpeg", [
+    ...["-nostats", "-loglevel", "error", ...upload(file), "-map", "0:a:0", "-af"],
+    [
+      // Rumble below any voice, such as wind or a hand on the phone.
+      "aresample=48000,highpass=f=100",
+      `asetnsamples=n=${48_000 * STEP}`,
+      "astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=RMS_level",
+      `ametadata=print:key=${measured}:file=-`,
+    ].join(","),
+    ...["-f", "null", "-"],
+  ]);
+  return [...stdout.matchAll(/RMS_level=(\S+)/g)].map(([, level]) =>
+    level === "-inf" ? -Infinity : Number(level),
+  );
 }
