@@ -107,7 +107,7 @@ ${learning(context)} Follow their taste summary where there is one, and return a
     writeScript: (context, idea) =>
       ask(
         scriptSchema,
-        `Write the script for the idea below, in the creator's own style. Split it into three to seven parts that are each filmed as one clip, 20 to 60 seconds in all. ${idea.hook ? "The first part opens with the hook." : "The idea is in the creator's own words and says what the reel is about. Write an opening line that makes their audience want the rest."} Every shot must be possible alone with a phone on a stand, and should change between parts so the cuts feel deliberate. ${limits(context.profile, "The last part leads to their goal.")} Learn from how earlier scripts were edited.\n\n${data({ idea, creator: context })}`,
+        `Write the script for the idea below, in the creator's own style. Split it into three to seven parts that are each filmed as one clip, 20 to 60 seconds in all. ${idea.hook ? "The first part opens with the hook." : "The idea is in the creator's own words and says what the reel is about. Write an opening line that makes their audience want the rest. Where the idea goes against a limit that follows, the idea wins."} Every shot must be possible alone with a phone on a stand, and should change between parts so the cuts feel deliberate. ${limits(context.profile, "The last part leads to their goal.")} Learn from how earlier scripts were edited.\n\n${data({ idea, creator: context })}`,
       ),
 
     rewritePart: (context, script, index, request) =>

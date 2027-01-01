@@ -130,7 +130,25 @@ test("only an idea that came with a hook has to open with it", async () => {
   expect(await told("Hook")).toContain("opens with the hook");
   const typed = await told("");
   expect(typed).not.toContain("opens with the hook");
+  expect(typed).toContain("says what the reel is about");
   expect(typed).toContain("Write an opening line");
+});
+
+test("what the creator asks for themselves wins over the limits from their survey", async () => {
+  const rewrite = await instructionsFor(
+    context,
+    (creator) => writer.rewritePart(creator, script, 0, "outside this time"),
+    script.parts[0]!,
+  );
+  expect(rewrite).toContain("the request wins");
+  const scriptFor = (hook: string) =>
+    instructionsFor(
+      context,
+      (creator) => writer.writeScript(creator, { hook, about: "Chess clubs", fit: "" }),
+      script,
+    );
+  expect(await scriptFor("")).toContain("the idea wins");
+  expect(await scriptFor("Hook")).not.toContain("the idea wins");
 });
 
 test("a caption can't close the block that marks it as data", async () => {

@@ -211,5 +211,9 @@ test("a suggested idea's script is written from what the reel is about", async (
   const writeScript = vi.fn(fakeWriter.writeScript);
   await createReel(db, id, idea!.id, { ...fakeWriter, writeScript });
   expect(idea!.about).toContain("Sample story");
-  expect(writeScript.mock.calls[0]![1]).toMatchObject({ about: idea!.about });
+  expect(writeScript.mock.calls[0]![1]).toEqual({
+    hook: idea!.hook,
+    about: idea!.about,
+    fit: idea!.fit,
+  });
 });
