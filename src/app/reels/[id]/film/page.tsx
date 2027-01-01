@@ -5,6 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { TakeCritique } from "@/components/take-critique";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ClipUpload } from "@/components/clip-upload";
+import { Gaps } from "@/components/gaps";
 import { ReelSteps, stepPath } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { WorkerNotice } from "@/components/worker-notice";
@@ -72,6 +73,9 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              <Gaps part={part}>
+                <Link href={`${stepPath(reel.id, "script")}#part-${part.id}`}>Fill it in</Link>
+              </Gaps>
               <ClipUpload
                 partId={part.id}
                 label={takes.length ? "Add another take" : "Add a take"}
