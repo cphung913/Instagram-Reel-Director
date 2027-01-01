@@ -5,7 +5,7 @@ import { run } from "@/media/run";
 import { convert } from "@/media/convert";
 import { measure } from "@/media/measure";
 import { shrink } from "@/media/shrink";
-import { inspect, makeClip } from "../support/media";
+import { inspect, makeClip, otherFfmpeg } from "../support/media";
 
 beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => {}));
 
@@ -46,6 +46,19 @@ test("HDR from a phone becomes standard colour", async () => {
   });
   expect((await measure(hdr)).hdr).toBe("arib-std-b67");
   expect((await converted(hdr)).video).toMatchObject(standard);
+});
+
+test("an ffmpeg that can't convert HDR is named, with what to do about it", async () => {
+  const hdr = await makeClip({ name: "hdr.mov", extra: ["-pix_fmt", "yuv420p10le", "-vf", HLG] });
+  const plain = await makeClip();
+  const withoutZscale = '"$REAL" "$@" | grep -v zscale; exit';
+  vi.stubEnv("PATH", await otherFfmpeg('exec "$REAL" "$@"', withoutZscale));
+  try {
+    await expect(converted(hdr)).rejects.toThrow(/HDR.*ffmpeg-full/);
+    expect((await converted(plain)).video).toMatchObject(standard);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
 
 test("white in an HDR clip stays bright", async () => {

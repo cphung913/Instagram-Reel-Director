@@ -1,9 +1,9 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { shrink } from "@/media/shrink";
 import { askGemini, data, type Gemini } from "@/server/gemini";
+import { inWorkFolder } from "@/server/work-folder";
 import type { Area, Critic, Note, TakeToWatch } from "./types";
 
 /** Google takes requests up to 20 MB, and sending a video as text makes it a third larger. */
@@ -67,9 +67,8 @@ function answerSchema(areas: Area[]) {
 }
 
 export const geminiCritic = (gemini: Gemini): Critic => ({
-  async watch(take) {
-    const work = await mkdtemp(path.join(tmpdir(), "watch-"));
-    try {
+  watch: (take) =>
+    inWorkFolder(async (work) => {
       const small = path.join(work, "small.mp4");
       await shrink(take.file, small, take.seconds, MAX_BYTES);
       const video = await readFile(small, "base64");
@@ -98,8 +97,5 @@ export const geminiCritic = (gemini: Gemini): Critic => ({
           }),
         ),
       };
-    } finally {
-      await rm(work, { recursive: true, force: true });
-    }
-  },
+    }),
 });

@@ -1,6 +1,4 @@
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { randomUUID } from "node:crypto";
@@ -8,12 +6,14 @@ import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { clips, reelExports, reels, type Clip, type ReelExport } from "@/db/schema";
 import { build } from "@/media/build";
+import { isStopping } from "@/media/run";
 import { videoKey } from "./clips";
 import { UserError, userMessage } from "./errors";
 import { isStuck, type Queue } from "./queue";
 import { getReel, isMadeOf } from "./scripts";
 import { folders } from "./storage/keys";
 import type { Storage } from "./storage/types";
+import { inWorkFolder } from "./work-folder";
 
 /** Keeps the work within the time a job may take. Reels are far shorter. */
 const MAX_MINUTES = 5;
@@ -92,21 +92,22 @@ export async function processExport(
   if (!made) return storage.deletePrefix(folder);
   if (made.status !== "processing") return;
 
-  const work = await mkdtemp(path.join(tmpdir(), "export-"));
   try {
-    const output = path.join(work, "reel.mp4");
-    await build(await fetchTakes(db, storage, made.clipIds, work), work, output);
-    await storage.put(exportKey(made), createReadStream(output), "video/mp4");
-    const finished = await db
-      .update(reelExports)
-      .set({ status: "ready" })
-      .where(and(eq(reelExports.id, exportId), eq(reelExports.status, "processing")))
-      .returning({ id: reelExports.id });
-    if (finished.length) await forgetOlder(db, storage, made);
+    await inWorkFolder(async (work) => {
+      const output = path.join(work, "reel.mp4");
+      await build(await fetchTakes(db, storage, made.clipIds, work), work, output);
+      await storage.put(exportKey(made), createReadStream(output), "video/mp4");
+      const finished = await db
+        .update(reelExports)
+        .set({ status: "ready" })
+        .where(and(eq(reelExports.id, exportId), eq(reelExports.status, "processing")))
+        .returning({ id: reelExports.id });
+      if (finished.length) await forgetOlder(db, storage, made);
+    });
   } catch (error) {
+    // The next worker does it again.
+    if (isStopping()) throw error;
     await fail(db, exportId, userMessage(error));
-  } finally {
-    await rm(work, { recursive: true, force: true });
   }
   // Locked by a deletion under way, this waits for it. Nothing of a deleted reel may stay.
   const [kept] = await db

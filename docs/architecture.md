@@ -63,14 +63,20 @@ takes.
 3. The worker measures the original, makes an upright 1080 by 1920 copy, and saves problems and tips.
 4. The clip becomes `ready` or `failed`. The newest take without problems is chosen for the part,
    unless the user has picked one.
-5. The worker sends a small copy of a ready take to Gemini and saves the critique. This has its own
-   status, `critique_status`, so a take can be used before the critique is in or when it fails. The
+5. The worker queues a second job, which sends a small copy of the ready take to Gemini and saves the
+   critique. These jobs have a queue of their own, so the next take doesn't wait for the AI. The
+   critique has its own status, `critique_status`, so a take can be used before the critique is in or when it fails. The
    user can ask for it again.
 
 A finished reel goes the same way: `processing`, then `ready` or `failed`.
 
-If the worker dies, the queue gives the job to a worker again, up to two more times. Work that has
-been `processing` for an hour counts as stuck, and the page offers a retry.
+When the worker is told to stop, it ends ffmpeg, puts unfinished jobs back in the queue and leaves
+their status alone. If it dies, the queue notices after a minute and gives the job to a worker again,
+up to two more times. The next worker to start on that machine removes the temporary files. Work that
+has been `processing` for an hour counts as stuck, and the page offers a retry.
+
+The website sees whether a worker is running by the name on its database connections
+(`workerIsRunning`). While something waits and there is none, the page says how to start it.
 
 ## What is saved
 
