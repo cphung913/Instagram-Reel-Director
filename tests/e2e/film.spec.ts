@@ -116,20 +116,21 @@ test(
     await part.getByLabel("Add another take").setInputFiles(await makeClip());
     await expect(take(2).getByText("In the reel")).toBeVisible({ timeout: 20_000 });
     await expect(take(1).locator("video")).toBeVisible();
-    await take(1)
-      .locator("video")
-      .evaluate((video: HTMLVideoElement) => video.pause());
-    for (const number of [1, 2]) {
-      await take(number).getByRole("button", { name: "Use this take" }).click();
-      await expect(take(number).getByText("In the reel")).toBeVisible();
-    }
 
+    // Ends the playing. A pause doesn't last in the WebKit that runs these tests.
+    await page.reload();
     await expect(take(2).locator("video")).toBeVisible();
     await expect(take(1).locator("video")).toBeHidden();
     await expect(take(1).getByText("Basic checks passed")).toBeVisible();
     await expectAccessible(page);
     await take(1).getByText("Take 1", { exact: true }).click();
     await expect(take(1).locator("video")).toBeVisible();
+    // It folds by itself once another take replaces it.
+    for (const number of [1, 2]) {
+      await take(number).getByRole("button", { name: "Use this take" }).click();
+      await expect(take(number).getByText("In the reel")).toBeVisible();
+    }
+    await expect(take(1).locator("video")).toBeHidden();
 
     const deleteTake = async (number: number) => {
       await take(number).getByText(`Delete take ${number}`).click();
