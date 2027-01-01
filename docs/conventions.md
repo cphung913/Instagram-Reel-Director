@@ -120,9 +120,12 @@ It takes two releases:
 3. Once that is live, remove the old column as above.
 
 **Add a kind of worker job.** Add it to `Job` in `src/server/queue.ts` and handle it in
-`src/worker.ts`. A job can run twice, so check the saved status before doing the work. Release the
-worker's part before the website sends the new job. An older worker takes any job it doesn't know for
-an export, finds no export, and deletes the folder that the job names.
+`src/worker.ts`. A job can run twice, so check the saved status before doing the work. When
+`isStopping()`, pass a failure on instead of saving it, because the next worker does the job again.
+Keep temporary files in `inWorkFolder`, which a later worker can clear. Give the job a queue of its
+own, or release the worker's part before the website sends it. A worker from before January 2027 takes
+any job in the `media` queue that it doesn't know for an export, finds no export, and deletes the
+folder that the job names.
 
 **Make a rule.** Add a check to `eslint.config.mjs` or a test, with a message that says what to do
 instead. Write it here only if a check can't hold it.

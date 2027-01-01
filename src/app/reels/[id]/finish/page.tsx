@@ -6,11 +6,12 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { ReelSteps } from "@/components/reel-steps";
 import { SaveVideo } from "@/components/save-video";
 import { Shell } from "@/components/shell";
+import { WorkerNotice } from "@/components/worker-notice";
 import { db } from "@/db/client";
 import { fileName, listExports } from "@/server/exports";
 import { isId } from "@/server/fields";
 import { isWorking } from "@/server/one-at-a-time";
-import { isStuck } from "@/server/queue";
+import { isStuck, workerIsRunning } from "@/server/queue";
 import { getReel, isMadeOf } from "@/server/scripts";
 import { requireUser } from "@/server/session";
 import { buildReel } from "./actions";
@@ -29,6 +30,7 @@ export default async function FinishPage({ params }: PageProps<"/reels/[id]/fini
   const latest = exports[0];
   const stuck = latest && isStuck(latest);
   const building = latest?.status === "processing" && !stuck;
+  const noWorker = latest?.status === "processing" && !(await workerIsRunning(db()));
   const ready = exports.find((made) => made.status === "ready");
   const current = ready && isMadeOf(ready, parts);
   const failed = !current && (stuck || latest?.status === "failed");
@@ -36,13 +38,12 @@ export default async function FinishPage({ params }: PageProps<"/reels/[id]/fini
   return (
     <Shell title={reel.title} working={isWorking(user)}>
       <ReelSteps reelId={reel.id} current="finish" />
-      {building && (
-        <>
-          <AutoRefresh />
-          <p role="status">
-            Building your reel. This can take a few minutes. You can close the page and come back.
-          </p>
-        </>
+      {latest?.status === "processing" && <AutoRefresh />}
+      {noWorker && <WorkerNotice />}
+      {building && !noWorker && (
+        <p role="status">
+          Building your reel. This can take a few minutes. You can close the page and come back.
+        </p>
       )}
       {failed && (
         <p className="notice" role="alert">
