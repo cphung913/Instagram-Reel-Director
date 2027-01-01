@@ -45,7 +45,7 @@ export async function save(_state: FormState, form: FormData): Promise<FormState
     const partId = idFrom(form, "part");
     const part = { partId, version: wholeNumber(form, "version") };
     if (form.get("intent") === "undo") {
-      await undoRewrite(db(), user.id, part);
+      await undoRewrite(db(), user.id, part, typedPart(form));
       return "The rewrite is undone.";
     }
     saved = await savePart(db(), user.id, part, typedPart(form));

@@ -9,7 +9,7 @@ import { db } from "@/db/client";
 import type { Part } from "@/db/schema";
 import { listClips } from "@/server/clips";
 import { isId } from "@/server/fields";
-import { getReel, MAX_LENGTH, MAX_PART_SECONDS, rewrittenParts } from "@/server/scripts";
+import { getReel, MAX_LENGTH, MAX_PART_SECONDS, MAX_PARTS, rewrittenParts } from "@/server/scripts";
 import { requireUser } from "@/server/session";
 import type { PartText } from "@/server/writer/types";
 import { add, move, removePart, removeReel, save } from "./actions";
@@ -54,22 +54,26 @@ export default async function ScriptPage({ params }: PageProps<"/reels/[id]">) {
           </li>
         ))}
       </ol>
-      <ActionForm
-        action={add}
-        className="card stack"
-        pending="Adding it"
-        keep={`new-part-${reel.id}`}
-      >
-        <input type="hidden" name="id" value={randomUUID()} />
-        <input type="hidden" name="besides" value={parts[0]!.id} />
-        <details>
-          <summary>Add a part</summary>
-          <div className="stack" role="group" aria-label="New part">
-            <PartFields words="" shot="" framing="" targetSeconds={NEW_PART_SECONDS} />
-            <button className="button">Add part</button>
-          </div>
-        </details>
-      </ActionForm>
+      {parts.length < MAX_PARTS ? (
+        <ActionForm
+          action={add}
+          className="card stack"
+          pending="Adding it"
+          keep={`new-part-${reel.id}`}
+        >
+          <SavedVersion name="id" saved={randomUUID()} />
+          <input type="hidden" name="besides" value={parts[0]!.id} />
+          <details>
+            <summary>Add a part</summary>
+            <div className="stack" role="group" aria-label="New part">
+              <PartFields words="" shot="" framing="" targetSeconds={NEW_PART_SECONDS} />
+              <button className="button">Add part</button>
+            </div>
+          </details>
+        </ActionForm>
+      ) : (
+        <p className="muted">A reel can have at most {MAX_PARTS} parts.</p>
+      )}
       <Link href={`/reels/${reel.id}/film`} className="button">
         Go to filming
       </Link>
