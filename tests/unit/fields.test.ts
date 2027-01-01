@@ -14,6 +14,13 @@ test("text is trimmed, limited, and keeps the line breaks that were typed", () =
   expect(() => text(form("note", "x".repeat(11)), "note", 10)).toThrow("under 10 characters");
 });
 
+test("text that is too long names its field", () => {
+  const long = form("note", "x".repeat(11));
+  expect(() => text(long, "note", 10, "Who are your reels for?")).toThrow(
+    "Please keep “Who are your reels for?” under 10 characters.",
+  );
+});
+
 test("only well-formed ids pass", () => {
   const id = crypto.randomUUID();
   expect(idFrom(form("idea", id), "idea")).toBe(id);
