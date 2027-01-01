@@ -6,17 +6,36 @@ import { db } from "@/db/client";
 import { idFrom, text, wholeNumber } from "@/server/fields";
 import { withUser, type FormState } from "@/server/form";
 import {
+  addPart,
   deletePart,
   deleteReel,
   MAX_LENGTH,
   movePart,
   rewritePart,
   savePart,
+  undoRewrite,
 } from "@/server/scripts";
 import { storage } from "@/server/storage";
 import { writer } from "@/server/writer";
 
 const refresh = () => revalidatePath("/reels", "layout");
+
+const typedPart = (form: FormData) => ({
+  words: text(form, "words", MAX_LENGTH.words),
+  shot: text(form, "shot", MAX_LENGTH.shot),
+  framing: text(form, "framing", MAX_LENGTH.framing),
+  targetSeconds: wholeNumber(form, "targetSeconds"),
+});
+
+export async function add(_state: FormState, form: FormData): Promise<FormState> {
+  return withUser(async (user) => {
+    // Also when it fails, so that a part that was already added shows up.
+    refresh();
+    const ids = { id: idFrom(form, "id"), besides: idFrom(form, "besides") };
+    await addPart(db(), user.id, ids, typedPart(form));
+    return "Added above.";
+  });
+}
 
 export async function save(_state: FormState, form: FormData): Promise<FormState> {
   let saved: number | undefined;
@@ -24,17 +43,12 @@ export async function save(_state: FormState, form: FormData): Promise<FormState
     // Also when it fails, so that a page that was out of date catches up.
     refresh();
     const partId = idFrom(form, "part");
-    saved = await savePart(
-      db(),
-      user.id,
-      { partId, version: wholeNumber(form, "version") },
-      {
-        words: text(form, "words", MAX_LENGTH.words),
-        shot: text(form, "shot", MAX_LENGTH.shot),
-        framing: text(form, "framing", MAX_LENGTH.framing),
-        targetSeconds: wholeNumber(form, "targetSeconds"),
-      },
-    );
+    const part = { partId, version: wholeNumber(form, "version") };
+    if (form.get("intent") === "undo") {
+      await undoRewrite(db(), user.id, part);
+      return "The rewrite is undone.";
+    }
+    saved = await savePart(db(), user.id, part, typedPart(form));
     if (form.get("intent") !== "rewrite") return "Saved.";
     await rewritePart(db(), user.id, { partId, version: saved }, text(form, "request"), writer());
     return "Rewritten.";
