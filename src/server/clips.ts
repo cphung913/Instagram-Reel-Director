@@ -2,7 +2,7 @@ import { createReadStream, createWriteStream } from "node:fs";
 import path from "node:path";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { MAX_CLIP_BYTES, MAX_CLIP_MB, pieceSizes } from "@/clip-size";
 import type { Db } from "@/db/client";
 import { clips, parts, reels, type Clip } from "@/db/schema";
@@ -288,6 +288,11 @@ export async function processCritique(
   if (!row || !needsCritique(row.clip)) return;
   const { clip, part } = row;
   try {
+    // Positions have gaps once a part is deleted, so the first part's isn't always 0.
+    const first = await db.query.parts.findFirst({
+      where: eq(parts.reelId, part.reelId),
+      orderBy: asc(parts.position),
+    });
     await inWorkFolder(async (work) => {
       const file = path.join(work, "video.mp4");
       await pipeline(await storage.read(videoKey(clip)), createWriteStream(file));
@@ -298,7 +303,7 @@ export async function processCritique(
         shot: clip.shot,
         framing: part.framing,
         targetSeconds: part.targetSeconds,
-        opensReel: part.position === 0,
+        opensReel: part.id === first?.id,
       });
       await db
         .update(clips)

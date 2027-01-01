@@ -830,6 +830,10 @@ summary {
   gap: 0.75rem;
 }
 
+.critique h4 {
+  margin: 0;
+}
+
 .critique ul {
   margin: 0;
   padding: 0;

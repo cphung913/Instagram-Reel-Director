@@ -25,12 +25,12 @@ const notes = {
 const answer = { heard: "I stopped using timers.", notes, summary: "It works." };
 
 test("sends the video with the script and returns a note for each area", async () => {
-  const lighting = { seen: "Dark.", verdict: "redo", at: 0.4, fix: "Face the window." };
+  const lighting = { seen: "Dark.", verdict: "redo", at: "00:01", fix: "Face the window." };
   const { send, sent } = stubGemini(answered({ ...answer, notes: { ...notes, lighting } }));
   const critique = await openCritic(settings).watch(take);
   expect(critique).toMatchObject({ summary: "It works.", heard: "I stopped using timers." });
   expect(critique.notes).toHaveLength(8);
-  expect(critique.notes).toContainEqual({ area: "lighting", ...lighting });
+  expect(critique.notes).toContainEqual({ area: "lighting", ...lighting, at: 1 });
 
   expect(String(send.mock.calls[0]![0])).toContain("gemini-watcher");
   const [video, prompt] = sent().contents[0].parts;
@@ -52,11 +52,55 @@ test("a part without words that comes later is only judged on its picture", asyn
   expect(Object.keys(asked)).toEqual(["framing", "lighting", "background"]);
 });
 
-test("a moment that isn't in the take is left out", async () => {
-  const pacing = { seen: "Slow.", verdict: "improve", at: 95, fix: "Pause less." };
-  stubGemini(answered({ ...answer, notes: { ...notes, pacing } }));
+test.each([
+  ["00:00", 0],
+  ["0:01", 1],
+  ["00:00.5", 0.5],
+  ["01:35", null], // After the end of this take.
+  ["00:95", null],
+  ["at the start", null],
+  ["", null],
+  [0.4, null],
+  [undefined, null],
+])("a moment written as %j is read as %j and never costs the critique", async (at, read) => {
+  const pacing = { seen: "Slow.", verdict: "improve", fix: "Pause less." };
+  stubGemini(answered({ ...answer, notes: { ...notes, pacing: { ...pacing, at } } }));
   const critique = await openCritic(settings).watch(take);
-  expect(critique.notes).toContainEqual({ area: "pacing", ...pacing, at: null });
+  expect(critique.notes).toContainEqual({ area: "pacing", ...pacing, at: read });
+});
+
+test("a later minute is counted", async () => {
+  const pacing = { seen: "Slow.", verdict: "improve", at: "01:35", fix: "Pause less." };
+  stubGemini(answered({ ...answer, notes: { ...notes, pacing } }));
+  const critique = await openCritic(settings).watch({ ...take, seconds: 100 });
+  expect(critique.notes).toContainEqual({ area: "pacing", ...pacing, at: 95 });
+});
+
+test("the end of a take may be rounded up, and no further", async () => {
+  const pacing = { seen: "Slow.", verdict: "improve", at: "00:10", fix: "Pause less." };
+  const energy = { ...pacing, at: "00:11" };
+  stubGemini(answered({ ...answer, notes: { ...notes, pacing, energy } }));
+  const { notes: found } = await openCritic(settings).watch({ ...take, seconds: 9.6 });
+  expect(found.find(({ area }) => area === "pacing")?.at).toBe(10);
+  expect(found.find(({ area }) => area === "energy")?.at).toBeNull();
+});
+
+test.each([
+  [1, 4],
+  [150, 2],
+  [300, 1],
+])("a take of %i seconds is watched at %i pictures a second", async (seconds, fps) => {
+  const { sent } = stubGemini(answered(answer));
+  await openCritic(settings).watch({ ...take, seconds });
+  expect(sent().contents[0].parts[0].videoMetadata).toEqual({ fps });
+});
+
+test("the shape sent to Gemini has no defaults, which it doesn't know", async () => {
+  const { sent } = stubGemini(answered(answer));
+  await openCritic(settings).watch(take);
+  const shape = sent().generationConfig.responseJsonSchema;
+  expect(shape.properties.notes.properties.hook.required).toContain("at");
+  expect(JSON.stringify(shape)).not.toContain('"default"');
 });
 
 test("an answer that leaves an area out isn't passed off as a critique", async () => {

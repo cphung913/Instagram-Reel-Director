@@ -9,6 +9,11 @@ import type { Area, Critic, Note, TakeToWatch } from "./types";
 /** Google takes requests up to 20 MB, and sending a video as text makes it a third larger. */
 const MAX_BYTES = 14_000_000;
 
+/** Gemini looks at one picture a second unless asked, which is two for a hook. */
+const MOST_PICTURES_A_SECOND = 4;
+/** Every picture counts against the free limit per minute, so a long take gets fewer a second. */
+const PICTURES = 300;
+
 const SYSTEM = `You are a kind, exact director. A creator films short vertical Instagram reels alone, on a phone, mostly talking to camera. You watch one take of one part and say whether it works and what to change.
 
 Judge only what you can see and hear in this take. Never guess at something the video doesn't show, and answer "unclear" when you can't tell. Say what you noticed before what to do about it. Every fix must be one thing this person can do alone with a phone, said in one plain sentence. Don't praise to be polite, and don't look for faults in a take that works.
@@ -39,8 +44,18 @@ const VERDICTS = ["good", "improve", "redo", "unclear"] as const;
 const noteSchema = z.object({
   seen: z.string().describe("What you noticed in this take, in one sentence"),
   verdict: z.enum(VERDICTS),
-  at: z.number().nullable().describe("Second of the take where it shows best. Null if throughout"),
-  fix: z.string().describe("What to do differently, in one sentence. Empty for good and unclear"),
+  at: z
+    .string()
+    .nullable()
+    // The rest of the critique is still good when only this is wrong.
+    .catch(null)
+    .describe("Moment of the take where it shows best, as MM:SS. Null if throughout"),
+  fix: z
+    .string()
+    .trim()
+    .describe(
+      "What to do differently, in one sentence. Always needed for redo and improve. Empty for good and unclear",
+    ),
 });
 
 /** Nobody speaks in a part without words, so there is no delivery to judge. */
@@ -49,6 +64,14 @@ const areasFor = (take: TakeToWatch): Area[] => [
   ...(take.words ? (["script", "delivery", "energy", "pacing"] as const) : []),
   ...(["framing", "lighting", "background"] as const),
 ];
+
+/** In seconds. A moment that can't be read, or outside the take, leaves nothing to point to. */
+function moment(at: string | null, seconds: number): number | null {
+  const [, minutes, rest] = at?.match(/^(\d{1,2}):([0-5]\d(?:\.\d+)?)$/) ?? [];
+  const found = Number(minutes) * 60 + Number(rest);
+  // It answers in whole seconds, so the end of a take of 9.6 seconds may come back as 00:10.
+  return found <= Math.ceil(seconds) ? found : null;
+}
 
 /** Each area is its own field, so that the answer can't leave one out. */
 function answerSchema(areas: Area[]) {
@@ -77,7 +100,12 @@ export const geminiCritic = (gemini: Gemini): Critic => ({
       const answer = await askGemini(gemini, {
         system: SYSTEM,
         parts: [
-          { inlineData: { mimeType: "video/mp4", data: video } },
+          {
+            inlineData: { mimeType: "video/mp4", data: video },
+            videoMetadata: {
+              fps: Math.min(MOST_PICTURES_A_SECOND, Math.max(1, PICTURES / take.seconds)),
+            },
+          },
           {
             text: `Watch and listen to this take. It lasts ${take.seconds.toFixed(1)} seconds. This is what the script asks for in this part.\n\n${data(script)}`,
           },
@@ -88,13 +116,8 @@ export const geminiCritic = (gemini: Gemini): Critic => ({
       return {
         summary: answer.summary,
         heard: answer.heard,
-        notes: (Object.entries(answer.notes) as [Area, Omit<Note, "area">][]).map(
-          ([area, note]) => ({
-            area,
-            ...note,
-            // A moment outside the take is a mistake, and there is nothing to show for it.
-            at: note.at !== null && note.at >= 0 && note.at <= take.seconds ? note.at : null,
-          }),
+        notes: (Object.entries(answer.notes) as [Area, z.output<typeof noteSchema>][]).map(
+          ([area, note]): Note => ({ area, ...note, at: moment(note.at, take.seconds) }),
         ),
       };
     }),

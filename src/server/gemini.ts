@@ -67,7 +67,10 @@ export async function askGemini<Schema extends z.ZodType>(
       config: {
         systemInstruction: system,
         responseMimeType: "application/json",
-        responseJsonSchema: z.toJSONSchema(schema),
+        responseJsonSchema: z.toJSONSchema(schema, {
+          // What we fall back to is no business of the model's, and Google doesn't list the word.
+          override: ({ jsonSchema }) => void delete jsonSchema.default,
+        }),
         thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
         abortSignal: AbortSignal.timeout(totalMs),
       },
