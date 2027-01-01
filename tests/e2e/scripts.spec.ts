@@ -67,9 +67,19 @@ test(
     await expectAccessible(page);
     await page.getByRole("link", { name: "My morning reset" }).click();
     await editScript(page);
+    const script = page.url();
     await page.getByText("Delete this reel").click();
     await page.getByRole("button", { name: "Delete reel" }).click();
     await expect(page.getByText("Nothing in progress")).toBeVisible();
+
+    // An old link or tab says so and leads back.
+    for (const address of [script, `${script}/film`, `${script}/finish`]) {
+      expect((await page.goto(address))!.status()).toBe(404);
+      await expect(page.getByRole("heading", { name: "This reel isn't here" })).toBeVisible();
+    }
+    await expectAccessible(page);
+    await page.getByRole("link", { name: "Go to your reels" }).click();
+    await expect(page).toHaveURL(/\/reels$/);
   },
 );
 
