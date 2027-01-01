@@ -20,9 +20,9 @@ export async function signIn(page: Page) {
 }
 
 /** Answers what has to be answered, and leaves the optional questions empty. */
-export async function answerSurvey(page: Page) {
+export async function answerSurvey(page: Page, topics = "Desk habits") {
   for (const [question, answer] of [
-    ["What do you want to make reels about?", "Desk habits"],
+    ["What do you want to make reels about?", topics],
     ["What have you done yourself", "Worked from home for six years with two kids"],
     ["Who are your reels for?", "People working from home"],
     ["What do they ask", "How do I stop checking my phone?"],
@@ -31,9 +31,9 @@ export async function answerSurvey(page: Page) {
     await page.getByLabel(question).fill(answer);
 }
 
-export async function signInWithProfile(page: Page) {
+export async function signInWithProfile(page: Page, topics?: string) {
   await signIn(page);
-  await answerSurvey(page);
+  await answerSurvey(page, topics);
   await page.getByRole("button", { name: "Save and see ideas" }).click();
   await expect(page.getByRole("heading", { name: "Pick an idea" })).toBeVisible();
 }

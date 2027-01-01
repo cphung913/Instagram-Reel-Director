@@ -19,6 +19,7 @@ import {
   scriptChanged,
 } from "@/server/clips";
 import { isId } from "@/server/fields";
+import { isWorking } from "@/server/one-at-a-time";
 import { workerIsRunning } from "@/server/queue";
 import { getReel } from "@/server/scripts";
 import { requireUser } from "@/server/session";
@@ -41,7 +42,7 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
   const noWorker = waiting && !(await workerIsRunning(db()));
 
   return (
-    <Shell title={reel.title}>
+    <Shell title={reel.title} working={isWorking(user)}>
       <ReelSteps reelId={reel.id} current="film" />
       <div className="stack">
         <p>

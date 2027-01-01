@@ -31,8 +31,8 @@ Postgres, and the worker takes it from there.
 | Film    | The browser uploads takes. The worker converts them and has Gemini watch them                      | `src/server/clips.ts`, `src/media`                     |
 | Finish  | The worker joins the chosen takes into one MP4                                                     | `src/server/exports.ts`, `src/media/build.ts`          |
 
-A reel's step is worked out from its parts and takes each time, in `listReels`. It is not saved, so
-it can't disagree with them.
+A reel's step, and how far it is, are worked out from its parts, takes and builds each time, in
+`listReels`. They are not saved, so they can't disagree with them.
 
 ## Where code goes
 
@@ -54,6 +54,10 @@ bucket and a local folder, and `BUCKET` picks.
 `src/server/gemini.ts` makes every call to Gemini and turns each failure into a message that says what
 to do. `src/server/writer` holds the prompts for text, and `src/server/critic` the ones for watching
 takes.
+
+Gemini writes ideas and scripts while the website's request waits. The user can open other pages
+meanwhile, or reload: `isWorking` in `src/server/one-at-a-time.ts` tells each page that work goes on,
+and the page says so and refreshes until it is over.
 
 ## What happens to a take
 

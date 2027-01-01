@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { ActionForm, SavedText } from "@/components/action-form";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
+import { isWorking } from "@/server/one-at-a-time";
 import { getPastReels, getProfile, surveyDone } from "@/server/profiles";
 import { requireUser } from "@/server/session";
-import { SURVEY } from "@/survey";
+import { MAX_ANSWER, MAX_TASTE, SURVEY } from "@/survey";
 import { readReels, removeAccount, save } from "./actions";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -21,7 +22,10 @@ export default async function ProfilePage() {
   const done = surveyDone(profile);
 
   return (
-    <Shell title={done ? "Your profile" : "Tell us what to base ideas on"}>
+    <Shell
+      title={done ? "Your profile" : "Tell us what to base ideas on"}
+      working={isWorking(user)}
+    >
       <div className="me">
         <span className="avatar" aria-hidden="true">
           {user.username[0]}
@@ -76,7 +80,7 @@ export default async function ProfilePage() {
                   name={name}
                   rows={2}
                   required={atLeast > 0}
-                  maxLength={1000}
+                  maxLength={MAX_ANSWER}
                   saved={profile[name]}
                 />
               </label>
@@ -86,7 +90,12 @@ export default async function ProfilePage() {
         {done && (
           <label>
             Your taste so far
-            <SavedText name="tasteSummary" rows={4} maxLength={2000} saved={profile.tasteSummary} />
+            <SavedText
+              name="tasteSummary"
+              rows={4}
+              maxLength={MAX_TASTE}
+              saved={profile.tasteSummary}
+            />
             <input type="hidden" name="tasteShown" value={profile.tasteSummary} />
             <span className="muted">
               {profile.tasteEdited

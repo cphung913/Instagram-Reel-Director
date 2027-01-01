@@ -47,6 +47,9 @@ export function TakeCritique({ critique, number }: { critique: Critique; number:
             </strong>
             <span>{note.seen}</span>
             {note.fix && <span>Try this: {note.fix}</span>}
+            {!note.fix && (note.verdict === "redo" || note.verdict === "improve") && (
+              <span>The AI didn&apos;t say how to change this.</span>
+            )}
           </li>
         ))}
       </ul>

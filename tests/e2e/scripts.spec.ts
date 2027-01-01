@@ -35,6 +35,28 @@ test(
   },
 );
 
+test("saving never flashes the old text", { tag: "@scripts" }, async ({ page }) => {
+  await startReel(page);
+  await editScript(page);
+  const say = page.getByLabel("Say").first();
+  const save = page.getByRole("button", { name: "Save part 1" });
+  // Several times, because it depends on what the browser gets to first.
+  for (const text of ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"]) {
+    await say.fill(text);
+    const shown = say.evaluate(async (field: HTMLTextAreaElement) => {
+      const seen = new Set<string>();
+      for (let frame = 0; frame < 40; frame++) {
+        seen.add(field.value);
+        await new Promise(requestAnimationFrame);
+      }
+      return [...seen];
+    });
+    await save.click();
+    expect(await shown).toEqual([text]);
+    await expect(save).toBeEnabled();
+  }
+});
+
 test(
   "unfinished reels wait on the home screen until deleted",
   { tag: ["@scripts", "@home"] },
@@ -45,9 +67,19 @@ test(
     await expectAccessible(page);
     await page.getByRole("link", { name: "My morning reset" }).click();
     await editScript(page);
+    const script = page.url();
     await page.getByText("Delete this reel").click();
     await page.getByRole("button", { name: "Delete reel" }).click();
     await expect(page.getByText("Nothing in progress")).toBeVisible();
+
+    // An old link or tab says so and leads back.
+    for (const address of [script, `${script}/film`, `${script}/finish`]) {
+      expect((await page.goto(address))!.status()).toBe(404);
+      await expect(page.getByRole("heading", { name: "This reel isn't here" })).toBeVisible();
+    }
+    await expectAccessible(page);
+    await page.getByRole("link", { name: "Go to your reels" }).click();
+    await expect(page).toHaveURL(/\/reels$/);
   },
 );
 

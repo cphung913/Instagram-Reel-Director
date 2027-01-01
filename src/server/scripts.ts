@@ -14,6 +14,7 @@ import {
 import { OutdatedError, UserError } from "./errors";
 import { creatorContext, decideIdea, ideaStory } from "./ideas";
 import { oneAtATime } from "./one-at-a-time";
+import { isStuck } from "./queue";
 import { folders } from "./storage/keys";
 import type { Storage } from "./storage/types";
 import type { PartText, Writer } from "./writer/types";
@@ -31,11 +32,20 @@ export const isMadeOf = (made: Pick<ReelExport, "clipIds">, parts: Pick<Part, "c
   made.clipIds.length === parts.length &&
   parts.every((part, i) => part.chosenClipId === made.clipIds[i]);
 
-/** Every reel with the step to open it at, and whether the finished video is there. */
-export async function listReels(
-  db: Db,
-  userId: string,
-): Promise<(Reel & { step: ReelStep; finished: boolean })[]> {
+export type ListedReel = Reel & {
+  /** The step to open it at. */
+  step: ReelStep;
+  /** Whether there is a video of the takes in use. */
+  finished: boolean;
+  /** How many parts have a take to use. */
+  filmed: number;
+  partCount: number;
+  /** How the newest build is doing, or null before the first. One that is stuck has failed. */
+  build: ReelExport["status"] | null;
+};
+
+/** Every reel with how far it is, the last changed one first. */
+export async function listReels(db: Db, userId: string): Promise<ListedReel[]> {
   const [found, allParts, exports] = await Promise.all([
     db.query.reels.findMany({ where: eq(reels.userId, userId), orderBy: desc(reels.updatedAt) }),
     db
@@ -45,16 +55,30 @@ export async function listReels(
       .where(eq(reels.userId, userId))
       .orderBy(asc(parts.position)),
     db
-      .select({ reelId: reelExports.reelId, clipIds: reelExports.clipIds })
+      .select({
+        reelId: reelExports.reelId,
+        clipIds: reelExports.clipIds,
+        status: reelExports.status,
+        updatedAt: reelExports.updatedAt,
+      })
       .from(reelExports)
       .innerJoin(reels, eq(reelExports.reelId, reels.id))
-      .where(and(eq(reels.userId, userId), eq(reelExports.status, "ready"))),
+      .where(eq(reels.userId, userId))
+      .orderBy(desc(reelExports.createdAt)),
   ]);
   return found.map((reel) => {
     const own = allParts.filter((part) => part.reelId === reel.id);
-    const step = own.every((part) => part.chosenClipId) ? "finish" : "film";
-    const finished = exports.some((made) => made.reelId === reel.id && isMadeOf(made, own));
-    return { ...reel, step, finished };
+    const filmed = own.filter((part) => part.chosenClipId).length;
+    const builds = exports.filter((made) => made.reelId === reel.id);
+    const latest = builds[0];
+    return {
+      ...reel,
+      step: filmed === own.length ? "finish" : "film",
+      finished: builds.some((made) => made.status === "ready" && isMadeOf(made, own)),
+      filmed,
+      partCount: own.length,
+      build: latest && isStuck(latest) ? "failed" : (latest?.status ?? null),
+    };
   });
 }
 

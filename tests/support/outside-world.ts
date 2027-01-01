@@ -14,13 +14,22 @@ async function answer(body: string): Promise<unknown> {
   const prompt = parts.find((part) => part.text)!.text!;
   const data = JSON.parse(prompt.match(/<data>\n([\s\S]*)\n<\/data>/)![1]!);
   const wanted = generationConfig.responseJsonSchema.properties;
+  // Leaves tests time to do something else meanwhile.
+  const typed: string = data.request ?? data.idea?.about ?? data.profile?.topics ?? "";
+  if (typed.startsWith("slow")) await new Promise((resolve) => setTimeout(resolve, 4000));
+  if (typed.endsWith("fail")) return null;
   if (wanted.heard) {
     if (parts[0]?.inlineData?.mimeType !== "video/mp4") throw new Error("No video was sent");
     // One part of the sample script has no words, and the critique of that one fails.
     if (!data.words) return null;
     const { notes, ...rest } = critique;
     const asked = Object.keys(wanted.notes.properties);
-    const found = Object.fromEntries(notes.map(({ area, ...note }) => [area, note]));
+    const found = Object.fromEntries(
+      notes.map(({ area, at, ...note }) => [
+        area,
+        { ...note, at: at === null ? null : `00:0${at}` },
+      ]),
+    );
     const plain = { seen: "Nothing stands out.", verdict: "good", at: null, fix: "" };
     return {
       ...rest,
@@ -36,9 +45,6 @@ async function answer(body: string): Promise<unknown> {
     script: Script;
     request: string;
   };
-  // Leaves tests time to do something else meanwhile.
-  if (request.startsWith("slow")) await new Promise((resolve) => setTimeout(resolve, 3000));
-  if (request.endsWith("fail")) return null;
   const index = Number(prompt.match(/Rewrite part (\d+)/)![1]) - 1;
   return fakeWriter.rewritePart(creator, script, index, request);
 }

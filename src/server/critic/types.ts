@@ -8,7 +8,7 @@ export type Note = {
   /** Where in the take it shows best, in seconds. Null when it is true throughout. */
   at: number | null;
   seen: string;
-  /** Empty when there is nothing to change. */
+  /** Empty when there is nothing to change, or when Gemini asked for a change without saying how. */
   fix: string;
 };
 
@@ -34,10 +34,3 @@ export type TakeToWatch = {
 export interface Critic {
   watch(take: TakeToWatch): Promise<Critique>;
 }
-
-/** Nobody speaks in a part without words, so there is no delivery to judge. */
-export const areasFor = (take: Pick<TakeToWatch, "words" | "opensReel">): Area[] => [
-  ...(take.opensReel ? (["hook"] as const) : []),
-  ...(take.words ? (["script", "delivery", "energy", "pacing"] as const) : []),
-  ...(["framing", "lighting", "background"] as const),
-];

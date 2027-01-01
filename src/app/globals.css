@@ -709,12 +709,17 @@ textarea {
   gap: 1rem;
 }
 
+.still-working:empty,
 .form-status:empty {
   display: none;
 }
 
 .form-status {
   margin-top: 0.75rem;
+  color: var(--muted);
+}
+
+.still-working {
   color: var(--muted);
 }
 
@@ -836,6 +841,10 @@ summary {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+}
+
+.critique h4 {
+  margin: 0;
 }
 
 .critique ul {

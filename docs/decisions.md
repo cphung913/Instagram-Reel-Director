@@ -125,10 +125,20 @@ never changes which take is in the reel. The measured checks for sideways, very 
 quiet clips still do. Captions wait for real clips too
 ([#7](https://github.com/cphung913/instagram-reel-director/pull/7)).
 
+Gemini looks at one picture a second unless asked for more, and that could miss most of a hook. The app
+asks for four, and for fewer once a take passes 75 seconds, because every picture counts against the
+free plan's limit per minute. Four is a guess until real clips have been tried.
+
 ### "Try again" is advice
 
 December 28, 2026. Only a real problem earns it, and the user can use the take anyway. Length and
 low resolution are tips.
+
+### The finish page compares the script with the takes, not with the time of the build
+
+January 1, 2027. A finished video doesn't change when its script does. The page names the parts whose
+words or shot differ from what their take was filmed for. That also catches a change made before the
+build, and it goes away when the change is undone. Comparing times would do neither.
 
 ## Technology
 
@@ -233,6 +243,23 @@ model on the owner's 16 GB Mac would share its memory with everything else and w
 
 No real answer has been judged yet. Reopen this when the app is about to be deployed.
 
+### Writing stays in the website, and its forms don't use React's action state
+
+January 1, 2027. Gemini takes up to minutes to write. Moving that to the worker would let it survive
+a restart of the website and keep its error for later, but it needs a new table and a new kind of
+job. So the request still does the work, and two things make the wait bearable:
+
+- `useAnswer` replaces React's `useActionState`. That one keeps a transition open until the answer is
+  there, and React finishes transitions that overlap together, so no other page could open.
+- Every page says when `busy_since` shows that work goes on, and refreshes until it is over.
+
+A script part that is being rewritten stays locked for someone who leaves and comes back. Otherwise the
+answer to the old form could drop what they type into the new one.
+
+Someone who left the page learns that the work has finished, but not why it failed, because only the
+form is told. On the same page, other forms still wait, because Next.js sends one action at a time.
+Reopen this if failures after leaving turn out to be common.
+
 ### Stacked blocks are flex columns, not grids
 
 December 31, 2026. Safari's engine lays out a grid inside a grid many times over. The script page
@@ -250,4 +277,6 @@ These were left open on purpose, or found in review and judged small:
   the allowed list.
 - Nothing in the app caps what one person spends on Gemini. The limits of the Google project do.
 - An upload given up halfway leaves its pieces in storage until the part, reel or account is deleted.
+- On Node 22, leaving a page while a video loads can log an uncaught `ERR_INVALID_STATE`. It comes from
+  Node's own `Readable.toWeb`, and Node 24, which CI and the production image use, doesn't do it.
 - "Very quiet" and "silence" are guesses, to be tuned on real clips.
