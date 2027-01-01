@@ -17,6 +17,7 @@ import {
   scriptChanged,
 } from "@/server/clips";
 import { isId } from "@/server/fields";
+import { isWorking } from "@/server/one-at-a-time";
 import { getReel } from "@/server/scripts";
 import { requireUser } from "@/server/session";
 import { choose, critique, retry } from "./actions";
@@ -36,7 +37,7 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
   const chosen = parts.filter((part) => part.chosenClipId).length;
 
   return (
-    <Shell title={reel.title}>
+    <Shell title={reel.title} working={isWorking(user)}>
       <ReelSteps reelId={reel.id} current="film" />
       <div className="stack">
         <p>

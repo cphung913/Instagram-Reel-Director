@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, startTransition, useActionState, useContext, useState } from "react";
+import { createContext, useContext, useState } from "react";
 import type { FormState } from "@/server/form";
+import { useAnswer } from "./use-answer";
 import { useReady } from "./use-ready";
 
 type Props = {
@@ -26,7 +27,7 @@ const Form = createContext<{
 export function ActionForm({ action, children, className, pending }: Props) {
   const ready = useReady();
   const [typed, setTyped] = useState(false);
-  const [state, dispatch, busy] = useActionState(
+  const [state, dispatch, busy] = useAnswer(
     async (previous: Result, form: FormData) => {
       try {
         const next = await action(previous, form);
@@ -53,7 +54,7 @@ export function ActionForm({ action, children, className, pending }: Props) {
         if (busy) return;
         const submitter = event.nativeEvent.submitter;
         const form = new FormData(event.currentTarget, submitter);
-        startTransition(() => dispatch(form));
+        dispatch(form);
       }}
       aria-busy={busy}
     >

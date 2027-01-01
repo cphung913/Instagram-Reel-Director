@@ -9,6 +9,7 @@ import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
 import { fileName, listExports } from "@/server/exports";
 import { isId } from "@/server/fields";
+import { isWorking } from "@/server/one-at-a-time";
 import { isStuck } from "@/server/queue";
 import { getReel, isMadeOf } from "@/server/scripts";
 import { requireUser } from "@/server/session";
@@ -33,7 +34,7 @@ export default async function FinishPage({ params }: PageProps<"/reels/[id]/fini
   const failed = !current && (stuck || latest?.status === "failed");
 
   return (
-    <Shell title={reel.title}>
+    <Shell title={reel.title} working={isWorking(user)}>
       <ReelSteps reelId={reel.id} current="finish" />
       {building && (
         <>

@@ -7,6 +7,7 @@ import { stepPath } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
 import { listIdeas } from "@/server/ideas";
+import { isWorking } from "@/server/one-at-a-time";
 import { getProfile, surveyDone } from "@/server/profiles";
 import { listReels } from "@/server/scripts";
 import { requireUser } from "@/server/session";
@@ -32,7 +33,7 @@ export default async function IdeasPage() {
   const colours = covers(undecided.map((idea) => idea.id));
 
   return (
-    <Shell title="Pick an idea">
+    <Shell title="Pick an idea" working={isWorking(user)}>
       <section aria-labelledby="new-ideas" className="stack">
         <h2 id="new-ideas">New ideas</h2>
         {undecided.length > 0 && (

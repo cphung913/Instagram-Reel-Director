@@ -43,6 +43,8 @@ to do. This page covers what they can't check. The rules that matter most are in
 
 - Use `ActionForm` with `SavedText` and `SavedInput`. They keep typed text after a failure, block
   double sends, and stay locked until the page can handle a tap.
+- Don't wait for a server action inside a React transition, which `useActionState` does. No other page
+  can open until it ends. `useAnswer` waits without one.
 - Say what happened and what to do next. Use plain words, no codes and no blame.
 - Use real labels, headings and buttons. The Playwright tests find things by them and check
   accessibility with axe.
