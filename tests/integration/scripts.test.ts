@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, expect, test, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { connect, type Db } from "@/db/client";
 import { scriptEdits } from "@/db/schema";
 import { addTypedIdea, creatorContext, decideIdea, listIdeas, suggestIdeas } from "@/server/ideas";
 import {
+  addPart,
   createReel,
   deletePart,
   deleteReel,
@@ -11,7 +13,9 @@ import {
   listReels,
   movePart,
   rewritePart,
+  rewrittenParts,
   savePart,
+  undoRewrite,
 } from "@/server/scripts";
 import type { Writer } from "@/server/writer";
 import { testDatabaseUrl } from "../support/database";
@@ -244,4 +248,117 @@ test("a suggested idea's script is written from what the reel is about", async (
     about: idea!.about,
     fit: idea!.fit,
   });
+});
+
+test("a part is added at the end, once, however often the request arrives", async () => {
+  const { userId, reelId, read } = await start(db);
+  const before = await read();
+  await movePart(db, userId, before[2]!.id, -1);
+  const added = { id: randomUUID(), besides: before[0]!.id };
+  await addPart(db, userId, added, text);
+  await addPart(db, userId, added, text);
+  const after = await read();
+  expect(after).toHaveLength(4);
+  expect(after[3]).toMatchObject({ id: added.id, reelId, ...text, version: 1, chosenClipId: null });
+  await expect(addPart(db, userId, added, { ...text, words: "Other" })).rejects.toThrow(
+    "already added",
+  );
+  expect(await listReels(db, userId)).toMatchObject([{ step: "film" }]);
+});
+
+test("an added part follows the rules for a part, and a reel can't grow forever", async () => {
+  const { userId, read } = await start(db);
+  const besides = (await read())[0]!.id;
+  const add = (changed = {}) =>
+    addPart(db, userId, { id: randomUUID(), besides }, { ...text, ...changed });
+  await expect(add({ words: "", shot: "" })).rejects.toThrow("Write");
+  await expect(add({ targetSeconds: 91 })).rejects.toThrow("1 to 90");
+  for (let i = 3; i < 12; i++) await add();
+  await expect(add()).rejects.toThrow("at most 12 parts");
+  expect(await read()).toHaveLength(12);
+});
+
+test("undoing a rewrite brings back the text from before it, one rewrite at a time", async () => {
+  const { userId, read } = await start(db);
+  const [partId, untouched] = (await read()).map((part) => part.id) as [string, string];
+  await savePart(db, userId, { partId, version: 1 }, text);
+  expect(await rewrittenParts(db, userId, await read())).toEqual(new Set());
+  await rewritePart(db, userId, { partId, version: 2 }, "warmer", fakeWriter);
+  await rewritePart(db, userId, { partId, version: 3 }, "shorter", fakeWriter);
+  expect(await rewrittenParts(db, userId, await read())).toEqual(new Set([partId]));
+
+  const undo = async (id: string, version: number) => {
+    const shown = (await read()).find((part) => part.id === id)!;
+    return undoRewrite(db, userId, { partId: id, version }, shown);
+  };
+  await undo(partId, 4);
+  expect((await read())[0]).toMatchObject({ words: "Rewritten: warmer", version: 5 });
+  // A second tap from the same page doesn't go back further than the first did.
+  await expect(undo(partId, 4)).rejects.toThrow("somewhere else");
+  await undo(partId, 5);
+  expect((await read())[0]).toMatchObject(text);
+  expect(await rewrittenParts(db, userId, await read())).toEqual(new Set());
+  await expect(undo(partId, 6)).rejects.toThrow("no rewrite");
+  await expect(undo(untouched, 1)).rejects.toThrow("no rewrite");
+});
+
+test("a rewrite that was edited since can't be undone, so the edit isn't lost", async () => {
+  const { userId, read } = await start(db);
+  const partId = (await read())[0]!.id;
+  await rewritePart(db, userId, { partId, version: 1 }, "warmer", fakeWriter);
+  await savePart(db, userId, { partId, version: 2 }, text);
+  expect(await rewrittenParts(db, userId, await read())).toEqual(new Set());
+  await expect(undoRewrite(db, userId, { partId, version: 3 }, text)).rejects.toThrow("no rewrite");
+  expect((await read())[0]).toMatchObject(text);
+});
+
+test("nobody can add to someone else's reel, or undo with someone else's rewrite", async () => {
+  const [owner, stranger] = [await start(db), await start(db)];
+  const [part] = await owner.read();
+  const added = { id: randomUUID(), besides: part!.id };
+  await expect(addPart(db, stranger.userId, added, text)).rejects.toThrow("no longer exists");
+  await rewritePart(db, owner.userId, { partId: part!.id, version: 1 }, "warmer", fakeWriter);
+  const shown = (await owner.read())[0]!;
+  const undo = (userId: string, partId: string, version: number) =>
+    undoRewrite(db, userId, { partId, version }, shown);
+  await expect(undo(stranger.userId, part!.id, 2)).rejects.toThrow("no longer exists");
+
+  const same = (await stranger.read())[0]!.id;
+  const { words, shot, framing, targetSeconds } = (await owner.read())[0]!;
+  await savePart(
+    db,
+    stranger.userId,
+    { partId: same, version: 1 },
+    { words, shot, framing, targetSeconds },
+  );
+  expect(await rewrittenParts(db, stranger.userId, await stranger.read())).toEqual(new Set());
+  await expect(undo(stranger.userId, same, 2)).rejects.toThrow("no rewrite");
+  expect(await owner.read()).toHaveLength(3);
+});
+
+test("undoing goes back to the newest text that was rewritten into this one", async () => {
+  const { userId, read } = await start(db);
+  const partId = (await read())[0]!.id;
+  for (const [version, words] of [
+    [1, "First"],
+    [3, "Second"],
+  ] as const) {
+    await savePart(db, userId, { partId, version }, { ...text, words });
+    await rewritePart(db, userId, { partId, version: version + 1 }, "warmer", fakeWriter);
+  }
+  const shown = (await read())[0]!;
+  await undoRewrite(db, userId, { partId, version: 5 }, shown);
+  expect((await read())[0]).toMatchObject({ words: "Second" });
+});
+
+test("undoing a rewrite is refused while there is typing it would throw away", async () => {
+  const { userId, read } = await start(db);
+  const partId = (await read())[0]!.id;
+  await rewritePart(db, userId, { partId, version: 1 }, "warmer", fakeWriter);
+  const rewritten = (await read())[0]!;
+  const typed = { ...rewritten, shot: "Garden" };
+  await expect(undoRewrite(db, userId, { partId, version: 2 }, typed)).rejects.toThrow(
+    "Save what you typed",
+  );
+  expect((await read())[0]).toEqual(rewritten);
 });
