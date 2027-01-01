@@ -52,6 +52,7 @@ test("tests that nothing imports from still run when what they read changes", ()
     "eslint.config.mjs",
     ".github/workflows/codeql.yml",
     "drizzle/0001_x.sql",
+    "src/worker.ts",
     "src/app/globals.css",
     ".env.example",
   ])
