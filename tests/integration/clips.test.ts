@@ -23,7 +23,15 @@ import {
 } from "@/server/clips";
 import { addTypedIdea } from "@/server/ideas";
 import { deleteAccount } from "@/server/profiles";
-import { createReel, deletePart, deleteReel, getReel, listReels, savePart } from "@/server/scripts";
+import {
+  createReel,
+  deletePart,
+  deleteReel,
+  getReel,
+  listReels,
+  movePart,
+  savePart,
+} from "@/server/scripts";
 import type { Critic, TakeToWatch } from "@/server/critic/types";
 import { UserError } from "@/server/errors";
 import type { Storage } from "@/server/storage/types";
@@ -511,4 +519,20 @@ test("a second worker that prepares the same take leaves its critique alone", as
   await process(id, slow, { watch });
   expect(watch).toHaveBeenCalledTimes(1);
   expect((await clip(id)).critiqueStatus).toBe("ready");
+});
+
+test("the hook is judged on the part that comes first now", async () => {
+  const { userId, storage, parts, part, add, process } = await start();
+  const opens = async (partId: string) => {
+    const watch = vi.fn(fakeCritic.watch);
+    await process(await add(good, partId), storage, { watch });
+    return watch.mock.calls[0]![0].opensReel;
+  };
+  const [, second, third] = await parts();
+  expect(await opens(second!.id)).toBe(false);
+  await deletePart(db, storage, userId, part.id, 0);
+  expect(await opens(second!.id)).toBe(true);
+  expect(await opens(third!.id)).toBe(false);
+  await movePart(db, userId, third!.id, -1);
+  expect(await opens(third!.id)).toBe(true);
 });

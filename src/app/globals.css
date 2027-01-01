@@ -109,6 +109,14 @@ fieldset {
   color: var(--ink);
 }
 
+.stay {
+  position: fixed;
+  z-index: 3;
+  inset: auto 1rem calc(var(--tabs) + 1rem);
+  max-width: 30rem;
+  margin-inline: auto;
+}
+
 /* Buttons */
 
 .button {
@@ -828,6 +836,10 @@ summary {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+}
+
+.critique h4 {
+  margin: 0;
 }
 
 .critique ul {

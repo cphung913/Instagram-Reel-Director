@@ -10,6 +10,14 @@ import { inspect, makeClip } from "../support/media";
 const voice = (from: number, to: number, volume = "0dB") =>
   `sine=frequency=300,volume=${volume},volume='between(t,${from},${to})':eval=frame`;
 
+/** A knock on the phone, which fades within a few hundredths of a second. */
+const tap = (at: number) => `0.7*sin(2*PI*900*t)*exp(-max(t-${at},0)/0.02)*gte(t,${at})`;
+const tone = (from: number, to: number, volume = 0.12) =>
+  `${volume}*sin(2*PI*300*t)*between(t,${from},${to})`;
+/** Steady room noise at about this level. */
+const room = (level: number) => `${10 ** (level / 20) * Math.sqrt(3)}*(random(0)*2-1)`;
+const sounds = (...parts: string[]) => `aevalsrc='${parts.join("+")}':s=48000`;
+
 async function take(options: Parameters<typeof makeClip>[0], speaks = true) {
   const original = await makeClip(options);
   const file = path.join(path.dirname(original), "converted.mp4");
@@ -55,15 +63,62 @@ test("a quiet and a loud take come out about as loud as each other", async () =>
   expect(a).toBeLessThan(-12);
 });
 
+async function range(sound: string, length = 3) {
+  const { file, seconds } = await take({ seconds: length, sound });
+  return speech(file, seconds, (await loudness(file))!);
+}
+
 test("pauses, and takes without a clear start or end, stay whole", async () => {
-  const range = async (sound: string) => {
-    const { file, seconds } = await take({ seconds: 3, sound });
-    return speech(file, seconds, (await loudness(file))!);
-  };
   const paused = "sine=frequency=300,volume='lt(t,1)+gt(t,2)':eval=frame";
   expect(await range(paused)).toEqual({ start: 0, end: 3 });
   expect(await range("sine=frequency=300")).toEqual({ start: 0, end: 3 });
   const late = await range(voice(1, 3));
   expect(late.start).toBeCloseTo(0.85, 1);
   expect(late.end).toBe(3);
+});
+
+test.each([
+  ["a tap as recording starts and another as it stops", [tap(0.13), tap(4.6)]],
+  ["a noisy room", [room(-42)]],
+  ["taps in a noisy room", [tap(0.13), tap(4.6), room(-42)]],
+])("the wait before and after the words is cut despite %s", async (_, noises) => {
+  const { start, end } = await range(sounds(tone(1.5, 3.5), ...noises), 5);
+  expect(start).toBeCloseTo(1.35, 1);
+  expect(end).toBeCloseTo(3.65, 1);
+});
+
+test("a very short first or last word is kept, even with a pause beside it", async () => {
+  const { start, end } = await range(
+    sounds(tone(1, 1.13), tone(2, 3), tone(3.8, 3.93), room(-50)),
+    5,
+  );
+  expect(start).toBeCloseTo(0.85, 1);
+  expect(end).toBeCloseTo(4.08, 1);
+});
+
+test("nothing is cut when the room is about as loud as the voice", async () => {
+  expect(await range(sounds(tone(1, 2), room(-22)))).toEqual({ start: 0, end: 3 });
+});
+
+test("a quieter last phrase is kept in a loud room", async () => {
+  const { end } = await range(sounds(tone(1, 2), tone(2.5, 3.5, 0.07), room(-28)), 4.5);
+  expect(end).toBeGreaterThan(3.5);
+});
+
+test("a short sound right after the last word is kept as part of it", async () => {
+  const { end } = await range(sounds(tone(1, 2), tone(2.2, 2.25)), 4);
+  expect(end).toBeGreaterThan(2.25);
+  expect(end).toBeLessThan(2.6);
+});
+
+test("background sound of a shot without words isn't raised, only lowered when loud", async () => {
+  const after = async (level: number) => {
+    const shot = await take({ seconds: 2, sound: sounds(room(level)) }, false);
+    return { before: (await loudness(shot.file))!, after: (await loudness(await built([shot])))! };
+  };
+  const quiet = await after(-38);
+  expect(Math.abs(quiet.after - quiet.before)).toBeLessThan(1);
+  const loud = await after(-6);
+  expect(loud.before).toBeGreaterThan(-10);
+  expect(loud.after).toBeLessThan(-12);
 });
