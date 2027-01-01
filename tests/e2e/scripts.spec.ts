@@ -274,3 +274,25 @@ test("a part whose answer got lost is not added twice", { tag: "@scripts" }, asy
   await adding.getByRole("button", { name: "Add part" }).click();
   await expect(parts).toHaveCount(5);
 });
+
+test(
+  "a gap left in the script is pointed out before filming, until it is filled in",
+  { tag: ["@film", "@scripts"] },
+  async ({ page }) => {
+    await startReel(page);
+    await expect(page.getByText("Fill in")).toBeHidden();
+    await editScript(page);
+    const part = page.getByRole("main").locator("ol > li").nth(1);
+    await part.getByLabel("Say").fill("I saved [number] hours.");
+    await page.getByRole("link", { name: "Go to filming" }).click();
+    await expect(part.getByText("Fill in [number] before you film this part.")).toBeVisible();
+    await expectAccessible(page);
+
+    await part.getByRole("link", { name: "Fill it in" }).click();
+    await expect(page).toHaveURL(/#part-/);
+    await expect(part.getByText("Fill in [number] before you film this part.")).toBeVisible();
+    await part.getByLabel("Say").fill("I saved six hours.");
+    await part.getByRole("button", { name: "Save part 2" }).click();
+    await expect(part.getByText("Fill in")).toBeHidden();
+  },
+);

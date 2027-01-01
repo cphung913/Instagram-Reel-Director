@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm, SavedInput, SavedText, SavedVersion } from "@/components/action-form";
+import { Gaps } from "@/components/gaps";
 import { ReelSteps } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
@@ -157,6 +158,7 @@ function PartEditor({ part, index, last, rewritten, takes }: PartProps) {
           </div>
         </ActionForm>
       </div>
+      <Gaps part={part} />
 
       <ActionForm
         action={save}
