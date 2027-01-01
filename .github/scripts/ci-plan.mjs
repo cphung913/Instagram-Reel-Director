@@ -68,8 +68,10 @@ const rules = [
     { ...code, tests: "changed", tags: "all" },
   ],
   // What only the real image shows: settings, starting the worker, migrating, the health check.
+  // tests/integration/worker.test.ts starts the worker as a program, so no import leads to it.
+  [/^src\/worker\.ts$/, { ...code, tests: "all", tags: "all", image: true }],
   [
-    /^src\/(env|worker|db\/migrate)\.ts$|^src\/app\/api\/health\//,
+    /^src\/(env|db\/migrate)\.ts$|^src\/app\/api\/health\//,
     { ...code, tests: "changed", tags: "all", image: true },
   ],
 ];
