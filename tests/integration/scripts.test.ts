@@ -13,6 +13,7 @@ import {
   rewritePart,
   savePart,
 } from "@/server/scripts";
+import type { Writer } from "@/server/writer";
 import { testDatabaseUrl } from "../support/database";
 import { fakeWriter } from "../support/fake-writer";
 import { temporaryStorage } from "../support/media";
@@ -57,6 +58,33 @@ test("filming a new idea accepts it with its reason, but only once the script is
   expect(await listIdeas(db, id, "accepted")).toMatchObject([
     { id: idea!.id, decisionReason: "Fits me", decidedAt: expect.any(Date) },
   ]);
+});
+
+test("a second script or rewrite is turned away while Gemini is writing", async () => {
+  const { userId, reelId, read } = await start(db);
+  const [part] = await read();
+  const idea = await addTypedIdea(db, userId, "Another hook");
+  const askAgain = async () => {
+    await expect(createReel(db, userId, idea, fakeWriter)).rejects.toThrow("Still working");
+    await expect(
+      rewritePart(db, userId, { partId: part!.id, version: 1 }, "again", fakeWriter),
+    ).rejects.toThrow("Still working");
+  };
+  const busyWriter: Writer = {
+    ...fakeWriter,
+    writeScript: async (...asked) => {
+      await askAgain();
+      return fakeWriter.writeScript(...asked);
+    },
+    rewritePart: async (...asked) => {
+      await askAgain();
+      return fakeWriter.rewritePart(...asked);
+    },
+  };
+  await rewritePart(db, userId, { partId: part!.id, version: 1 }, "first", busyWriter);
+  expect((await read())[0]!.words).toBe("Rewritten: first");
+  const second = await createReel(db, userId, idea, busyWriter);
+  expect((await listReels(db, userId)).map((reel) => reel.id)).toEqual([second, reelId]);
 });
 
 test("a script with odd lengths is brought within limits, and an empty one refused", async () => {
@@ -191,11 +219,17 @@ test("a rewrite is kept within what a person could type, and a blank one is refu
   expect([saved!.words.length, saved!.shot.length]).toEqual([2000, 1000]);
 });
 
-test("Gemini is told about the idea, not the account behind it", async () => {
+test("Gemini is told what a typed idea is about, not the account behind it", async () => {
   const { id } = await createUser(db);
-  const writeScript = vi.fn(fakeWriter.writeScript);
-  await createReel(db, id, await addTypedIdea(db, id, "Hook"), { ...fakeWriter, writeScript });
-  expect(writeScript.mock.calls[0]![1]).toEqual({ hook: "Hook", about: "", fit: "" });
+  const writeScript = vi.fn(async () => ({ title: "", parts: [text] }));
+  const idea = await addTypedIdea(db, id, "My first tournament");
+  const reelId = await createReel(db, id, idea, { ...fakeWriter, writeScript });
+  expect(writeScript).toHaveBeenCalledWith(expect.anything(), {
+    hook: "",
+    about: "My first tournament",
+    fit: "",
+  });
+  expect((await getReel(db, id, reelId))!.reel.title).toBe("My first tournament");
 });
 
 test("a suggested idea's script is written from what the reel is about", async () => {
@@ -205,5 +239,9 @@ test("a suggested idea's script is written from what the reel is about", async (
   const writeScript = vi.fn(fakeWriter.writeScript);
   await createReel(db, id, idea!.id, { ...fakeWriter, writeScript });
   expect(idea!.about).toContain("Sample story");
-  expect(writeScript.mock.calls[0]![1]).toMatchObject({ about: idea!.about });
+  expect(writeScript.mock.calls[0]![1]).toEqual({
+    hook: idea!.hook,
+    about: idea!.about,
+    fit: idea!.fit,
+  });
 });

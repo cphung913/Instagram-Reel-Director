@@ -4,7 +4,7 @@ import { ideas, profiles, scriptEdits, type Idea } from "@/db/schema";
 import { UserError } from "./errors";
 import { oneAtATime } from "./one-at-a-time";
 import { aboutReel, getPastReels, getProfile, surveyAnswers } from "./profiles";
-import type { CreatorContext, Writer } from "./writer";
+import type { CreatorContext, IdeaStory, Writer } from "./writer";
 
 const BATCH = 5;
 /** Asking for more costs money, so undecided ideas can't pile up without end. */
@@ -17,6 +17,10 @@ export const listIdeas = (db: Db, userId: string, status: Idea["status"]) =>
     where: and(eq(ideas.userId, userId), eq(ideas.status, status)),
     orderBy: desc(ideas.createdAt),
   });
+
+/** An idea as Gemini is told about it. What the user typed is saved as the hook, but isn't one. */
+export const ideaStory = ({ source, hook, about }: Idea): IdeaStory =>
+  source === "typed" ? { hook: "", about: hook } : { hook, about };
 
 export async function creatorContext(db: Db, userId: string): Promise<CreatorContext> {
   const [profile, reels, decided, undecided, edits] = await Promise.all([
@@ -39,11 +43,11 @@ export async function creatorContext(db: Db, userId: string): Promise<CreatorCon
     tasteSummary: profile.tasteSummary,
     pastReels: reels.map(aboutReel),
     decidedIdeas: decided.map((idea) => ({
-      hook: idea.hook,
+      ...ideaStory(idea),
       accepted: idea.status === "accepted",
       reason: idea.decisionReason,
     })),
-    undecidedHooks: undecided.map((idea) => idea.hook),
+    undecidedIdeas: undecided.map(ideaStory),
     scriptEdits: edits.map(({ source, request, before, after }) => ({
       byCreator: source === "user",
       request,
@@ -58,7 +62,7 @@ export const suggestIdeas = (db: Db, userId: string, writer: Writer) =>
 
 async function suggest(db: Db, userId: string, writer: Writer) {
   const context = await creatorContext(db, userId);
-  if (context.undecidedHooks.length >= MAX_UNDECIDED)
+  if (context.undecidedIdeas.length >= MAX_UNDECIDED)
     throw new UserError(
       "Film, save or reject some of these first, so the next ideas can learn from it.",
     );

@@ -15,3 +15,8 @@ updates:
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
+    ignore:
+      # Move Node in the Dockerfile, .nvmrc, @types/node and the README together, by hand. An update
+      # of the image alone would run the live app on a version that CI doesn't test.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
