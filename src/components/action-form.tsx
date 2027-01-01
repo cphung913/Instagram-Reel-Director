@@ -3,7 +3,15 @@
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { FormState } from "@/server/form";
-import { forgetUnsaved, keepUnsaved, readUnsaved, savers, type Unsaved } from "./unsaved";
+import {
+  forgetUnsaved,
+  keepUnsaved,
+  markSending,
+  readUnsaved,
+  savers,
+  useSending,
+  type Unsaved,
+} from "./unsaved";
 import { useAnswer } from "./use-answer";
 import { useReady } from "./use-ready";
 
@@ -56,8 +64,12 @@ export function ActionForm({ action, children, className, pending, keep }: Props
   const leaving = useRef(false);
   const pressed = useRef<HTMLElement | null>(null);
 
+  // True as well for someone who left during a save and came back to a new copy of this form. It
+  // stays locked, because the answer decides whether what the tab holds still counts as unsaved.
+  const sending = useSending(keep);
+
   // Not before the page's scripts run, because the server can't know what the tab holds.
-  if (ready && !looked) {
+  if (ready && !sending && !looked) {
     setLooked(true);
     const unsaved = keep ? readUnsaved(keep) : null;
     if (unsaved) {
@@ -66,9 +78,10 @@ export function ActionForm({ action, children, className, pending, keep }: Props
     }
   }
 
-  const [answered, dispatch, busy] = useAnswer(
+  const [answered, dispatch, waiting] = useAnswer(
     async (previous: Result, { form, onAnswer }: Sent) => {
       let saved = false;
+      if (keep) markSending(keep, true);
       try {
         const next = await action(previous, form);
         saved = !next.error;
@@ -80,7 +93,7 @@ export function ActionForm({ action, children, className, pending, keep }: Props
           setRestored(null);
           setOutdated(false);
         }
-        if (next.goTo && !leaving.current) router.push(next.goTo);
+        if (next.goTo && !leaving.current && formRef.current) router.push(next.goTo);
         return {
           ...next,
           saves: previous.saves + (next.error ? 0 : 1),
@@ -91,11 +104,13 @@ export function ActionForm({ action, children, className, pending, keep }: Props
         if (!(error instanceof TypeError)) throw error;
         return { ...previous, done: undefined, error: "The connection dropped. Please try again." };
       } finally {
+        if (keep) markSending(keep, false);
         onAnswer?.(saved);
       }
     },
     { saves: 0, answers: 0 },
   );
+  const busy = waiting || sending;
   const [dropped, setDropped] = useState<{ times: number; after?: Result }>({ times: 0 });
   // Dropping the typing makes the fields follow the saved text again, as saving does.
   const state: Result = {

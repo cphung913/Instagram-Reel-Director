@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 /**
  * What was typed and isn't saved yet, kept in the browser tab. It survives a reload, the back button
  * and a failed save, and is gone once the tab is closed.
@@ -29,3 +31,25 @@ export function keepUnsaved(key: string, name: string, text: string | null, vers
 
 /** Forms on the page that keep what is typed, each with a way to save it. */
 export const savers = new Map<string, () => Promise<boolean>>();
+
+/** Forms whose typing is on its way to the server, also when their page was left meanwhile. */
+const sending = new Set<string>();
+const followers = new Set<() => void>();
+
+export function markSending(key: string, on: boolean) {
+  if (on) sending.add(key);
+  else sending.delete(key);
+  for (const follower of followers) follower();
+}
+
+const follow = (follower: () => void) => {
+  followers.add(follower);
+  return () => void followers.delete(follower);
+};
+
+export const useSending = (key: string | undefined) =>
+  useSyncExternalStore(
+    follow,
+    () => key !== undefined && sending.has(key),
+    () => false,
+  );

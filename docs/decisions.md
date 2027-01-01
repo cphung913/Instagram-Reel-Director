@@ -236,6 +236,9 @@ job. So the request still does the work, and two things make the wait bearable:
   there, and React finishes transitions that overlap together, so no other page could open.
 - Every page says when `busy_since` shows that work goes on, and refreshes until it is over.
 
+A script part that is being rewritten stays locked for someone who leaves and comes back. Otherwise the
+answer to the old form could drop what they type into the new one.
+
 Someone who left the page learns that the work has finished, but not why it failed, because only the
 form is told. On the same page, other forms still wait, because Next.js sends one action at a time.
 Reopen this if failures after leaving turn out to be common.
