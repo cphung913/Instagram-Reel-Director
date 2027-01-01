@@ -1,3 +1,5 @@
+import { UserError } from "@/server/errors";
+import { canConvertHdr } from "./hdr";
 import type { Measured } from "./measure";
 import { run, upload } from "./run";
 
@@ -20,6 +22,10 @@ export const COLOUR = "setparams=colorspace=bt709:color_primaries=bt709:color_tr
 
 /** Makes an upright 1080 by 1920 copy at 30 frames a second in standard colour. */
 export async function convert(input: string, output: string, clip: Measured) {
+  if (clip.hdr && !(await canConvertHdr()))
+    throw new UserError(
+      "This take is in HDR, which the worker's ffmpeg can't convert. Install ffmpeg-full as the README says and restart the worker, then check the take again. Or turn off HDR video in your phone's camera settings and film it again.",
+    );
   // ffmpeg applies the phone's rotation itself before these filters.
   const fill = `scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=increase`;
   const colour = clip.hdr

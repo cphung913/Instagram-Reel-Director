@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, expect, test, vi } from "vitest";
 import { connect } from "@/db/client";
 import { profiles } from "@/db/schema";
-import { InstagramError } from "@/server/instagram/live";
+import { InstagramError } from "@/server/instagram/errors";
 import {
   deleteAccount,
   getPastReels,
@@ -47,7 +47,7 @@ test("reels are not read a second time while the first is going on", async () =>
   const user = await createUser(db);
   const recentReels = vi.fn(async () => {
     await expect(importPastReels(db, user, services)).rejects.toThrow("Still working");
-    return { reels: PAST_REELS, refused: [] };
+    return { reels: PAST_REELS, listedAll: true, refused: [], problem: null };
   });
   await importPastReels(db, user, { ...services, instagram: { recentReels } });
   expect(recentReels).toHaveBeenCalledOnce();
@@ -56,7 +56,12 @@ test("reels are not read a second time while the first is going on", async () =>
 
 test("reels are read from the user's own account with their own token", async () => {
   const user = await createUser(db);
-  const recentReels = vi.fn(async () => ({ reels: [], refused: [] }));
+  const recentReels = vi.fn(async () => ({
+    reels: [],
+    listedAll: true,
+    refused: [],
+    problem: null,
+  }));
   await importPastReels(db, user, { ...services, instagram: { recentReels } });
   const account = { id: user.instagramId, accessToken: "token" };
   expect(recentReels).toHaveBeenCalledWith(account, expect.any(Number));
@@ -115,12 +120,60 @@ test("a profile confirmed while the draft is being written wins", async () => {
 test("no reels, and an Instagram refusal, both leave room to fill it in by hand", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const user = await createUser(db);
-  const none = { recentReels: async () => ({ reels: [], refused: [] }) };
+  const none = {
+    recentReels: async () => ({ reels: [], listedAll: true, refused: [], problem: null }),
+  };
   expect((await importPastReels(db, user, { ...services, instagram: none })).count).toBe(0);
   const refusing = { recentReels: () => Promise.reject(new InstagramError("Instagram said 400")) };
   await expect(importPastReels(db, user, { ...services, instagram: refusing })).rejects.toThrow(
-    /Instagram said 400.*answer the questions yourself/,
+    /log.*answer the questions yourself/,
   );
+});
+
+test.each([
+  ["limit", /Wait an hour/],
+  ["busy", /Try again in a minute/],
+  ["access", /Sign out and in again/],
+  ["permission", /allow everything/],
+] as const)("when reels fail for the reason %s, the advice fits it", async (reason, advice) => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const user = await createUser(db);
+  const problem = new InstagramError("Instagram said 400", reason);
+  const read = (recentReels: typeof fakeInstagram.recentReels) =>
+    importPastReels(db, user, { ...services, instagram: { recentReels } });
+  await expect(read(() => Promise.reject(problem))).rejects.toThrow(advice);
+  // The list can come through and everything about the reels be refused.
+  const reels = PAST_REELS.map((reel) => ({ ...reel, caption: undefined, results: {} }));
+  await expect(
+    read(async () => ({ reels, listedAll: true, refused: ["captions"], problem })),
+  ).rejects.toThrow(advice);
+  expect(log).toHaveBeenLastCalledWith(
+    "Instagram refused some details of past reels",
+    expect.stringContaining("Instagram said 400"),
+  );
+});
+
+test("reels deleted on Instagram are forgotten, older ones out of reach are kept", async () => {
+  const [user, other] = [await createUser(db), await createUser(db)];
+  await importPastReels(db, user, services);
+  await importPastReels(db, other, services);
+  const read = (reels: typeof PAST_REELS, listedAll: boolean) =>
+    importPastReels(db, user, {
+      ...services,
+      instagram: { recentReels: async () => ({ reels, listedAll, refused: [], problem: null }) },
+    });
+  const kept = async (userId: string) =>
+    (await getPastReels(db, userId)).map((reel) => reel.instagramMediaId);
+
+  await read([PAST_REELS[1]!], false);
+  expect(await kept(user.id)).toEqual(["fake-2", "fake-3"]);
+  await read([], false);
+  expect(await kept(user.id)).toEqual(["fake-2", "fake-3"]);
+  await read([PAST_REELS[1]!], true);
+  expect(await kept(user.id)).toEqual(["fake-2"]);
+  await read([], true);
+  expect(await kept(user.id)).toEqual([]);
+  expect(await kept(other.id)).toHaveLength(3);
 });
 
 const taste = async (userId: string) => {
@@ -159,7 +212,9 @@ test("details Instagram refuses the second time are kept from the first", async 
   const refused = {
     recentReels: async () => ({
       reels: PAST_REELS.map((reel) => ({ ...reel, caption: undefined, results: { saved: 1 } })),
+      listedAll: true,
       refused: ["captions", "views"],
+      problem: null,
     }),
   };
   expect(await importPastReels(db, user, { ...services, instagram: refused })).toEqual({
@@ -177,7 +232,9 @@ test("no profile is made up from reels that Instagram shared nothing about", asy
   const empty = {
     recentReels: async () => ({
       reels: PAST_REELS.map((reel) => ({ ...reel, caption: undefined, results: {} })),
+      listedAll: true,
       refused: ["captions", "views"],
+      problem: null,
     }),
   };
   await expect(

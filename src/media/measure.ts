@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { UserError } from "@/server/errors";
 import { logError } from "@/server/log";
-import { run, upload } from "./run";
+import { isStopping, run, upload } from "./run";
 
 const probe = z.object({
   streams: z.array(
@@ -40,6 +40,7 @@ export async function measure(file: string): Promise<Measured> {
     ]);
     info = probe.parse(JSON.parse(stdout));
   } catch (error) {
+    if (isStopping()) throw error;
     logError("Unreadable clip", error);
     throw new UserError(
       "This file couldn't be read as a video. Try filming or exporting it again.",

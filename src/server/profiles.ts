@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, notInArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { pastReels, profiles, users, type PastReelRow, type Profile, type User } from "@/db/schema";
 import { MAX_ANSWER, QUESTIONS } from "@/survey";
@@ -7,13 +7,27 @@ import { UserError } from "./errors";
 import { text } from "./fields";
 import { logError } from "./log";
 import type { Instagram } from "./instagram";
-import { InstagramError } from "./instagram/live";
+import { InstagramError, type Reason } from "./instagram/errors";
 import { oneAtATime } from "./one-at-a-time";
 import { folders } from "./storage/keys";
 import type { Storage } from "./storage/types";
 import type { ProfileText, Writer } from "./writer";
 
 const REELS_READ = 20;
+
+/** What to do when reading reels fails. */
+function adviceFor(error: unknown): string {
+  if (!(error instanceof InstagramError))
+    return "Something went wrong in this app, and the website's log says what. Signing out and in again may fix it.";
+  const advice: Partial<Record<Reason, string>> = {
+    limit: "Instagram is limiting how often this app can ask. Wait an hour and try again.",
+    busy: "Instagram didn't answer. Try again in a minute.",
+    access: "This app's access has ended. Sign out and in again to renew it.",
+    permission:
+      "Instagram says this app isn't allowed to see them. Sign out and in again, and allow everything Meta asks for.",
+  };
+  return advice[error.reason] ?? "What Instagram said is in the website's log. Try again later.";
+}
 
 /** Every account has a profile. It is made on first use. */
 export async function getProfile(db: Db, userId: string): Promise<Profile> {
@@ -80,22 +94,42 @@ async function readAndDraft(
   user: User,
   services: ImportServices,
 ): Promise<{ count: number; refused: string[] }> {
-  let found, refused;
+  let found, listedAll, refused, problem;
   try {
     const accessToken = decrypt(user.accessTokenEncrypted, services.encryptionKey);
     const account = { id: user.instagramId, accessToken };
-    ({ reels: found, refused } = await services.instagram.recentReels(account, REELS_READ));
+    ({
+      reels: found,
+      listedAll,
+      refused,
+      problem,
+    } = await services.instagram.recentReels(account, REELS_READ));
   } catch (error) {
     logError("Reading past reels failed", error);
-    const reason = error instanceof InstagramError ? ` ${error.message}.` : "";
     throw new UserError(
-      `Instagram didn't share your reels.${reason} Sign out and in again to renew access, or answer the questions yourself.`,
+      `Your reels couldn't be read. ${adviceFor(error)} You can also answer the questions yourself.`,
     );
   }
+  if (problem) logError("Instagram refused some details of past reels", problem);
+
+  // What Instagram no longer lists was deleted there. Older reels than the last one listed are
+  // only out of reach, so they stay.
+  const oldest = found.at(-1)?.postedAt;
+  if (listedAll || oldest)
+    await db.delete(pastReels).where(
+      and(
+        eq(pastReels.userId, user.id),
+        notInArray(
+          pastReels.instagramMediaId,
+          found.map(({ id }) => id),
+        ),
+        listedAll ? undefined : gte(pastReels.postedAt, oldest!),
+      ),
+    );
   if (!found.length) return { count: 0, refused };
   if (refused.length && found.every((reel) => !reel.caption && !Object.keys(reel.results).length))
     throw new UserError(
-      `Instagram listed ${found.length} reels but shared nothing about them. Sign out and in again to renew access, or answer the questions yourself.`,
+      `Instagram listed ${found.length} reels but shared nothing about them. ${problem ? adviceFor(problem) : "It gave no reason. Try again later."} You can also answer the questions yourself.`,
     );
 
   await db

@@ -46,3 +46,15 @@ password to trust it.
 
 Sign in once. The app turns you away and shows your Instagram account ID. Put that in
 `ALLOWED_INSTAGRAM_IDS`, restart, and sign in again.
+
+## When it doesn't work
+
+The page says what to fix when Meta's answer makes that clear. What Meta said, with its error code, is
+in the website's log after "Instagram sign-in failed" or "Meta stopped a sign-in". Tokens, the app
+secret and sign-in codes are taken out of it.
+
+Some mistakes never reach the app, because Meta shows them on its own page and doesn't send you back.
+There, check `META_APP_ID`, `META_LOGIN_CONFIG_ID` and the redirect URL first.
+
+Meta doesn't document the error codes for a failed sign-in. The app recognizes a wrong secret or
+redirect URL by what other developers report Meta says, and that is untested with a real Meta app.
