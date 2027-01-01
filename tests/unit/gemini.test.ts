@@ -113,6 +113,22 @@ test("an overloaded Gemini is asked once more, then reported", async () => {
   expect(send).toHaveBeenCalledTimes(2);
 });
 
+test("a slow answer is waited for instead of asked for twice", async () => {
+  vi.useFakeTimers();
+  const send = vi.fn(
+    (_address: string, { signal }: RequestInit) =>
+      new Promise<Response>((resolve, reject) => {
+        setTimeout(() => resolve(Response.json(answered({ topics: "chess" }))), 200_000);
+        signal!.addEventListener("abort", () => reject(signal!.reason as Error));
+      }),
+  );
+  vi.stubGlobal("fetch", send);
+  const answer = ask().catch((error: unknown) => error);
+  await vi.runAllTimersAsync();
+  expect(await answer).toEqual({ topics: "chess" });
+  expect(send).toHaveBeenCalledOnce();
+});
+
 // Passes before: only how it gets its client changed.
 test("no connection and no answer in time are reported", async () => {
   vi.stubGlobal("fetch", () => Promise.reject(new TypeError("fetch failed")));

@@ -42,6 +42,17 @@ test("reading reels stores them once and drafts a profile", async () => {
   });
 });
 
+test("reels are not read a second time while the first is going on", async () => {
+  const user = await createUser(db);
+  const recentReels = vi.fn(async () => {
+    await expect(importPastReels(db, user, services)).rejects.toThrow("Still working");
+    return { reels: PAST_REELS, refused: [] };
+  });
+  await importPastReels(db, user, { ...services, instagram: { recentReels } });
+  expect(recentReels).toHaveBeenCalledOnce();
+  expect(await importPastReels(db, user, services)).toMatchObject({ count: 3 });
+});
+
 test("reels are read from the user's own account with their own token", async () => {
   const user = await createUser(db);
   const recentReels = vi.fn(async () => ({
