@@ -82,3 +82,19 @@ test("cancelling on Instagram says so", { tag: "@sign-in" }, async ({ page }) =>
   await page.goto("/api/auth/instagram/callback?error=access_denied");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("cancelled");
 });
+
+test("a sign-in that Meta refuses says what to fix", { tag: "@sign-in" }, async ({ page }) => {
+  const alert = page.getByRole("main").getByRole("alert");
+  for (const [code, says] of [
+    ["wrong-secret", "META_APP_SECRET"],
+    ["wrong-address", "/api/auth/instagram/callback as the redirect URL"],
+    ["too-often", "wait an hour"],
+    ["strange", "we don't know why"],
+  ] as const) {
+    const start = await page.request.get("/api/auth/instagram", { maxRedirects: 0 });
+    await page.goto(answerFromMeta(start.headers().location!, code));
+    await expect(alert).toContainText(says);
+  }
+  await page.goto("/api/auth/instagram/callback?error=server_error&error_description=Oops");
+  await expect(alert).toContainText("Meta stopped the sign-in");
+});

@@ -14,5 +14,10 @@ export const PAST_REELS = [
 
 /** Stands in for Instagram in tests. The app can't reach it. */
 export const fakeInstagram: Pick<Instagram, "recentReels"> = {
-  recentReels: async (_account, limit) => ({ reels: PAST_REELS.slice(0, limit), refused: [] }),
+  recentReels: async (_account, limit) => ({
+    reels: PAST_REELS.slice(0, limit),
+    listedAll: true,
+    refused: [],
+    problem: null,
+  }),
 };

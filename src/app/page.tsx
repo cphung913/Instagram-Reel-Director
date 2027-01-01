@@ -6,11 +6,21 @@ import { listReels } from "@/server/scripts";
 import { currentUser } from "@/server/session";
 
 const problems: Record<string, string> = {
+  secret:
+    "Meta didn't accept this app's ID or secret. Check META_APP_ID and META_APP_SECRET in .env against App settings, Basic in the Meta app, then restart.",
+  access:
+    "Meta didn't accept the access it had just given. Please try again, and allow everything it asks for.",
+  permission:
+    "Meta didn't let this app see your Instagram account. Check that the login configuration in the Meta app has instagram_basic, then try again and allow everything it asks for.",
+  limit: "Instagram is limiting how often this app can ask. Please wait an hour and try again.",
+  busy: "Instagram didn't answer. Please try again in a minute.",
+  refused:
+    "Meta stopped the sign-in before it was finished. What it said is in the website's log. docs/instagram.md has the settings to check.",
   cancelled: "Instagram sign-in was cancelled. You can try again whenever you like.",
   expired: "That sign-in link had expired. Please try again.",
-  none: "Instagram didn't share an account with us. Please try again and pick your business or creator account.",
+  none: "Instagram didn't share an account with us. Please try again and pick your business or creator account. It has to be in the business portfolio you choose.",
   several: "More than one Instagram account was shared. Please try again and share only one.",
-  failed: "Instagram didn't let us finish signing you in. Please try again in a minute.",
+  failed: "Signing in didn't work, and we don't know why. What went wrong is in the website's log.",
 };
 
 export default async function Home({ searchParams }: PageProps<"/">) {
@@ -27,7 +37,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       ? `This version is private, so that account can't sign in.${
           accountId ? ` If it should be able to, its Instagram account ID is ${accountId}.` : ""
         }`
-      : typeof problem === "string" && Object.hasOwn(problems, problem) && problems[problem];
+      : problem === "redirect"
+        ? `Meta doesn't know the address to send you back to. In the Meta app's login configuration, save ${env().APP_URL}/api/auth/instagram/callback as the redirect URL, then try again.`
+        : typeof problem === "string" && Object.hasOwn(problems, problem) && problems[problem];
 
   const missing = missingSignInSettings(env());
   return (
