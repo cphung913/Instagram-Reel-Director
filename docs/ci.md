@@ -17,14 +17,14 @@ After a merge, Railway deploys `main` and the live site is checked. See [deploy.
 
 A pull request runs what its changes can affect. `main` runs everything after each merge.
 
-| Job                                                     | On a pull request                                                                    | On `main`                 |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------- |
-| Formatting                                              | Always                                                                               | Always                    |
-| Lint, types, migrations, workflow lint                  | Unless only text changed                                                             | Always                    |
-| Unit and integration tests                              | The test files that import something that changed, directly or through other files   | All, with coverage limits |
-| Playwright on desktop Chrome and iPhone Safari's engine | The journey from sign-in to a finished video, and the tests tagged with what changed | All                       |
-| The production image, started and checked               | When settings, dependencies, the Dockerfile or how the app starts changed            | Always                    |
-| Dependency audit                                        | When dependencies changed                                                            | Always                    |
+| Job                                                     | On a pull request                                                                           | On `main`                 |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------- |
+| Formatting                                              | Always                                                                                      | Always                    |
+| Lint, types, migrations, workflow lint                  | Unless only text changed                                                                    | Always                    |
+| Unit and integration tests                              | The test files that import something that changed, directly or through other files          | All, with coverage limits |
+| Playwright on desktop Chrome and iPhone Safari's engine | The journey from sign-in to a finished video, and the tests tagged with what changed        | All                       |
+| The production image, started and checked               | When settings, dependencies, the Dockerfile, the speech model or how the app starts changed | Always                    |
+| Dependency audit                                        | When dependencies changed                                                                   | Always                    |
 
 `.github/scripts/ci-plan.mjs` makes the choice, and each run's summary page shows it. A file that the
 script doesn't know runs everything, so a new kind of file is slow rather than untested.

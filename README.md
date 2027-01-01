@@ -14,11 +14,18 @@ pnpm install
 cp .env.example .env
 docker compose up -d
 pnpm db:migrate
+pnpm speech-model
 pnpm dev
 ```
 
 Run `pnpm worker` in a second terminal, or [in Docker](#video-on-a-mac). It checks and converts the
-clips you upload, and has Gemini watch them. Restart it after changing `.env`.
+clips you upload, has Gemini watch them, and builds the reel. Restart it after changing `.env`.
+
+`pnpm speech-model` downloads 100 MB once: [Parakeet TDT-CTC
+110M](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) by NVIDIA
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), converted by
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). It hears the words for captions on your own
+computer, in English. The Docker image comes with it.
 
 Nothing in the app is faked. Signing in needs a Meta app, which [docs/instagram.md](docs/instagram.md)
 sets up, and ideas and scripts need `GEMINI_API_KEY` in `.env`. While a setting is missing the app
@@ -39,16 +46,16 @@ Browser tests make their own, `reel_e2e`, so the app can stay open while they ru
 
 ### Video on a Mac
 
-iPhones film in HDR, and converting that takes an ffmpeg with the `zscale` filter. Homebrew's plain
-`ffmpeg` doesn't have it. `ffmpeg-full` does, but Homebrew doesn't put it on the PATH by itself:
+iPhones film in HDR, and converting that takes an ffmpeg with the `zscale` filter. Captions take the
+`ass` filter. Homebrew's plain `ffmpeg` has neither. `ffmpeg-full` has both, but Homebrew doesn't put it on the PATH by itself:
 
 ```sh
 brew install ffmpeg-full
 export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"   # also add this line to ~/.zshrc
-ffmpeg -filters | grep zscale                          # prints a line when it works
+ffmpeg -filters | grep -E " (zscale|ass) "              # prints two lines when it works
 ```
 
-Or run the worker in Docker, whose ffmpeg has the filter:
+Or run the worker in Docker, whose ffmpeg has both:
 
 ```sh
 docker build -t reel-director .
@@ -63,7 +70,7 @@ app's other secrets away from it. If you store clips in a bucket, pass its setti
 image again after updating the code.
 
 Either way, stop the worker with Ctrl-C whenever you like. It goes on with unfinished work when it
-starts again. The tests for HDR need the filter too.
+starts again. The tests for HDR and captions need the filters too.
 
 ## Find out more
 

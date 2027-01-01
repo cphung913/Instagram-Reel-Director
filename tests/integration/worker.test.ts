@@ -63,7 +63,7 @@ async function startWorker(settings: Record<string, string> = {}, preload: strin
   const child = spawn(process.execPath, [...preload, "--import", "tsx", "src/worker.ts"], {
     env: {
       ...{ PATH: process.env.PATH, NODE_ENV: "test", DATABASE_URL: url, TMPDIR: temporary },
-      ...{ STORAGE_DIR: storage.root, ...settings },
+      ...{ STORAGE_DIR: storage.root, SPEECH_MODEL_DIR: "/nowhere", ...settings },
     },
     // A group of its own, which a terminal also gives each command.
     detached: true,
@@ -154,7 +154,7 @@ test.each(["SIGTERM", "SIGHUP"] as const)(
       const { id } = await take(part, "ready");
       await db.update(partsTable).set({ chosenClipId: id }).where(eq(partsTable.id, part.id));
     }
-    await startExport(db, queue, userId, reelId);
+    await startExport(db, queue, userId, reelId, { captions: false });
     const latest = async () => (await listExports(db, reelId))[0]!;
 
     const ffmpeg = await endlessFfmpeg();
@@ -223,10 +223,12 @@ test("the website can tell whether a worker is running", async () => {
 
 test("the worker says what is wrong with ffmpeg when it starts", async () => {
   const limited = await startWorker({
-    PATH: await otherFfmpeg("", '"$REAL" "$@" | grep -v zscale; exit'),
+    PATH: await otherFfmpeg("", '"$REAL" "$@" | grep -v -e zscale -e " ass "; exit'),
   });
   await limited.ready();
   expect(limited.said()).toMatch(/can't convert HDR.*ffmpeg-full/);
+  expect(limited.said()).toMatch(/can't draw captions.*ffmpeg-full/);
+  expect(limited.said()).toContain("Run pnpm speech-model");
 
   const missing = await startWorker({ PATH: "/nowhere" });
   await missing.ended;

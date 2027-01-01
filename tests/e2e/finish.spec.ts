@@ -30,9 +30,19 @@ test(
     await expectAccessible(page);
     await tile.getByRole("link").click();
     await page.getByRole("button", { name: "Build reel" }).click();
+    // The tests' worker has no speech model, and never leaves captions out by itself.
+    await expect(page.getByText("Captions need a speech model")).toBeVisible({ timeout: 30_000 });
+    await expectAccessible(page);
+    await page.getByLabel("Add captions").uncheck();
+    await page.getByRole("button", { name: "Try again" }).click();
     const video = page.locator("video");
     await expect(video).toBeVisible({ timeout: 30_000 });
     await expectAccessible(page);
+
+    // Trying captions after all keeps the video that is there.
+    await page.getByRole("button", { name: "Build it again with captions" }).click();
+    await expect(page.getByText("Captions need a speech model")).toBeVisible({ timeout: 30_000 });
+    await expect(video).toBeVisible();
 
     const downloading = page.waitForEvent("download");
     await page.getByRole("link", { name: "Download" }).click();
@@ -92,6 +102,7 @@ test("a phone gets its share menu, with the video in it", { tag: "@finish" }, as
   await page.getByLabel("Add a take").setInputFiles(await makeClip());
   const film = page.url();
   await page.getByRole("link", { name: "Finish the reel" }).click({ timeout: 20_000 });
+  await page.getByLabel("Add captions").uncheck();
   await page.getByRole("button", { name: "Build reel" }).click();
   await page.getByRole("button", { name: "Save or share" }).click({ timeout: 20_000 });
   // The phone refused, because fetching took too long after the tap. A second tap works.
@@ -114,7 +125,7 @@ test("a phone gets its share menu, with the video in it", { tag: "@finish" }, as
   await page.getByRole("button", { name: "Save or share" }).click();
   await page.getByRole("button", { name: "Open the share menu" }).click();
   const oldSource = (await page.locator("video").getAttribute("src"))!;
-  await page.getByRole("button", { name: "Build it again" }).click();
+  await page.getByRole("button", { name: "Build it again", exact: true }).click();
   await page.getByRole("button", { name: "Save or share" }).click({ timeout: 20_000 });
   await expect.poll(async () => (await shared()).length).toBe(3);
   await expect(page.locator("video")).toHaveCount(1);

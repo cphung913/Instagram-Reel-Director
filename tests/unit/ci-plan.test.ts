@@ -59,6 +59,15 @@ test("tests that nothing imports from still run when what they read changes", ()
     expect(plan([file], tests).tests, file).toBe("all");
 });
 
+test("what hears the words for captions is tried in the image, which has the speech model", () => {
+  for (const file of [
+    "src/media/hear.ts",
+    "src/media/transcribe.mjs",
+    "scripts/get-speech-model.mjs",
+  ])
+    expect(plan([file], tests), file).toMatchObject({ image: true, tags: ["core", "finish"] });
+});
+
 test("changed styles and deleting an account run the browser tests that show them", () => {
   expect(plan(["src/app/globals.css"], tests).tags).toEqual(allTags);
   expect(plan(["src/server/profiles.ts"], tests).tags).toContain("account");

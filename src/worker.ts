@@ -1,6 +1,7 @@
 import { connect } from "@/db/client";
 import { parseWorkerEnv } from "@/env";
-import { canConvertHdr } from "@/media/hdr";
+import { canConvertHdr, canDrawCaptions } from "@/media/filters";
+import { hasSpeechModel, hearWith } from "@/media/hear";
 import { isStopping, stopPrograms } from "@/media/run";
 import { processClip, processCritique } from "@/server/clips";
 import { openCritic } from "@/server/critic";
@@ -22,6 +23,7 @@ clearWorkFolders();
 const { db } = connect(settings.DATABASE_URL);
 const storage = openStorage(settings);
 const critic = openCritic(settings);
+const hear = hearWith(settings.SPEECH_MODEL_DIR);
 const boss = await startBoss(settings.DATABASE_URL, "worker");
 const queue = queueWith(boss);
 
@@ -55,7 +57,7 @@ function work(job: Job) {
     case "clip":
       return processClip(db, { storage, queue }, job);
     case "export":
-      return processExport(db, storage, job);
+      return processExport(db, { storage, hear }, job);
     case "critique":
       return processCritique(db, { storage, critic }, job);
   }
@@ -84,6 +86,10 @@ async function checkFfmpeg() {
       console.log(
         `This ffmpeg can't convert HDR, which iPhones film in, so HDR takes will fail. On a Mac, ffmpeg-full can. ${install}`,
       );
+    if (!(await canDrawCaptions()))
+      console.log(`This ffmpeg can't draw captions. On a Mac, ffmpeg-full can. ${install}`);
+    if (!hasSpeechModel(settings.SPEECH_MODEL_DIR))
+      console.log("Captions need a speech model, which isn't here. Run pnpm speech-model.");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     console.log(`ffmpeg isn't installed, or isn't on the PATH. The worker needs it. ${install}`);

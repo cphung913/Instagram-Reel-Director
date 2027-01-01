@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
 import { connect } from "@/db/client";
 import { clips, parts as partsTable, reelExports } from "@/db/schema";
 import { convert } from "@/media/convert";
+import type { Hear } from "@/media/hear";
 import { measure } from "@/media/measure";
 import {
   exportKey,
@@ -29,6 +31,9 @@ const original = await makeClip({ seconds: 0.5 });
 const converted = `${original}.converted.mp4`;
 await convert(original, converted, await measure(original));
 
+/** Hears one word in every take. */
+const hear: Hear = async () => [{ text: "Hook", start: 0, end: 0.4 }];
+
 /** A reel whose parts all have a take, except when `takes` is smaller. */
 async function start(takes = 3, seconds = 0.5) {
   const { id: userId } = await createUser(db);
@@ -44,10 +49,10 @@ async function start(takes = 3, seconds = 0.5) {
     await db.insert(clips).values({ ...take, status: "ready" });
     await db.update(partsTable).set({ chosenClipId: id }).where(eq(partsTable.id, partId));
   }
-  const begin = () => startExport(db, queue, userId, reelId);
+  const begin = (captions = false) => startExport(db, queue, userId, reelId, { captions });
   const process = async (files = storage) => {
     const job = queue.jobs.at(-1)!;
-    if (job.type === "export") await processExport(db, files, job);
+    if (job.type === "export") await processExport(db, { storage: files, hear }, job);
   };
   const latest = async () => (await listExports(db, reelId))[0]!;
   const finished = async () => (await storage.files()).filter((file) => file.includes("finished"));
@@ -69,6 +74,21 @@ test("a reel with every take is built once and counts as finished", async () => 
   const [file] = await finished();
   expect((await inspect(file!)).seconds).toBeCloseTo(1.5, 1);
   expect(await listReels(db, userId)).toMatchObject([{ step: "finish", finished: true }]);
+});
+
+test("the same takes are built again only to add or remove captions", async () => {
+  const { queue, begin, process, latest, finished } = await start();
+  const videos = [];
+  for (const captions of [true, true, false, false, true]) {
+    const before = queue.jobs.length;
+    await begin(captions);
+    if (queue.jobs.length === before) continue;
+    await process();
+    expect(await latest()).toMatchObject({ status: "ready", captions });
+    videos.push(await readFile((await finished())[0]!));
+  }
+  expect(videos).toHaveLength(3);
+  expect(videos[1]!.equals(videos[0]!)).toBe(false);
 });
 
 test("changing the order makes it unfinished, and building again replaces the old video", async () => {
@@ -164,7 +184,7 @@ test("a build that fails says so and can be tried again", async () => {
 test("a build that can't be queued fails, and one stuck for an hour can be started again", async () => {
   const { userId, reelId, queue, begin, latest } = await start();
   const broken = { send: () => Promise.reject(new Error("no connection")) };
-  await startExport(db, broken, userId, reelId);
+  await startExport(db, broken, userId, reelId, { captions: false });
   expect((await latest()).status).toBe("failed");
   await begin();
   const old = new Date(Date.now() - 61 * 60 * 1000);
@@ -207,7 +227,9 @@ test("nobody can build or fetch someone else's reel", async () => {
   const { id: stranger } = await createUser(db);
   expect(await getExport(db, stranger, id)).toBeNull();
   expect((await getExport(db, userId, id))!.title).toBe("Hook");
-  await expect(startExport(db, queue, stranger, reelId)).rejects.toThrow("no longer exists");
+  await expect(startExport(db, queue, stranger, reelId, { captions: false })).rejects.toThrow(
+    "no longer exists",
+  );
 });
 
 test.each([

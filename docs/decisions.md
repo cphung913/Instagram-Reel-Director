@@ -122,8 +122,7 @@ app. A paid key has other terms.
 The first plan was to test this on ten real clips before building it. The owner had none, so nobody
 knows yet how good the feedback is on real talking-to-camera takes. That is why "Worth another take"
 never changes which take is in the reel. The measured checks for sideways, very short, silent and
-quiet clips still do. Captions wait for real clips too
-([#7](https://github.com/cphung913/instagram-reel-director/pull/7)).
+quiet clips still do.
 
 Gemini looks at one picture a second unless asked for more, and that could miss most of a hook. The app
 asks for four, and for fewer once a take passes 75 seconds, because every picture counts against the
@@ -161,6 +160,21 @@ a word. A lost word is worse than a pause left in, so the cut gives up when the 
 loud as the voice, and a tap that echoes for long still keeps its pause. A shot without words keeps
 its sound as filmed, and is only lowered when louder than the voice. The limits in
 `src/media/build.ts` come from made-up sounds and a computer's voice. Tune them on real takes.
+
+### Captions are heard on the worker, and the script only spells them
+
+January 1, 2027. The owner doesn't want to pay for a service, and Gemini gives times in whole seconds.
+NVIDIA's Parakeet 110M runs without a graphics card, in about a thirtieth of the take's length, and
+says when each word starts. A larger version (0.6B) makes fewer mistakes but is five times the download
+and takes twice the memory. The script fixes most spelling, so the small one comes first.
+
+- What was said wins over the script. Words that were left out don't show, and added ones do. A word
+  takes the script's spelling only when it sounds alike, so "hate" read as "have" can show wrong.
+- Long takes are heard in stretches of up to 30 seconds, because five minutes at once took 3 GB.
+- It is a program of its own, because the model blocks its process and has to stop with the worker.
+- Parts without words in the script get no captions, even if someone speaks in them.
+- It was tried only on a computer's voice. Look, place and timing are constants at the top of
+  `src/media/captions.ts`, to tune on real reels. Only English works.
 
 ### The job queue lives in Postgres
 

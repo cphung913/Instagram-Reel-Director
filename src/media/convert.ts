@@ -1,5 +1,5 @@
 import { UserError } from "@/server/errors";
-import { canConvertHdr } from "./hdr";
+import { canConvertHdr } from "./filters";
 import type { Measured } from "./measure";
 import { run, upload } from "./run";
 
