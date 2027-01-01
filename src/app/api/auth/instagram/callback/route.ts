@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { env } from "@/env";
 import { chooseAccount, signInAccount } from "@/server/accounts";
 import { instagram } from "@/server/instagram";
+import { endedAtMeta, InstagramError } from "@/server/instagram/errors";
 import { logError } from "@/server/log";
 import { session } from "@/server/session";
 
@@ -22,7 +23,11 @@ export async function GET(request: NextRequest) {
   current.oauthPopup = undefined;
   await current.save();
 
-  if (query.get("error")) return home({ problem: "cancelled" });
+  const ended = endedAtMeta(query);
+  if (ended) {
+    if (ended.problem === "refused") logError("Meta stopped a sign-in", ended.log);
+    return home({ problem: ended.problem });
+  }
   const code = query.get("code");
   if (!code || !expected || query.get("state") !== expected) return home({ problem: "expired" });
 
@@ -42,6 +47,7 @@ export async function GET(request: NextRequest) {
     return home();
   } catch (error) {
     logError("Instagram sign-in failed", error);
-    return home({ problem: "failed" });
+    const reason = error instanceof InstagramError ? error.reason : "unknown";
+    return home({ problem: reason === "unknown" ? "failed" : reason });
   }
 }
