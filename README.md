@@ -52,13 +52,18 @@ Or run the worker in Docker, whose ffmpeg has the filter:
 
 ```sh
 docker build -t reel-director .
-docker run --rm --init --name reel-worker --env-file .env -v "$PWD/.data:/app/.data" \
+docker run --rm --init --name reel-worker -v "$PWD/.data:/app/.data" \
+  --env-file <(grep '^GEMINI_' .env) \
   -e DATABASE_URL=postgres://reel:reel@host.docker.internal:5432/reel_dev \
   reel-director node_modules/.bin/tsx src/worker.ts
 ```
 
-Build it again after updating the code. Either way, stop the worker with Ctrl-C whenever you like. It
-goes on with unfinished work when it starts again. The tests for HDR need the filter too.
+This passes only the Gemini settings from `.env`. The worker opens files from outside, so keep the
+app's other secrets away from it. If you store clips in a bucket, pass its settings too. Build the
+image again after updating the code.
+
+Either way, stop the worker with Ctrl-C whenever you like. It goes on with unfinished work when it
+starts again. The tests for HDR need the filter too.
 
 ## Find out more
 
