@@ -12,7 +12,7 @@ import {
   type ReelExport,
 } from "@/db/schema";
 import { OutdatedError, UserError } from "./errors";
-import { creatorContext, decideIdea } from "./ideas";
+import { creatorContext, decideIdea, ideaStory } from "./ideas";
 import { oneAtATime } from "./one-at-a-time";
 import { folders } from "./storage/keys";
 import type { Storage } from "./storage/types";
@@ -96,8 +96,10 @@ async function writeReel(
     where: and(eq(ideas.id, ideaId), eq(ideas.userId, userId), ne(ideas.status, "rejected")),
   });
   if (!idea) throw new UserError("That idea is no longer in your list. Reload to see your ideas.");
-  const { hook, about, fit } = idea;
-  const script = await writer.writeScript(await creatorContext(db, userId), { hook, about, fit });
+  const script = await writer.writeScript(await creatorContext(db, userId), {
+    ...ideaStory(idea),
+    fit: idea.fit,
+  });
   const written = script.parts.map(withinLimits).filter(saysSomething).slice(0, MAX_PARTS);
   if (!written.length) throw new UserError("No script came back. Please try again.");
 
@@ -106,7 +108,7 @@ async function writeReel(
     await decideIdea(tx, userId, ideaId, "accepted", reason);
     const [reel] = await tx
       .insert(reels)
-      .values({ userId, ideaId, title: script.title.trim().slice(0, MAX_TITLE) || hook })
+      .values({ userId, ideaId, title: script.title.trim().slice(0, MAX_TITLE) || idea.hook })
       .returning({ id: reels.id });
     await tx
       .insert(parts)

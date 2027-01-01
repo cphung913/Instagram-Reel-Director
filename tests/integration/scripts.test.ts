@@ -191,11 +191,17 @@ test("a rewrite is kept within what a person could type, and a blank one is refu
   expect([saved!.words.length, saved!.shot.length]).toEqual([2000, 1000]);
 });
 
-test("Gemini is told about the idea, not the account behind it", async () => {
+test("Gemini is told what a typed idea is about, not the account behind it", async () => {
   const { id } = await createUser(db);
-  const writeScript = vi.fn(fakeWriter.writeScript);
-  await createReel(db, id, await addTypedIdea(db, id, "Hook"), { ...fakeWriter, writeScript });
-  expect(writeScript.mock.calls[0]![1]).toEqual({ hook: "Hook", about: "", fit: "" });
+  const writeScript = vi.fn(async () => ({ title: "", parts: [text] }));
+  const idea = await addTypedIdea(db, id, "My first tournament");
+  const reelId = await createReel(db, id, idea, { ...fakeWriter, writeScript });
+  expect(writeScript).toHaveBeenCalledWith(expect.anything(), {
+    hook: "",
+    about: "My first tournament",
+    fit: "",
+  });
+  expect((await getReel(db, id, reelId))!.reel.title).toBe("My first tournament");
 });
 
 test("a suggested idea's script is written from what the reel is about", async () => {

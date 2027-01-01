@@ -10,27 +10,29 @@ export const fakeWriter: Writer = {
     };
   },
 
-  async suggestIdeas({ decidedIdeas, undecidedHooks }, count) {
-    const used = decidedIdeas.length + undecidedHooks.length;
+  async suggestIdeas({ decidedIdeas, undecidedIdeas }, count) {
+    const used = decidedIdeas.length + undecidedIdeas.length;
     const accepted = decidedIdeas.filter((idea) => idea.accepted);
     return {
-      tasteSummary: accepted.length ? `Liked: ${accepted.map((idea) => idea.hook).join("; ")}` : "",
+      tasteSummary: accepted.length
+        ? `Liked: ${accepted.map((idea) => idea.hook || idea.about).join("; ")}`
+        : "",
       ideas: Array.from({ length: count }, (_, i) => ({
         hook: `Sample hook number ${used + i + 1}`,
         about: `Sample story number ${used + i + 1}`,
         fit: accepted.length
-          ? `Close to "${accepted[0]!.hook}", which you accepted.`
+          ? `Close to "${accepted[0]!.hook || accepted[0]!.about}", which you accepted.`
           : "Your planning reels are saved most.",
       })),
     };
   },
 
-  async writeScript(_context, { hook }) {
+  async writeScript(_context, { hook, about }) {
     return {
-      title: hook,
+      title: hook || about,
       parts: [
         {
-          words: hook,
+          words: hook || about,
           shot: "Talk to camera at your desk",
           framing: "Head and shoulders",
           targetSeconds: 4,
