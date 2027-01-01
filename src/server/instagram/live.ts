@@ -142,7 +142,7 @@ export function liveInstagram(config: Config): Instagram {
         videos.push(...answer.data.filter((m) => m.media_type === "VIDEO"));
         after = answer.paging?.next && answer.paging.cursors?.after;
         if (!after) {
-          listedAll = videos.length <= limit;
+          listedAll = !answer.paging?.next && videos.length <= limit;
           break;
         }
       }

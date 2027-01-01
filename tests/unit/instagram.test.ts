@@ -155,7 +155,11 @@ test("reads further pages only until it has enough", async () => {
       paging: { next: "https://next", cursors: { after: String(Number(after) + 1) } },
     });
   };
-  const { reels } = await liveInstagram({ ...config, fetch: send }).recentReels(account, 3);
+  const { reels, listedAll } = await liveInstagram({ ...config, fetch: send }).recentReels(
+    account,
+    3,
+  );
+  expect(listedAll).toBe(false);
   expect(reels).toHaveLength(3);
   expect(pages).toEqual(["0", "1"]);
 });
@@ -188,7 +192,8 @@ test.each([
   ["access", { message: "Error validating access token", code: 190 }],
   ["permission", { message: "Permission denied", code: 10 }],
   ["limit", { message: "Application request limit reached", code: 4 }],
-  ["busy", { message: "Service temporarily unavailable", code: 2 }, 503],
+  ["busy", { message: "Service temporarily unavailable", code: 2 }],
+  ["busy", { message: "Oops" }, 503],
   ["unknown", { message: "Invalid parameter", code: 100 }],
 ] as const)("a refusal is told apart: %s %j", async (reason, error, status = 400) => {
   const thrown = await refusing(error, status)
@@ -238,4 +243,11 @@ test.each([
     "/v26.0/178/media": { data: Array.from({ length: count }, (_, i) => reel(String(i))) },
   });
   expect(await instagram.recentReels(account, 2)).toMatchObject({ listedAll });
+});
+
+test("a list that says it goes on, but not where, isn't taken for all of them", async () => {
+  const { instagram } = answering({
+    "/v26.0/178/media": { data: [reel("1")], paging: { next: "https://graph.facebook.com/next" } },
+  });
+  expect(await instagram.recentReels(account, 20)).toMatchObject({ listedAll: false });
 });
