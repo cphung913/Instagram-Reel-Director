@@ -4,6 +4,7 @@ import { covers } from "@/components/covers";
 import { stepPath } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
 import { db } from "@/db/client";
+import { isWorking } from "@/server/one-at-a-time";
 import { listReels, type ListedReel } from "@/server/scripts";
 import { requireUser } from "@/server/session";
 
@@ -19,7 +20,7 @@ export default async function ReelsPage() {
   ) as [ListedReel[], ListedReel[]];
 
   return (
-    <Shell title="Your reels">
+    <Shell title="Your reels" working={isWorking(user)}>
       {unfinished.length ? (
         <ReelList reels={unfinished} />
       ) : (

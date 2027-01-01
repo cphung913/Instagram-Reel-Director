@@ -243,6 +243,23 @@ model on the owner's 16 GB Mac would share its memory with everything else and w
 
 No real answer has been judged yet. Reopen this when the app is about to be deployed.
 
+### Writing stays in the website, and its forms don't use React's action state
+
+January 1, 2027. Gemini takes up to minutes to write. Moving that to the worker would let it survive
+a restart of the website and keep its error for later, but it needs a new table and a new kind of
+job. So the request still does the work, and two things make the wait bearable:
+
+- `useAnswer` replaces React's `useActionState`. That one keeps a transition open until the answer is
+  there, and React finishes transitions that overlap together, so no other page could open.
+- Every page says when `busy_since` shows that work goes on, and refreshes until it is over.
+
+A script part that is being rewritten stays locked for someone who leaves and comes back. Otherwise the
+answer to the old form could drop what they type into the new one.
+
+Someone who left the page learns that the work has finished, but not why it failed, because only the
+form is told. On the same page, other forms still wait, because Next.js sends one action at a time.
+Reopen this if failures after leaving turn out to be common.
+
 ### Stacked blocks are flex columns, not grids
 
 December 31, 2026. Safari's engine lays out a grid inside a grid many times over. The script page

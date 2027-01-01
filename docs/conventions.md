@@ -43,6 +43,8 @@ to do. This page covers what they can't check. The rules that matter most are in
 
 - Use `ActionForm` with `SavedText` and `SavedInput`. They keep typed text after a failure, block
   double sends, and stay locked until the page can handle a tap.
+- Don't wait for a server action inside a React transition, which `useActionState` does. No other page
+  can open until it ends. `useAnswer` waits without one.
 - Give a form `keep` when losing its typing would hurt. Links then save it first, and a reload or the
   back button brings it back. Its action returns `goTo` instead of redirecting, so the form knows that
   the typing was saved.

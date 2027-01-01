@@ -3,6 +3,7 @@ import { afterAll, expect, test, vi } from "vitest";
 import { connect } from "@/db/client";
 import { users } from "@/db/schema";
 import { addTypedIdea, creatorContext, decideIdea, listIdeas, suggestIdeas } from "@/server/ideas";
+import { isWorking } from "@/server/one-at-a-time";
 import { getProfile, saveProfile } from "@/server/profiles";
 import { testDatabaseUrl } from "../support/database";
 import { fakeWriter } from "../support/fake-writer";
@@ -147,15 +148,19 @@ test("a second request while Gemini is working is turned away, and works afterwa
 
 test("a claim left behind by a crash runs out", async () => {
   const { id } = await createUser(db);
+  const reload = async () => (await db.query.users.findFirst({ where: eq(users.id, id) }))!;
+  expect(isWorking(await reload())).toBe(false);
   const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
   await db
     .update(users)
     .set({ busySince: minutesAgo(1) })
     .where(eq(users.id, id));
   await expect(suggestIdeas(db, id, fakeWriter)).rejects.toThrow("Still working");
+  expect(isWorking(await reload())).toBe(true);
   await db
     .update(users)
     .set({ busySince: minutesAgo(11) })
     .where(eq(users.id, id));
+  expect(isWorking(await reload())).toBe(false);
   await suggestIdeas(db, id, fakeWriter);
 });

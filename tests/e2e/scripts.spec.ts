@@ -35,6 +35,28 @@ test(
   },
 );
 
+test("saving never flashes the old text", { tag: "@scripts" }, async ({ page }) => {
+  await startReel(page);
+  await editScript(page);
+  const say = page.getByLabel("Say").first();
+  const save = page.getByRole("button", { name: "Save part 1" });
+  // Several times, because it depends on what the browser gets to first.
+  for (const text of ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"]) {
+    await say.fill(text);
+    const shown = say.evaluate(async (field: HTMLTextAreaElement) => {
+      const seen = new Set<string>();
+      for (let frame = 0; frame < 40; frame++) {
+        seen.add(field.value);
+        await new Promise(requestAnimationFrame);
+      }
+      return [...seen];
+    });
+    await save.click();
+    expect(await shown).toEqual([text]);
+    await expect(save).toBeEnabled();
+  }
+});
+
 test(
   "unfinished reels wait on the home screen until deleted",
   { tag: ["@scripts", "@home"] },
