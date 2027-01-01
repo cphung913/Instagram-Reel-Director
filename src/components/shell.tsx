@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandMark } from "./brand-mark";
+import { SaveBeforeLeaving } from "./save-before-leaving";
 import { Tabs } from "./tabs";
 
 export function Shell({ title, children }: { title: string; children: React.ReactNode }) {
@@ -15,6 +16,7 @@ export function Shell({ title, children }: { title: string; children: React.Reac
       <main className="page">
         <h1>{title}</h1>
         {children}
+        <SaveBeforeLeaving />
       </main>
     </>
   );
