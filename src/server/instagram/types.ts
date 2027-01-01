@@ -1,3 +1,5 @@
+import type { InstagramError } from "./errors";
+
 export type ReelResults = {
   views?: number;
   reach?: number;
@@ -33,8 +35,13 @@ export interface Instagram {
     account: Pick<InstagramAccount, "id" | "accessToken">,
     limit: number,
   ): Promise<{
+    /** Newest first. */
     reels: PastReel[];
+    /** False when there are older reels than these. */
+    listedAll: boolean;
     /** What didn't come through for at least one reel, in words for the user. */
     refused: string[];
+    /** Why, when Instagram said so. */
+    problem: InstagramError | null;
   }>;
 }

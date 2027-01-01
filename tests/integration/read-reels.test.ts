@@ -44,7 +44,12 @@ test("without a key the draft fails by name, and the page still shows the reels 
 
 test("an account without reels is told that its answers are enough", async () => {
   requireUser.mockResolvedValue(await createUser(db));
-  vi.spyOn(fakeInstagram, "recentReels").mockResolvedValueOnce({ reels: [], refused: [] });
+  vi.spyOn(fakeInstagram, "recentReels").mockResolvedValueOnce({
+    reels: [],
+    listedAll: true,
+    refused: [],
+    problem: null,
+  });
   const { done, error } = await readReels();
   expect(error).toBeUndefined();
   expect(done).toContain("Your ideas will come from your answers");

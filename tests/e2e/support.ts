@@ -3,10 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { newAccount } from "./accounts";
 
 /** The address Meta sends people back to once they have signed in there, as a new person. */
-export function answerFromMeta(authorize: string) {
+export function answerFromMeta(authorize: string, code = newAccount(test.info().workerIndex)) {
   const asked = new URL(authorize).searchParams;
   const callback = new URL(asked.get("redirect_uri")!);
-  callback.searchParams.set("code", newAccount(test.info().workerIndex));
+  callback.searchParams.set("code", code);
   callback.searchParams.set("state", asked.get("state")!);
   return callback.toString();
 }
