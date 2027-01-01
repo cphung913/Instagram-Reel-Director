@@ -2,7 +2,7 @@
 // when it is used. Also runs while the Docker image is built, before anything else is installed.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 // Parakeet TDT-CTC 110M by NVIDIA, CC BY 4.0, https://huggingface.co/nvidia/parakeet-tdt_ctc-110m,
@@ -24,16 +24,16 @@ const archive = Buffer.from(await response.arrayBuffer());
 const found = createHash("sha256").update(archive).digest("hex");
 if (found !== SHA256) throw new Error(`The download isn't the expected file (${found}).`);
 
-// Put in place only once complete, so an interrupted try doesn't look finished.
-mkdirSync(path.dirname(TARGET), { recursive: true });
-const work = mkdtempSync(`${TARGET}-`);
-try {
-  const file = path.join(work, "model.tar.bz2");
-  writeFileSync(file, archive);
-  execFileSync("tar", ["-xjf", file, "-C", work], { stdio: "inherit" });
-  rmSync(TARGET, { recursive: true, force: true });
-  renameSync(path.join(work, NAME), TARGET);
-} finally {
-  rmSync(work, { recursive: true, force: true });
+// Each file gets its name only once complete, so an interrupted try doesn't look finished. Nothing else
+// in the folder is touched, because the setting can name any folder.
+mkdirSync(TARGET, { recursive: true });
+for (const name of FILES) {
+  const content = execFileSync("tar", ["-xjOf", "-", `./${NAME}/${name}`], {
+    input: archive,
+    maxBuffer: 200_000_000,
+  });
+  const file = path.join(TARGET, name);
+  writeFileSync(`${file}.part`, content);
+  renameSync(`${file}.part`, file);
 }
 console.log("The speech model is ready.");

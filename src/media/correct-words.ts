@@ -9,7 +9,7 @@ const LETTERS_TO_COMPARE = 4;
 const MOST_HEARD = 6;
 /** And several as one, such as "a lot" as "alot". */
 const MOST_WRITTEN = 3;
-/** Longer ones are read out digit by digit, such as a phone number. */
+/** Longer ones are read out digit by digit, as are ones that start with a zero. */
 const MOST_DIGITS = 12;
 const HESITATIONS = new Set(["um", "umm", "uh", "uhm", "erm", "hmm", "mm"]);
 
@@ -24,7 +24,10 @@ const LARGE = [
   [1000, "thousand"],
   [100, "hundred"],
 ] as const;
-const NUMBERS = new Set([...SMALL, ...TENS, ...LARGE.map(([, name]) => name)]);
+const COUNTS = new Set([...SMALL, ...TENS, ...LARGE.map(([, name]) => name)]);
+/** How numbers start, also in "sixteenth", "fifties" and "billionaire". Other words may match too. */
+const NUMBER =
+  /^(zero|one|two|three|four|five|six|seven|eigh|nine|nint|ten|eleven|twel|twen|thir|fort|fift|hundred|thousand|first|second|half|quarter|double|triple)|illion/;
 
 /**
  * Gives the words that were heard the script's spelling. What was said wins: words that were left out
@@ -71,6 +74,9 @@ export function correctWords(heard: Word[], script: string): Word[] {
           sound = word.letters + sound;
           number ||= word.number;
           if (sound.length > longest) break;
+          // Only a piece of a longer number, such as the "one" of "twenty one" where the script has "1".
+          const piece = [said[j - b - 1], said[j]].some((next) => next && COUNTS.has(next.letters));
+          if (piece && /\d/.test(group[0]!.text)) continue;
           const cost = difference(forms, sound, number);
           // Words that only joined in cost as much as leaving them out. Otherwise "I" would vanish
           // into a long word after it.
@@ -137,13 +143,13 @@ function distance(a: string, b: string) {
   return row[b.length]!;
 }
 
-/** Also "forty-five" and "$60". */
+/** Also "forty-five" and "$60". A word taken for a number by mistake only loses its correction. */
 const hasNumber = (text: string) =>
   /\d/.test(text) ||
   text
     .toLowerCase()
     .split(/[^\p{L}]+/u)
-    .some((part) => NUMBERS.has(part));
+    .some((part) => NUMBER.test(part));
 
 /** The letters of a word as it may be said, with several ways for a number: "$2" is "twodollars". */
 function spokenForms(word: string): string[] {
@@ -152,13 +158,22 @@ function spokenForms(word: string): string[] {
     .replace(/^\W*&\W*$/, "and")
     .replace(/\$(\d[\d.]*)/, "$1 dollars")
     .replaceAll("%", " percent");
-  const forms = [inWords(plain, sayNumber)];
+  const forms = [inWords(digitByDigit(plain), sayNumber)];
   if (/\d/.test(plain)) {
-    forms.push(inWords(plain, sayYear), forms[0]!.replace(/^one(?=hundred|thousand)/, "a"));
+    forms.push(
+      inWords(plain, sayNumber),
+      inWords(plain, sayYear),
+      forms[0]!.replaceAll("zero", "oh"),
+      forms[0]!.replace(/^one(?=hundred|thousand)/, "a"),
+    );
     if (/^\W*\$1\b(?!\.)/.test(word)) forms.push("onedollar");
   }
   return forms;
 }
+
+/** "1.25" as "one point two five". */
+const digitByDigit = (text: string) =>
+  text.replaceAll(/(?<=\d)\.(\d+)/g, (_, digits: string) => ` point ${[...digits].join(" ")}`);
 
 const inWords = (text: string, say: (digits: string) => string) =>
   text
@@ -169,7 +184,8 @@ const inWords = (text: string, say: (digits: string) => string) =>
     .replaceAll(/[^\p{L}\p{N}]/gu, "");
 
 function sayNumber(digits: string): string {
-  if (digits.length > MOST_DIGITS) return [...digits].map(sayNumber).join("");
+  if (digits.length > MOST_DIGITS || /^0\d/.test(digits))
+    return [...digits].map(sayNumber).join("");
   const number = Number(digits);
   if (number < 20) return SMALL[number]!;
   if (number < 100) return TENS[Math.floor(number / 10) - 2]! + (SMALL[number % 10 || NaN] ?? "");

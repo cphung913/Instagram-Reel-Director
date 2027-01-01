@@ -40,6 +40,9 @@ test.each([
   ["numbers the model writes itself", "3 tips", "Three tips", "Three tips"],
   ["a hundred said with an a", "a hundred days", "100 days", "100 days"],
   ["a decimal", "one point five hours", "1.5 hours", "1.5 hours"],
+  ["a decimal with a zero", "one point oh five percent", "1.05%", "1.05%"],
+  ["a longer decimal", "one point two five", "1.25", "1.25"],
+  ["a time", "at five oh five", "At 5:05", "At 5:05"],
   ["an and sign", "salt and pepper", "Salt & pepper", "Salt & pepper"],
 ])("the script corrects %s", (_, model, script, expected) => {
   expect(said(correctWords(heard(model), script))).toBe(expected);
@@ -67,6 +70,14 @@ test.each([
   ["an amount in digits", "$60", "sixteen dollars", "$60"],
   ["a large amount", "$50,000", "fifteen thousand dollars", "$50,000"],
   ["a percentage in digits", "90%", "nineteen percent", "90%"],
+  ["a plural number", "billions of people", "Millions of people", "billions of people"],
+  ["a word built on a number", "a billionaire", "A millionaire", "A billionaire"],
+  ["the end of a longer number", "twenty one dollars", "$1", "twenty one dollars"],
+  ["the start of a longer number", "twenty one tips", "20 tips", "twenty one tips"],
+  ["a date", "the sixteenth of May", "The fifteenth of May", "The sixteenth of May"],
+  ["a rank", "my seventh try", "My eleventh try", "My seventh try"],
+  ["another decimal", "one point five percent", "1.05%", "one point five percent"],
+  ["a number without its zeros", "agent seven", "Agent 007", "Agent seven"],
   ["a short word that changes the meaning", "you can go", "You can't go", "You can go"],
   ["something else entirely", "buy milk tomorrow", "Stop using timers", "buy milk tomorrow"],
 ])("what was said wins over the script with %s", (_, model, script, expected) => {
