@@ -1,6 +1,6 @@
 import { globSync, readFileSync } from "node:fs";
 import { ESLint } from "eslint";
-import { expect, test } from "vitest";
+import { beforeAll, expect, test } from "vitest";
 
 const eslint = new ESLint();
 
@@ -9,6 +9,10 @@ async function complaints(filePath: string, code: string) {
   const [result] = await eslint.lintText(code, { filePath });
   return result!.messages.map((message) => message.message).join("\n");
 }
+
+// The first use loads every rule and the types of the whole project. That took 28 seconds in CI, next
+// to the tests that convert video, and grows with the project.
+beforeAll(() => complaints("src/server/ideas.ts", ""), 180_000);
 
 test.each([
   ["src/server/ideas.ts", 'export { db } from "@/db/client";', "Take the database as an argument"],
