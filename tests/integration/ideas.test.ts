@@ -11,7 +11,7 @@ import { answers, createUser } from "../support/users";
 const { db, close } = connect(testDatabaseUrl);
 afterAll(close);
 
-test("later suggestions are told what was accepted, rejected and why", async () => {
+test("later suggestions are told what each idea was about, what was decided and why", async () => {
   const { id } = await createUser(db);
   await suggestIdeas(db, id, fakeWriter);
   const [first, second, ...rest] = await listIdeas(db, id, "pending");
@@ -23,11 +23,15 @@ test("later suggestions are told what was accepted, rejected and why", async () 
   const context = suggest.mock.calls[0]![0];
   expect(context.decidedIdeas).toEqual(
     expect.arrayContaining([
-      { hook: first!.hook, accepted: true, reason: null },
-      { hook: second!.hook, accepted: false, reason: "too salesy" },
+      { hook: first!.hook, about: first!.about, accepted: true, reason: null },
+      { hook: second!.hook, about: second!.about, accepted: false, reason: "too salesy" },
     ]),
   );
-  expect(context.undecidedHooks.sort()).toEqual(rest.map((idea) => idea.hook).sort());
+  expect(second!.about).toContain("Sample story");
+  expect(context.undecidedIdeas).toHaveLength(rest.length);
+  expect(context.undecidedIdeas).toEqual(
+    expect.arrayContaining(rest.map(({ hook, about }) => ({ hook, about }))),
+  );
   expect((await getProfile(db, id)).tasteSummary).toContain(first!.hook);
 });
 
@@ -39,6 +43,14 @@ test("ideas are asked for with the whole survey, and keep what the reel is about
   expect(suggest.mock.calls[0]![0]).toMatchObject({ profile: answers, pastReels: [] });
   const saved = await listIdeas(db, id, "pending");
   expect(saved.map((idea) => idea.about)).toContain("Sample story number 1");
+});
+
+test("a typed idea is remembered as what a reel is about, not as an opening line", async () => {
+  const { id } = await createUser(db);
+  await addTypedIdea(db, id, "My first tournament");
+  expect((await creatorContext(db, id)).decidedIdeas).toEqual([
+    { hook: "", about: "My first tournament", accepted: true, reason: null },
+  ]);
 });
 
 test("no taste is claimed before the first decision", async () => {
@@ -82,7 +94,7 @@ test("nobody can decide on, or see, someone else's idea", async () => {
   const [idea] = await listIdeas(db, owner.id, "pending");
   await decideIdea(db, stranger.id, idea!.id, "rejected", null);
   expect(await listIdeas(db, owner.id, "pending")).toHaveLength(5);
-  expect((await creatorContext(db, stranger.id)).undecidedHooks).toEqual([]);
+  expect((await creatorContext(db, stranger.id)).undecidedIdeas).toEqual([]);
 });
 
 test("undecided ideas can't pile up", async () => {

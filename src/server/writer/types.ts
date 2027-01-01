@@ -32,13 +32,18 @@ export type CreatorContext = {
   /** What the creator likes. Theirs to edit, so it outranks anything inferred. */
   tasteSummary: string;
   pastReels: { caption: string | null; postedAt: Date; results: ReelResults }[];
-  decidedIdeas: { hook: string; accepted: boolean; reason: string | null }[];
-  undecidedHooks: string[];
+  decidedIdeas: (IdeaStory & { accepted: boolean; reason: string | null })[];
+  undecidedIdeas: IdeaStory[];
   scriptEdits: { byCreator: boolean; request: string | null; before: PartText; after: PartText }[];
 };
 
-/** `about` is what the reel says after the hook. Empty for an idea the creator typed. */
-export type IdeaText = { hook: string; about: string; fit: string };
+/**
+ * `hook` is the first line said to camera. Empty for an idea the creator typed, where `about` holds
+ * their words, because they were asked what the reel is about.
+ */
+export type IdeaStory = { hook: string; about: string };
+
+export type IdeaText = IdeaStory & { fit: string };
 
 export type Suggestions = {
   tasteSummary: string;

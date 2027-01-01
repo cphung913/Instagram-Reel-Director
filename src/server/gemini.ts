@@ -28,13 +28,18 @@ const DECLINED = new Set<FinishReason | undefined>([
   FinishReason.SPII,
 ]);
 
-export const geminiClient = (apiKey: string, attemptMs = 120_000) =>
+/** The longest a question may take, with a retry and the wait before it. */
+const TOTAL_MS = 270_000;
+
+export const geminiClient = (apiKey: string) =>
   new GoogleGenAI({
     apiKey,
     // Otherwise a variable in the shell could send calls to Google Cloud, which has other terms.
     vertexai: false,
     httpOptions: {
-      timeout: attemptMs,
+      // For each try, and longer than the whole question may take. A try that ran out would be sent
+      // again, and the first can still count against the limit.
+      timeout: TOTAL_MS + 30_000,
       // Not 429. Another try can't help there, and could count against the limit.
       retryOptions: { attempts: 2, httpStatusCodes: [500, 502, 503, 504] },
     },
@@ -44,7 +49,6 @@ export const geminiClient = (apiKey: string, attemptMs = 120_000) =>
 export const data = (value: unknown) =>
   `<data>\n${JSON.stringify(value, null, 1).replaceAll("<", "\\u003c")}\n</data>`;
 
-/** `totalMs` includes a retry and the wait before it. */
 export async function askGemini<Schema extends z.ZodType>(
   { client, model, setting }: Gemini,
   {
@@ -53,7 +57,7 @@ export async function askGemini<Schema extends z.ZodType>(
     schema,
     ifDeclined = "Gemini declined to answer this. Try wording it differently.",
   }: Question<Schema>,
-  totalMs = 270_000,
+  totalMs = TOTAL_MS,
 ): Promise<z.output<Schema>> {
   let response;
   try {
