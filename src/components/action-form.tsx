@@ -53,10 +53,14 @@ export function ActionForm({ action, children, className, pending, keep }: Props
   const ready = useReady();
   const router = useRouter();
   const [typed, setTyped] = useState(false);
+  /** A save found something newer, and that wasn't replaced or looked at yet. */
+  const [outdated, setOutdated] = useState(false);
   const [restored, setRestored] = useState<Unsaved | null>(null);
   const [looked, setLooked] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const messageRef = useRef<HTMLParagraphElement>(null);
+  /** A link was tapped during a save, which outranks where the form would go next. */
+  const leaving = useRef(false);
   const pressed = useRef<HTMLElement | null>(null);
 
   // Not before the page's scripts run, because the server can't know what the tab holds.
@@ -76,13 +80,14 @@ export function ActionForm({ action, children, className, pending, keep }: Props
         const next = await action(previous, form);
         saved = !next.error;
         if (saved) setTyped(false);
+        if (next.version === "newest") setOutdated(true);
         // With a number, the typing was saved and only what came after it failed.
         if (saved || typeof next.version === "number") {
           if (keep) forgetUnsaved(keep);
           setRestored(null);
+          setOutdated(false);
         }
-        // Gone when the user went somewhere else meanwhile.
-        if (next.goTo && formRef.current) router.push(next.goTo);
+        if (next.goTo && !leaving.current) router.push(next.goTo);
         return {
           ...next,
           saves: previous.saves + (next.error ? 0 : 1),
@@ -104,14 +109,16 @@ export function ActionForm({ action, children, className, pending, keep }: Props
     ...(dropped.after === answered ? { answers: answered.answers } : answered),
     saves: answered.saves + dropped.times,
   };
-  const outdated = state.version === "newest";
 
   useEffect(() => {
     if (!keep) return;
     savers.set(keep, async () => {
       const form = formRef.current!;
       // Already being saved. If that fails, the typing is still kept.
-      if (busy) return true;
+      if (busy) {
+        leaving.current = true;
+        return true;
+      }
       // Something newer is saved. Only pressing Save may replace it, never a link.
       if (outdated) return false;
       if (!form.reportValidity()) return false;
@@ -141,6 +148,7 @@ export function ActionForm({ action, children, className, pending, keep }: Props
     if (keep) forgetUnsaved(keep);
     setRestored(null);
     setTyped(false);
+    setOutdated(false);
     setDropped({ times: dropped.times + 1, after: answered });
   };
 
@@ -158,6 +166,10 @@ export function ActionForm({ action, children, className, pending, keep }: Props
         const form = new FormData(event.currentTarget, submitter);
         startTransition(() => dispatch({ form }));
       }}
+      onReset={(event) => {
+        event.preventDefault();
+        drop();
+      }}
       aria-busy={busy}
     >
       <fieldset disabled={busy || !ready}>
@@ -172,7 +184,7 @@ export function ActionForm({ action, children, className, pending, keep }: Props
         </p>
       )}
       {(restored || outdated) && !busy && (
-        <button type="button" className="button quiet" onClick={drop}>
+        <button type="reset" className="button quiet">
           Drop what I typed
         </button>
       )}

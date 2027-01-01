@@ -4,6 +4,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { readUnsaved, savers } from "./unsaved";
 
+/** After any of these, the next tap tries to save again. */
+const CHANGES = ["input", "submit", "reset"];
+
 /** The link this click would follow in this tab, unless it leads nowhere new. */
 function followed(event: MouseEvent): HTMLAnchorElement | null {
   if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
@@ -40,12 +43,10 @@ export function SaveBeforeLeaving() {
     const again = () => setRefused(false);
     // On the window, to come before the link's own handler.
     window.addEventListener("click", onClick, true);
-    window.addEventListener("input", again);
-    window.addEventListener("submit", again);
+    for (const change of CHANGES) window.addEventListener(change, again);
     return () => {
       window.removeEventListener("click", onClick, true);
-      window.removeEventListener("input", again);
-      window.removeEventListener("submit", again);
+      for (const change of CHANGES) window.removeEventListener(change, again);
     };
   }, [refused, router]);
 

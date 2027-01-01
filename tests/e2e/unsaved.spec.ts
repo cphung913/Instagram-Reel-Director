@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { editScript, signIn, signInWithProfile, startReel } from "./support";
+import { answerSurvey, editScript, signIn, signInWithProfile, startReel } from "./support";
 
 const firstPart = (page: Page) => page.getByRole("main").locator("ol > li").first();
 
@@ -160,7 +160,17 @@ test(
     await other.reload();
     await expect(other.getByLabel("Say").first()).toHaveValue("Newer");
 
+    // A Save that is refused for another reason doesn't change that.
+    await part.getByLabel("Say").fill("");
+    await part.getByLabel("Film").fill("");
+    await save.click();
+    await expect(part.getByRole("alert")).toContainText("Write what to say");
+    await part.getByLabel("Say").fill("Mine once more");
+    await page.getByRole("link", { name: "Go to filming" }).click();
+    await expect(page.getByText("Tap again to leave")).toBeVisible();
+
     await part.getByRole("button", { name: "Drop what I typed" }).click();
+    await expect(page.getByText("Tap again to leave")).toBeHidden();
     await expect(part.getByLabel("Say")).toHaveValue("Newer");
     await expect(part.getByRole("alert")).toBeHidden();
     await page.reload();
@@ -186,5 +196,24 @@ test(
     await part.getByRole("button", { name: "Save part 1" }).click();
     await expect(part.getByText("Saved.")).toBeVisible();
     await expect(page.getByText("Tap again to leave")).toBeHidden();
+  },
+);
+
+test(
+  "a link tapped while the survey saves leads where it says",
+  { tag: "@profile" },
+  async ({ page }) => {
+    await signIn(page);
+    await answerSurvey(page);
+    await page.route("**/profile", async (route) => {
+      if (route.request().method() === "POST")
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "Save and see ideas" }).click();
+    await page.getByRole("link", { name: "Reels" }).click();
+    await expect(page.getByText("Nothing in progress")).toBeVisible();
+    await page.getByRole("link", { name: "Profile" }).click();
+    await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
   },
 );
