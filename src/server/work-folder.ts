@@ -2,6 +2,7 @@ import { readdirSync, rmSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { logError } from "./log";
 
 const NAME = /^reel-director-(\d+)-/;
 
@@ -23,8 +24,13 @@ export async function inWorkFolder<T>(work: (folder: string) => Promise<T>): Pro
 export function clearWorkFolders() {
   for (const name of readdirSync(tmpdir())) {
     const pid = Number(NAME.exec(name)?.[1]);
-    if (pid && (pid === process.pid || !isRunning(pid)))
+    if (!pid || (pid !== process.pid && isRunning(pid))) continue;
+    try {
       rmSync(path.join(tmpdir(), name), { recursive: true, force: true });
+    } catch (error) {
+      // Such as one that belongs to another user of this computer.
+      logError("A temporary folder couldn't be removed", error);
+    }
   }
 }
 
