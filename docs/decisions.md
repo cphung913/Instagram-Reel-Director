@@ -125,6 +125,10 @@ never changes which take is in the reel. The measured checks for sideways, very 
 quiet clips still do. Captions wait for real clips too
 ([#7](https://github.com/cphung913/instagram-reel-director/pull/7)).
 
+Gemini looks at one picture a second unless asked for more, and that could miss most of a hook. The app
+asks for four, and for fewer once a take passes 75 seconds, because every picture counts against the
+free plan's limit per minute. Four is a guess until real clips have been tried.
+
 ### "Try again" is advice
 
 December 28, 2026. Only a real problem earns it, and the user can use the take anyway. Length and

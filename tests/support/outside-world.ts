@@ -20,7 +20,12 @@ async function answer(body: string): Promise<unknown> {
     if (!data.words) return null;
     const { notes, ...rest } = critique;
     const asked = Object.keys(wanted.notes.properties);
-    const found = Object.fromEntries(notes.map(({ area, ...note }) => [area, note]));
+    const found = Object.fromEntries(
+      notes.map(({ area, at, ...note }) => [
+        area,
+        { ...note, at: at === null ? null : `00:0${at}` },
+      ]),
+    );
     const plain = { seen: "Nothing stands out.", verdict: "good", at: null, fix: "" };
     return {
       ...rest,
