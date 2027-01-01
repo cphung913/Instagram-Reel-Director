@@ -166,6 +166,15 @@ December 28, 2026. A slow rewrite or a second tab used to replace newer text sil
 has a version, and an outdated change is refused with the typing kept
 ([#5](https://github.com/cphung913/instagram-reel-director/pull/5)).
 
+### Leaving a page saves what was typed
+
+January 1, 2027. "Go to filming" used to drop unsaved script edits. Links now save first. Saving on
+every pause was the other choice, but each save becomes an example that later scripts learn from, and
+half a sentence is a bad one. If a save fails, the first tap stays and the next one leaves, so an
+unfinished survey traps nobody. Browsers can't reliably hold back a reload or the back button, so
+unsaved typing is also kept in the browser tab, together with the version it builds on. Closing the
+tab drops it.
+
 ### The worker gets one app secret
 
 December 31, 2026. The worker opens files that come from outside, so it knows only the database, the
