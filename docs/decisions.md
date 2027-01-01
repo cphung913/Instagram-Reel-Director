@@ -182,11 +182,25 @@ December 31, 2026. The worker opens files that come from outside, so it knows on
 bucket and `GEMINI_API_KEY`, which it needs to have takes watched. ffmpeg is given none of them
 ([#6](https://github.com/cphung913/instagram-reel-director/pull/6)).
 
-### The critique runs in the job that prepares the take
+### The critique has a queue of its own
 
-December 31, 2026. A worker of the previous version ignores a clip job for a take that is ready,
-while it would mistake a new kind of job for an export and delete the take's files. The price is that
-other uploads and finished reels wait until the critique is in.
+January 1, 2027. It used to run in the job that prepares the take, because an older worker would
+mistake a new kind of job for an export and delete the take's files. With a 20-second critique, the
+third of three short takes was then ready after 48 seconds. An older worker never looks in the new
+queue, so the risk is gone. The worker still does one critique at a time, because Gemini's free plan
+limits requests per minute.
+
+### The website finds the worker by its database connections
+
+January 1, 2027. A worker that isn't running used to look like slow work for an hour. Postgres lists
+who is connected, and that is right within a second, also after a crash and for a worker in Docker. A
+table with a regular sign of life would need a migration and a guess at how late is too late. Reopen
+this if a connection pooler such as PgBouncer comes between, because it hides the names.
+
+### A worker without HDR conversion still starts
+
+January 1, 2027. Homebrew's plain ffmpeg can't convert HDR, but everything else works. The worker says
+so when it starts, and an HDR take fails with what to install. Without any ffmpeg it doesn't start.
 
 ### Gemini writes, on its free tier
 

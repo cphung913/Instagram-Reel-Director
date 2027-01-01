@@ -7,6 +7,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { ClipUpload } from "@/components/clip-upload";
 import { ReelSteps, stepPath } from "@/components/reel-steps";
 import { Shell } from "@/components/shell";
+import { WorkerNotice } from "@/components/worker-notice";
 import { db } from "@/db/client";
 import type { Clip, Part } from "@/db/schema";
 import {
@@ -17,6 +18,7 @@ import {
   scriptChanged,
 } from "@/server/clips";
 import { isId } from "@/server/fields";
+import { workerIsRunning } from "@/server/queue";
 import { getReel } from "@/server/scripts";
 import { requireUser } from "@/server/session";
 import { choose, critique, retry } from "./actions";
@@ -34,6 +36,8 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
     parts.map((part) => part.id),
   );
   const chosen = parts.filter((part) => part.chosenClipId).length;
+  const waiting = clips.some((clip) => clip.status === "processing" || beingWatched(clip));
+  const noWorker = waiting && !(await workerIsRunning(db()));
 
   return (
     <Shell title={reel.title}>
@@ -54,7 +58,8 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
       <p>
         {chosen} of {parts.length} parts have a take to use.
       </p>
-      {clips.some((clip) => clip.status === "processing" || beingWatched(clip)) && <AutoRefresh />}
+      {waiting && <AutoRefresh />}
+      {noWorker && <WorkerNotice />}
       <ol className="ideas">
         {parts.map((part, index) => {
           const takes = clips.filter((clip) => clip.partId === part.id);
@@ -75,7 +80,7 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
                 <ul className="ideas">
                   {takes.map((clip, i) => (
                     <li key={clip.id} className="take">
-                      <Take clip={clip} part={part} number={takes.length - i} />
+                      <Take clip={clip} part={part} number={takes.length - i} noWorker={noWorker} />
                     </li>
                   ))}
                 </ul>
@@ -93,7 +98,9 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
   );
 }
 
-function Take({ clip, part, number }: { clip: Clip; part: Part; number: number }) {
+type TakeProps = { clip: Clip; part: Part; number: number; noWorker: boolean };
+
+function Take({ clip, part, number, noWorker }: TakeProps) {
   const inUse = part.chosenClipId === clip.id;
   return (
     <>
@@ -109,7 +116,11 @@ function Take({ clip, part, number }: { clip: Clip; part: Part; number: number }
         {inUse && <span className="badge">In the reel</span>}
       </div>
       {clip.status === "processing" && !canRetry(clip) && (
-        <p className="muted">Checking this take. You can close the page and come back.</p>
+        <p className="muted">
+          {noWorker
+            ? "This take waits for the worker."
+            : "Checking this take. You can close the page and come back."}
+        </p>
       )}
       {canRetry(clip) && (
         <>
@@ -142,7 +153,10 @@ function Take({ clip, part, number }: { clip: Clip; part: Part; number: number }
             aria-label={`Take ${number}`}
           />
           {beingWatched(clip) && (
-            <p className="muted">AI is watching this take. You can use it or film on meanwhile.</p>
+            <p className="muted">
+              {noWorker ? "AI feedback waits for the worker." : "AI is watching this take."} You can
+              use it or film on meanwhile.
+            </p>
           )}
           {clip.critiqueStatus === "ready" && clip.critique && (
             <TakeCritique critique={clip.critique} number={number} />

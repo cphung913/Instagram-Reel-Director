@@ -16,3 +16,24 @@ export default async function setup() {
   await migrate(db, { migrationsFolder: "drizzle" });
   await close();
 }
+
+/** A database of its own, for a test whose worker must not take the jobs of other tests. */
+export async function separateDatabase(name: string) {
+  const url = new URL(testDatabaseUrl);
+  url.pathname = `/reel_${name}_test`;
+  const admin = connect(testDatabaseUrl);
+  const drop = sql.raw(`drop database if exists reel_${name}_test with (force)`);
+  await admin.db.execute(drop);
+  await admin.db.execute(sql.raw(`create database reel_${name}_test`));
+  const { db, close } = connect(url.href);
+  await migrate(db, { migrationsFolder: "drizzle" });
+  return {
+    url: url.href,
+    db,
+    async remove() {
+      await close();
+      await admin.db.execute(drop);
+      await admin.close();
+    },
+  };
+}
