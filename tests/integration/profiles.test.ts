@@ -9,6 +9,7 @@ import {
   getProfile,
   importPastReels,
   saveProfile,
+  surveyFrom,
   surveyDone,
 } from "@/server/profiles";
 import { testDatabaseUrl } from "../support/database";
@@ -68,6 +69,34 @@ test("reading reels again leaves a confirmed profile alone", async () => {
   await importPastReels(db, user, { ...services, writer: { ...fakeWriter, draftProfile } });
   expect(draftProfile).not.toHaveBeenCalled();
   expect(await getProfile(db, user.id)).toMatchObject({ topics: "chess", confirmed: true });
+});
+
+const asForm = (filled: Record<string, string>) => {
+  const form = new FormData();
+  for (const [name, answer] of Object.entries(filled)) form.set(name, answer);
+  return form;
+};
+
+test("a long answer fits, and one that doesn't is sent back naming the question", () => {
+  const long = { ...answers, audienceQuestions: "a".repeat(3000) };
+  expect(surveyFrom(asForm(long))).toEqual(long);
+  expect(() => surveyFrom(asForm({ ...answers, audienceQuestions: "a".repeat(3001) }))).toThrow(
+    "Please keep “What do they ask or get stuck on, and what do you tell them?” under 3000",
+  );
+});
+
+test("a draft from past reels is never too long to save", async () => {
+  const user = await createUser(db);
+  const long = "a".repeat(4000);
+  const writer = {
+    ...fakeWriter,
+    draftProfile: async () => ({ topics: long, audience: long, style: long }),
+  };
+  await importPastReels(db, user, { ...services, writer });
+  const { topics, audience, style } = await getProfile(db, user.id);
+  const drafted = { ...answers, topics, audience, style };
+  await saveProfile(db, user.id, surveyFrom(asForm(drafted)));
+  expect((await getProfile(db, user.id)).style).toHaveLength(3000);
 });
 
 test("a profile confirmed while the draft is being written wins", async () => {

@@ -70,6 +70,20 @@ test("no taste is claimed before the first decision", async () => {
   expect((await getProfile(db, id)).tasteSummary).toBe("Likes chess");
 });
 
+test("a taste summary is never longer than the profile page can save", async () => {
+  const { id } = await createUser(db);
+  await addTypedIdea(db, id, "Something I like");
+  const wordy = {
+    ...fakeWriter,
+    suggestIdeas: async () => ({
+      tasteSummary: "a".repeat(2500),
+      ideas: [{ hook: "Hook", about: "", fit: "" }],
+    }),
+  };
+  await suggestIdeas(db, id, wordy);
+  expect((await getProfile(db, id)).tasteSummary).toHaveLength(2000);
+});
+
 test("an edited taste summary is never overwritten", async () => {
   const { id } = await createUser(db);
   await saveProfile(db, id, answers, { shown: "", text: "Mine" });

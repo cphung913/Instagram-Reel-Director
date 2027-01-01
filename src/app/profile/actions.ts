@@ -7,10 +7,11 @@ import { env } from "@/env";
 import { text } from "@/server/fields";
 import { withUser, type FormState } from "@/server/form";
 import { instagram } from "@/server/instagram";
-import { deleteAccount, importPastReels, saveProfile } from "@/server/profiles";
+import { deleteAccount, importPastReels, saveProfile, surveyFrom } from "@/server/profiles";
 import { session } from "@/server/session";
 import { storage } from "@/server/storage";
 import { writer } from "@/server/writer";
+import { MAX_TASTE } from "@/survey";
 
 export async function readReels(): Promise<FormState> {
   const result = await withUser(async (user) => {
@@ -39,19 +40,12 @@ export async function save(_state: FormState, form: FormData): Promise<FormState
     await saveProfile(
       db(),
       user.id,
-      {
-        topics: text(form, "topics"),
-        background: text(form, "background"),
-        audience: text(form, "audience"),
-        audienceQuestions: text(form, "audienceQuestions"),
-        style: text(form, "style"),
-        opinions: text(form, "opinions"),
-        goal: text(form, "goal"),
-        filming: text(form, "filming"),
-        avoid: text(form, "avoid"),
-      },
+      surveyFrom(form),
       form.has("tasteShown")
-        ? { shown: text(form, "tasteShown", 5000), text: text(form, "tasteSummary", 2000) }
+        ? {
+            shown: text(form, "tasteShown", 5000),
+            text: text(form, "tasteSummary", MAX_TASTE, "Your taste so far"),
+          }
         : undefined,
     );
     // Before leaving, or the back button would show the page from before the save.

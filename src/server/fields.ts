@@ -2,13 +2,14 @@ import { UserError } from "./errors";
 
 /**
  * A trimmed text field. Browsers send line breaks as CRLF, which is undone here.
- * The null character is dropped, because Postgres refuses it.
+ * The null character is dropped, because Postgres refuses it. `label` names the field in messages.
  */
-export function text(form: FormData, name: string, max = 1000): string {
+export function text(form: FormData, name: string, max = 1000, label?: string): string {
   const value = form.get(name);
   const trimmed =
     typeof value === "string" ? value.replaceAll("\r\n", "\n").replaceAll("\0", "").trim() : "";
-  if (trimmed.length > max) throw new UserError(`Please keep it under ${max} characters.`);
+  if (trimmed.length > max)
+    throw new UserError(`Please keep ${label ? `“${label}”` : "it"} under ${max} characters.`);
   return trimmed;
 }
 
