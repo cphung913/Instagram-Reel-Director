@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { liveInstagram } from "@/server/instagram/live";
+import { logError } from "@/server/log";
 
 const config = {
   appId: "app",
@@ -173,4 +174,68 @@ test("a slow Instagram is given up on, and what it did send is kept", async () =
   const { reels, refused } = await instagram.recentReels(account, 20);
   expect(reels.map((r) => r.results)).toEqual([{}, {}]);
   expect(refused).toContain("captions");
+});
+
+const refusing = (error: object, status = 400) =>
+  liveInstagram({ ...config, fetch: async () => Response.json({ error }, { status }) });
+
+// The sign-in messages are Meta's wording as other developers report it.
+test.each([
+  ["secret", { message: "Error validating client secret.", code: 1 }, 400],
+  ["redirect", { message: "Error validating verification code.", code: 100, error_subcode: 36008 }],
+  ["redirect", { message: "Please make sure your redirect_uri is identical", code: 100 }],
+  ["expired", { message: "This authorization code has been used.", code: 100 }],
+  ["access", { message: "Error validating access token", code: 190 }],
+  ["permission", { message: "Permission denied", code: 10 }],
+  ["limit", { message: "Application request limit reached", code: 4 }],
+  ["busy", { message: "Service temporarily unavailable", code: 2 }, 503],
+  ["unknown", { message: "Invalid parameter", code: 100 }],
+] as const)("a refusal is told apart: %s %j", async (reason, error, status = 400) => {
+  const thrown = await refusing(error, status)
+    .signIn("code-1")
+    .catch((e: Error) => e);
+  expect(thrown).toMatchObject({ reason });
+});
+
+test("no answer at all is Instagram being busy", async () => {
+  const down = liveInstagram({ ...config, fetch: () => Promise.reject(new Error("offline")) });
+  await expect(down.signIn("c")).rejects.toMatchObject({ reason: "busy" });
+});
+
+test("what Meta said is logged, without the secret, code or a token it repeats", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const token = "EAAB".padEnd(60, "x1");
+  const message = `Bad secret hush for code-1\nfake line, malformed ${token}`;
+  logError(
+    "Failed",
+    await refusing({ message, code: 1 })
+      .signIn("code-1")
+      .catch((e: Error) => e),
+  );
+  const logged = String(log.mock.lastCall![1]);
+  expect(logged).toContain(
+    "Meta: Bad secret [hidden] for [hidden] fake line, malformed [hidden] (code 1, subcode none)",
+  );
+  expect(logged).not.toMatch(/hush|code-1|EAAB/);
+});
+
+test("the reason details were refused is passed on, a limit before anything else", async () => {
+  const send = async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/178/media")) return Response.json({ data: [reel("1")] });
+    const code = url.searchParams.get("metric") === "likes" ? 4 : 10;
+    return Response.json({ error: { message: "No", code } }, { status: 400 });
+  };
+  const { problem } = await liveInstagram({ ...config, fetch: send }).recentReels(account, 20);
+  expect(problem).toMatchObject({ reason: "limit" });
+});
+
+test.each([
+  [2, true],
+  [3, false],
+])("of %i reels, reading 2 says whether that was all: %s", async (count, listedAll) => {
+  const { instagram } = answering({
+    "/v26.0/178/media": { data: Array.from({ length: count }, (_, i) => reel(String(i))) },
+  });
+  expect(await instagram.recentReels(account, 2)).toMatchObject({ listedAll });
 });

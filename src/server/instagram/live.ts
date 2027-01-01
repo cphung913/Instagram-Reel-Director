@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { InstagramError, refused as refusedBy } from "./errors";
 import type { Instagram, PastReel, ReelResults } from "./types";
 
 const VERSION = "v26.0";
@@ -45,8 +46,6 @@ const insight = z.object({
   ),
 });
 
-export class InstagramError extends Error {}
-
 type Config = {
   appId: string;
   appSecret: string;
@@ -66,17 +65,21 @@ export function liveInstagram(config: Config): Instagram {
 
   async function call<T>(schema: z.ZodType<T>, url: string, init?: RequestInit): Promise<T> {
     // Messages name only the path: the query string can carry tokens.
-    const where = new URL(url).pathname;
+    const { pathname: where, searchParams } = new URL(url);
+    const secrets = ["client_secret", "code", "access_token"].flatMap((name) =>
+      searchParams.getAll(name),
+    );
     const limits = [AbortSignal.timeout(30_000), init?.signal].filter((limit) => !!limit);
     const signal = AbortSignal.any(limits);
     let response: Response;
     try {
       response = await send(url, { ...init, signal });
     } catch {
-      throw new InstagramError(`Instagram did not answer (${where})`);
+      throw new InstagramError(`Instagram did not answer (${where})`, "busy");
     }
-    if (!response.ok) throw new InstagramError(`Instagram said ${response.status} (${where})`);
-    const parsed = schema.safeParse(await response.json().catch(() => null));
+    const body: unknown = await response.json().catch(() => null);
+    if (!response.ok) throw refusedBy(response.status, body, where, secrets);
+    const parsed = schema.safeParse(body);
     if (!parsed.success) throw new InstagramError(`Unexpected answer from Instagram (${where})`);
     return parsed.data;
   }
@@ -87,16 +90,6 @@ export function liveInstagram(config: Config): Instagram {
     params: Record<string, string>,
     signal?: AbortSignal,
   ) => call(schema, `${GRAPH}/${path}?${new URLSearchParams(params)}`, { signal });
-
-  /** Asked for one at a time, so a refused field can't hide the rest. */
-  async function optional<T>(request: Promise<T>): Promise<T | undefined> {
-    try {
-      return await request;
-    } catch (error) {
-      if (error instanceof InstagramError) return undefined;
-      throw error;
-    }
-  }
 
   return {
     authorizeUrl(state, { popup }) {
@@ -139,6 +132,7 @@ export function liveInstagram(config: Config): Instagram {
         get(schema, path, { ...params, access_token: accessToken }, deadline);
       const videos: z.output<typeof media>["data"] = [];
       let after: string | undefined;
+      let listedAll = false;
       for (let page = 0; page < 10 && videos.length < limit; page++) {
         const answer = await read(media, `${id}/media`, {
           fields: "id,media_type,permalink,timestamp",
@@ -147,10 +141,25 @@ export function liveInstagram(config: Config): Instagram {
         });
         videos.push(...answer.data.filter((m) => m.media_type === "VIDEO"));
         after = answer.paging?.next && answer.paging.cursors?.after;
-        if (!after) break;
+        if (!after) {
+          listedAll = videos.length <= limit;
+          break;
+        }
       }
 
       const refused = new Set<string>();
+      let problem: InstagramError | null = null;
+      /** Asked for one at a time, so a refused field can't hide the rest. */
+      const optional = async <T>(request: Promise<T>): Promise<T | undefined> => {
+        try {
+          return await request;
+        } catch (error) {
+          if (!(error instanceof InstagramError)) throw error;
+          // A limit explains the most, because every request after it fails too.
+          if (!problem || error.reason === "limit") problem = error;
+          return undefined;
+        }
+      };
       const describe = async (video: (typeof videos)[number]): Promise<PastReel> => {
         const [caption, ...values] = await Promise.all([
           optional(
@@ -185,7 +194,7 @@ export function liveInstagram(config: Config): Instagram {
 
       const reels: PastReel[] = [];
       for (const video of videos.slice(0, limit)) reels.push(await describe(video));
-      return { reels, refused: [...refused] };
+      return { reels, listedAll, refused: [...refused], problem };
     },
   };
 }
