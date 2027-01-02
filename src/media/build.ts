@@ -1,6 +1,11 @@
-import { writeFile } from "node:fs/promises";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { UserError } from "@/server/errors";
+import { captionFile, FONT_FILE, phrases } from "./captions";
 import { AUDIO, COLOUR, MP4, VIDEO } from "./convert";
+import { correctWords } from "./correct-words";
+import { canDrawCaptions } from "./filters";
+import type { Hear } from "./hear";
 import { loudness } from "./measure";
 import { run, upload } from "./run";
 
@@ -24,14 +29,28 @@ const TARGET = -14;
 /** More than this would mostly make the room's noise louder. */
 const MAX_BOOST = 20;
 
-export type Take = { file: string; seconds: number; speaks: boolean };
+/** `words` is what the script says, and empty for a shot without any. */
+export type Take = { file: string; seconds: number; words: string };
 
-/** Joins converted clips into one video: silence cut at both ends, volume evened out. */
-export async function build(takes: Take[], folder: string, output: string) {
+/**
+ * Joins converted clips into one video: silence cut at both ends, volume evened out. With `hear`,
+ * what is said shows as captions.
+ */
+export async function build(takes: Take[], folder: string, output: string, hear?: Hear) {
+  if (hear) {
+    if (!(await canDrawCaptions()))
+      throw new UserError(
+        "The worker's ffmpeg can't draw captions. Install ffmpeg-full as the README says, restart the worker and try again, or build the reel without captions.",
+      );
+    // Apart from the takes, because every file in the folder of fonts is read into memory.
+    await mkdir(fontsIn(folder), { recursive: true });
+    await copyFile(FONT_FILE, path.join(fontsIn(folder), "captions.ttf"));
+  }
   const names: string[] = [];
   for (const [i, take] of takes.entries()) {
     const name = `cut-${i}.mov`;
-    await cut(take, path.join(folder, name));
+    const captions = path.join(folder, `captions-${i}.ass`);
+    await cut(take, path.join(folder, name), hear && { hear, file: captions });
     names.push(name);
   }
   const list = path.join(folder, "cuts.txt");
@@ -42,10 +61,24 @@ export async function build(takes: Take[], folder: string, output: string) {
   ]);
 }
 
-async function cut({ file, seconds, speaks }: Take, output: string) {
+async function cut(
+  { file, seconds, words }: Take,
+  output: string,
+  captions?: { hear: Hear; file: string },
+) {
+  const speaks = Boolean(words);
   const volume = await loudness(file);
   const { start, end } =
     speaks && volume !== null ? await speech(file, seconds, volume) : { start: 0, end: seconds };
+  const picture = ["fps=30", "tpad=stop_mode=clone:stop_duration=1"];
+  // Without words in the script there is only background, which could be a song or someone passing.
+  if (captions && speaks && volume !== null) {
+    const folder = path.dirname(captions.file);
+    const said = correctWords(await captions.hear(file, folder), words);
+    await writeFile(captions.file, captionFile(phrases(said, start, end)));
+    picture.push(`ass=${quoted(captions.file)}:fontsdir=${quoted(fontsIn(folder))}`);
+  }
+  picture.push("format=yuv420p", COLOUR);
   const frames = Math.max(Math.round((end - start) / FRAME), 1);
   // Without words there is only background, which stays as filmed unless it would drown the voice.
   const boost = volume === null ? 0 : Math.min(TARGET - volume, speaks ? MAX_BOOST : 0);
@@ -59,11 +92,17 @@ async function cut({ file, seconds, speaks }: Take, output: string) {
   await run("ffmpeg", [
     ...["-y", "-nostats", "-loglevel", "error", "-ss", start.toFixed(3), ...upload(file)],
     ...["-map", "0:v:0", "-map", "0:a:0", "-t", String(frames * FRAME)],
-    ...["-vf", `fps=30,tpad=stop_mode=clone:stop_duration=1,format=yuv420p,${COLOUR}`],
+    ...["-vf", picture.join(",")],
     // The sound stays uncompressed until the end, because joining compressed sound clicks.
     ...["-af", sound.join(","), ...VIDEO, "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", output],
   ]);
 }
+
+const fontsIn = (folder: string) => path.join(folder, "fonts");
+
+/** A path inside a filter, where ffmpeg gives quotes, colons and backslashes a meaning, twice. */
+const quoted = (file: string) =>
+  file.replaceAll(/[\\':]/g, "\\$&").replaceAll(/[\\'[\],;]/g, "\\$&");
 
 /**
  * Where the talking starts and ends. Pauses in between stay as they are. When in doubt it cuts less,

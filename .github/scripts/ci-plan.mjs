@@ -58,6 +58,11 @@ const rules = [
   [/^(\.gitignore|docker-compose\.yml)$/, code],
   // Read by tests/unit/project-rules.test.ts, which no import leads to.
   [/^eslint\.config\.mjs$|^\.github\/workflows\/(?!ci\.yml)/, { ...code, tests: "all" }],
+  // No import leads to the script, and only the image has the speech model.
+  [
+    /^src\/media\/(hear\.ts|transcribe\.mjs)$|^scripts\/get-speech-model\.mjs$/,
+    { ...code, tests: "all", tags: [core, "finish"], image: true },
+  ],
   [/^\.github\/scripts\/(?!ci-plan)|^scripts\//, { ...code, tests: "all" }],
   [/^vitest\.config\.ts$/, { ...code, tests: "all" }],
   // Read as text by tests/unit/e2e-settings.test.ts and tests/unit/covers.test.ts.

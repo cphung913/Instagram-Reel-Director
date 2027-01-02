@@ -25,12 +25,14 @@ export function stopPrograms() {
 /** Whether work failed only because the worker is stopping, which says nothing about the video. */
 export const isStopping = () => stopping;
 
-/** Runs ffmpeg or ffprobe. Neither is given the app's settings, which hold secrets. */
-export function run(command: "ffmpeg" | "ffprobe", args: string[]) {
+/** Runs ffmpeg, ffprobe or a script. None is given the app's settings, which hold secrets. */
+export function run(command: "ffmpeg" | "ffprobe" | "node", args: string[]) {
   return new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
     if (stopping)
       return reject(new Error(`${command} didn't start, because the worker is stopping`));
-    const child = spawn(command, ["-hide_banner", ...args], {
+    const [program, options] =
+      command === "node" ? [process.execPath, args] : [command, ["-hide_banner", ...args]];
+    const child = spawn(program, options, {
       env: { PATH: process.env.PATH, NODE_ENV: process.env.NODE_ENV },
       stdio: ["ignore", "pipe", "pipe"],
       timeout: TIMEOUT_MS,

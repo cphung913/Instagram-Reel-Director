@@ -44,7 +44,8 @@ export default async function FinishPage({ params }: PageProps<"/reels/[id]/fini
   const noWorker = latest?.status === "processing" && !(await workerIsRunning(db()));
   const ready = exports.find((made) => made.status === "ready");
   const current = ready && isMadeOf(ready, parts);
-  const failed = !current && (stuck || latest?.status === "failed");
+  // A build that failed after the reel went back to how this video has it doesn't matter any more.
+  const failed = (stuck || latest?.status === "failed") && (!current || isMadeOf(latest, parts));
 
   return (
     <Shell title={reel.title} working={isWorking(user)}>
@@ -85,6 +86,14 @@ export default async function FinishPage({ params }: PageProps<"/reels/[id]/fini
           <SaveVideo src={`/api/exports/${ready.id}/video`} name={fileName(reel.title)} />
         </section>
       )}
+      {current && !building && (
+        <ActionForm action={buildReel} pending="Starting">
+          <input type="hidden" name="reel" value={reel.id} />
+          <button name="captions" value={ready.captions ? "no" : "yes"} className="button quiet">
+            Build it again {ready.captions ? "without" : "with"} captions
+          </button>
+        </ActionForm>
+      )}
       {!current &&
         !building &&
         (missing.length ? (
@@ -96,10 +105,25 @@ export default async function FinishPage({ params }: PageProps<"/reels/[id]/fini
           <div className="stack">
             <p>
               Your takes are joined in script order. Silence before the first and after the last
-              word of each take is cut, and the volume is evened out. There are no captions yet.
+              word of each take is cut, and the volume is evened out.
             </p>
-            <ActionForm action={buildReel} pending="Starting">
+            <ActionForm action={buildReel} pending="Starting" className="stack">
               <input type="hidden" name="reel" value={reel.id} />
+              <label className="check">
+                <input
+                  type="checkbox"
+                  name="captions"
+                  value="yes"
+                  defaultChecked={latest?.captions ?? true}
+                />
+                <span>
+                  Add captions
+                  <span className="muted">
+                    {" "}
+                    of what you say, in parts that have words. Only English works for now.
+                  </span>
+                </span>
+              </label>
               <button className="button">
                 {failed ? "Try again" : ready ? "Build it again" : "Build reel"}
               </button>

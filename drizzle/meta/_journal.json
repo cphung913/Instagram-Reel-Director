@@ -57,6 +57,13 @@
       "when": 1798727157340,
       "tag": "0007_survey",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798846327695,
+      "tag": "0008_captions",
+      "breakpoints": true
     }
   ]
 }
