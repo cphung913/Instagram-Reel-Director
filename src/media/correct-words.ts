@@ -40,6 +40,10 @@ const SAME_SOUND = [
 /** Left out of the word list, which has no names. */
 const NAMED_DAYS =
   /^((mon|tues|wednes|thurs|fri|satur|sun)day|january|february|april|june|july|september|october|november|december)s?$/;
+const ENDING = /(s|es|d|ed)$/;
+/** What turns a word into another one, often its opposite. */
+const PREFIX =
+  /^(un|under|over|up|down|out|in|im|re|de|dis|mis|non|pre|pro|anti|counter|super|sub|hyper|hypo)/;
 
 /**
  * Gives the words that were heard the script's spelling. What was said wins: words that were left out
@@ -186,19 +190,34 @@ const hasNumber = (text: string) =>
     .some((part) => COUNTS.has(part));
 
 let list: Set<string> | undefined;
-/** Whether this is an English word that isn't a name. The list has 275,000, with all their endings. */
+/**
+ * Whether this is made of English words, and not a name. The list has 275,000 with all their endings,
+ * but not every new one, such as "unfollow".
+ */
 function isOrdinary(text: string): boolean {
   list ??= new Set(readFileSync(WORD_LIST, "utf8").split("\n"));
-  const [word, ending] = text
-    .toLowerCase()
-    .replaceAll("’", "'")
-    .replaceAll(/^[^\p{L}]+|[^\p{L}]+$/gu, "")
-    .split("'") as [string, string?];
-  // Such as "shouldn't" and "they'll", while "Phoebe's" is as much a name as "Phoebe".
-  if (ending && ending !== "s") return true;
-  return word
-    .split("-")
-    .every((part) => part.length < LETTERS_TO_COMPARE || list!.has(part) || NAMED_DAYS.test(part));
+  const known = (word: string) =>
+    word.length < LETTERS_TO_COMPARE ||
+    list!.has(word) ||
+    list!.has(word.replace(ENDING, "")) ||
+    NAMED_DAYS.test(word);
+  // Such as "skincare". Shorter halves would also be found in names.
+  const joined = (word: string) =>
+    Array.from({ length: Math.max(word.length - 7, 0) }, (_, i) => i + 4).some(
+      (at) => list!.has(word.slice(0, at)) && known(word.slice(at)),
+    );
+  // Also "simple—millions", which has no space to part it.
+  const parts =
+    text
+      .toLowerCase()
+      .replaceAll("’", "'")
+      .match(/[\p{L}']+/gu) ?? [];
+  return parts.every((part) => {
+    // Such as "shouldn't" and "they'll", while "Phoebe's" is as much a name as "Phoebe".
+    if (/\p{L}'(t|d|m|ll|re|ve)$/u.test(part)) return true;
+    const word = part.replace(/'s?$/, "").replaceAll("'", "");
+    return known(word) || known(word.replace(PREFIX, "")) || joined(word);
+  });
 }
 
 /** The letters of a word as it may be said, with several ways for a number: "$2" is "twodollars". */

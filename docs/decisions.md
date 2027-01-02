@@ -172,7 +172,8 @@ and takes twice the memory. The script fixes most spelling, so the small one com
 - Only names, and sounds that the model wrote down as no word, take the script's spelling when they look
   alike. Comparing all words that way turned "should" into "shouldn't". The `word-list` package tells
   which words are ordinary. So one ordinary word misheard as another stays wrong, and one name said
-  instead of a similar one shows as the script's.
+  instead of a similar one shows as the script's. A name that is
+  also an English word, such as "Anthropic", is only corrected when the model writes no word at all.
 - Long takes are heard in stretches of up to 30 seconds, because five minutes at once took 3 GB.
 - It is a program of its own, because the model blocks its process and has to stop with the worker.
 - Parts without words in the script get no captions, even if someone speaks in them.
