@@ -179,11 +179,15 @@ test("an upload stays in view on other pages and on return", { tag: "@film" }, a
   await expect(part.getByLabel("Add a take")).toBeDisabled();
   await expect(elsewhere).toBeHidden();
 
-  // It also arrives when another page is open.
+  // It also arrives when another page is open. Until then the browser warns before closing the tab.
   await page.getByRole("link", { name: "Ideas", exact: true }).click();
   await expect(elsewhere).toBeVisible();
+  const closesQuietly = () =>
+    page.evaluate(() => dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  expect(await closesQuietly()).toBe(false);
   release();
   await expect(elsewhere).toBeHidden();
+  expect(await closesQuietly()).toBe(true);
   await page.goBack();
   await expect(part.getByText("Take 1", { exact: true })).toBeVisible();
 });
@@ -212,3 +216,27 @@ test("an upload that fails on another page says so there", { tag: "@film" }, asy
   await elsewhere.getByRole("button", { name: "Dismiss" }).click();
   await expect(elsewhere).toBeHidden();
 });
+
+test(
+  "an upload for a part that was deleted says so on the filming page",
+  { tag: "@film" },
+  async ({ page }) => {
+    await startReel(page);
+    const release = await holdUploads(page);
+    const parts = page.getByRole("main").locator("ol > li");
+    await parts
+      .nth(2)
+      .getByLabel("Add a take")
+      .setInputFiles(await makeClip());
+    await editScript(page);
+    await page.getByText("Delete part 3").click();
+    await parts.nth(2).getByRole("button", { name: "Delete part" }).click();
+    await expect(parts).toHaveCount(2);
+    await page.getByRole("link", { name: "Go to filming" }).click();
+    await expect(page).toHaveURL(/\/film$/);
+    const uploads = page.getByRole("list", { name: "Uploads" });
+    await expect(uploads).toContainText("Uploading a take for part 3");
+    release();
+    await expect(uploads.getByRole("alert")).toContainText("That part no longer exists.");
+  },
+);

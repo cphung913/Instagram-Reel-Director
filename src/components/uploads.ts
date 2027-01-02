@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 import { MAX_CLIP_BYTES, MAX_CLIP_MB, PIECE_BYTES, pieceSizes } from "@/clip-size";
 
 /** One file on its way, or one that didn't make it. */
@@ -18,17 +18,30 @@ export type Upload = {
  * they go on when the user opens another one.
  */
 let uploads: Upload[] = [];
-const none: Upload[] = [];
+/** The parts on the page now, which show their own upload. */
+let partsShown: string[] = [];
+const none: never[] = [];
 const listeners = new Set<() => void>();
 
 const isRunning = (upload: Upload) => !upload.error;
 const warn = (event: BeforeUnloadEvent) => event.preventDefault();
 
-function replace(partId: string, upload?: Upload) {
-  uploads = [...uploads.filter((other) => other.partId !== partId), ...(upload ? [upload] : [])];
+/** Keeps each upload at its place, because its progress changes many times a second. */
+export function withUpload(list: Upload[], upload: Upload): Upload[] {
+  const known = list.some(({ partId }) => partId === upload.partId);
+  if (!known) return [...list, upload];
+  return list.map((other) => (other.partId === upload.partId ? upload : other));
+}
+
+function keep(changed: Upload[]) {
+  uploads = changed;
   // Closing the tab or reloading it is what ends an upload.
   if (uploads.some(isRunning)) window.addEventListener("beforeunload", warn);
   else window.removeEventListener("beforeunload", warn);
+  tell();
+}
+
+function tell() {
   for (const listener of listeners) listener();
 }
 
@@ -37,14 +50,39 @@ function subscribe(listener: () => void) {
   return () => void listeners.delete(listener);
 }
 
-export const useUploads = () =>
+const useUploads = () =>
   useSyncExternalStore(
     subscribe,
     () => uploads,
     () => none,
   );
 
-export const forgetUpload = (partId: string) => replace(partId);
+/** The upload of a part that is on the page, which then shows it itself. */
+export function useUploadOf(partId: string): Upload | undefined {
+  // Before the page is painted, or the upload would show twice for a moment.
+  useLayoutEffect(() => {
+    partsShown = [...partsShown, partId];
+    tell();
+    return () => {
+      partsShown = partsShown.filter((other) => other !== partId);
+      tell();
+    };
+  }, [partId]);
+  return useUploads().find((upload) => upload.partId === partId);
+}
+
+/** Uploads whose part isn't on the page. It may be deleted, so this doesn't go by the address. */
+export function useUploadsElsewhere(): Upload[] {
+  const shown = useSyncExternalStore(
+    subscribe,
+    () => partsShown,
+    () => none,
+  );
+  return useUploads().filter(({ partId }) => !shown.includes(partId));
+}
+
+export const forgetUpload = (partId: string) =>
+  keep(uploads.filter((upload) => upload.partId !== partId));
 
 /** Sends a file and calls `onDone` when it has arrived, whichever page is open by then. */
 export async function startUpload(
@@ -53,11 +91,11 @@ export async function startUpload(
   onDone: () => void,
 ) {
   const show = (state: Pick<Upload, "progress" | "error">) =>
-    replace(target.partId, { ...target, ...state });
+    keep(withUpload(uploads, { ...target, ...state }));
   show({ progress: 0 });
   try {
     await sendClip(target.partId, file, (progress) => show({ progress }));
-    replace(target.partId);
+    forgetUpload(target.partId);
     onDone();
   } catch (problem) {
     show({ progress: 0, error: (problem as Error).message });

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { startUpload, useUploads } from "./uploads";
+import { startUpload, useUploadOf } from "./uploads";
 import { useReady } from "./use-ready";
 
 type Props = { partId: string; page: string; name: string; label: string };
@@ -10,7 +10,7 @@ type Props = { partId: string; page: string; name: string; label: string };
 export function ClipUpload({ label, ...target }: Props) {
   const router = useRouter();
   const ready = useReady();
-  const upload = useUploads().find(({ partId }) => partId === target.partId);
+  const upload = useUploadOf(target.partId);
   const uploading = Boolean(upload && !upload.error);
   const input = useRef<HTMLInputElement>(null);
 
