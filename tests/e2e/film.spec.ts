@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { makeClip } from "../support/media";
 import { editScript, expectAccessible, startReel } from "./support";
 
@@ -144,5 +144,99 @@ test(
     await deleteTake(1);
     await expect(part.locator(".take")).toHaveCount(0);
     await expect(page.getByText("0 of 3 parts have a take to use.")).toBeVisible();
+  },
+);
+
+/** Holds back the first piece of every upload until it is let go. */
+async function holdUploads(page: Page) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/clips/*?piece=0", async (route) => {
+    await held;
+    await route.continue();
+  });
+  return release;
+}
+
+test("an upload stays in view on other pages and on return", { tag: "@film" }, async ({ page }) => {
+  await startReel(page);
+  const film = page.url();
+  const part = page.getByRole("main").locator("ol > li").first();
+  const release = await holdUploads(page);
+  await part.getByLabel("Add a take").setInputFiles(await makeClip());
+  await expect(part.getByRole("progressbar", { name: "Upload" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Ideas", exact: true }).click();
+  const elsewhere = page.getByRole("list", { name: "Uploads" });
+  await expect(elsewhere).toContainText(
+    "Uploading a take for part 1 of “Why I stopped using timers”",
+  );
+  await expectAccessible(page);
+
+  await elsewhere.getByRole("link").click();
+  await expect(page).toHaveURL(film);
+  await expect(part.getByRole("progressbar", { name: "Upload" })).toBeVisible();
+  await expect(part.getByLabel("Add a take")).toBeDisabled();
+  await expect(elsewhere).toBeHidden();
+
+  // It also arrives when another page is open. Until then the browser warns before closing the tab.
+  await page.getByRole("link", { name: "Ideas", exact: true }).click();
+  await expect(elsewhere).toBeVisible();
+  const closesQuietly = () =>
+    page.evaluate(() => dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  expect(await closesQuietly()).toBe(false);
+  release();
+  await expect(elsewhere).toBeHidden();
+  expect(await closesQuietly()).toBe(true);
+  await page.goBack();
+  await expect(part.getByText("Take 1", { exact: true })).toBeVisible();
+});
+
+test("an upload that fails on another page says so there", { tag: "@film" }, async ({ page }) => {
+  await startReel(page);
+  const part = page.getByRole("main").locator("ol > li").first();
+  let refuse = () => {};
+  const held = new Promise<void>((resolve) => (refuse = resolve));
+  await page.route("**/clips/*?piece=0", async (route) => {
+    await held;
+    await route.fulfill({ status: 400, json: { error: "That piece isn't expected." } });
+  });
+  await part.getByLabel("Add a take").setInputFiles(await makeClip());
+  await page.getByRole("link", { name: "Ideas", exact: true }).click();
+  const elsewhere = page.getByRole("list", { name: "Uploads" });
+  await expect(elsewhere).toContainText("Uploading a take");
+  refuse();
+  await expect(elsewhere.getByRole("alert")).toContainText(
+    "didn't upload. That piece isn't expected.",
+  );
+  await expectAccessible(page);
+  await elsewhere.getByRole("link", { name: "Go to filming" }).click();
+  await expect(part.getByRole("alert")).toHaveText("That piece isn't expected.");
+  await page.getByRole("link", { name: "Ideas", exact: true }).click();
+  await elsewhere.getByRole("button", { name: "Dismiss" }).click();
+  await expect(elsewhere).toBeHidden();
+});
+
+test(
+  "an upload for a part that was deleted says so on the filming page",
+  { tag: "@film" },
+  async ({ page }) => {
+    await startReel(page);
+    const release = await holdUploads(page);
+    const parts = page.getByRole("main").locator("ol > li");
+    await parts
+      .nth(2)
+      .getByLabel("Add a take")
+      .setInputFiles(await makeClip());
+    await editScript(page);
+    await page.getByText("Delete part 3").click();
+    await parts.nth(2).getByRole("button", { name: "Delete part" }).click();
+    await expect(parts).toHaveCount(2);
+    await page.getByRole("link", { name: "Go to filming" }).click();
+    await expect(page).toHaveURL(/\/film$/);
+    const uploads = page.getByRole("list", { name: "Uploads" });
+    await expect(uploads).toContainText("Uploading a take for part 3");
+    release();
+    await expect(uploads.getByRole("alert")).toContainText("That part no longer exists.");
   },
 );

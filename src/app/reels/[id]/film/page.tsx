@@ -80,6 +80,8 @@ export default async function FilmPage({ params }: PageProps<"/reels/[id]/film">
               </Gaps>
               <ClipUpload
                 partId={part.id}
+                page={stepPath(reel.id, "film")}
+                name={`part ${index + 1} of “${reel.title}”`}
                 label={takes.length ? "Add another take" : "Add a take"}
               />
               {takes.length > 0 && (

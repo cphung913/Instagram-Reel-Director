@@ -3,6 +3,7 @@ import { BrandMark } from "./brand-mark";
 import { SaveBeforeLeaving } from "./save-before-leaving";
 import { StillWorking } from "./still-working";
 import { Tabs } from "./tabs";
+import { UploadsElsewhere } from "./uploads-elsewhere";
 
 type Props = {
   title: string;
@@ -24,6 +25,7 @@ export function Shell({ title, working, children }: Props) {
       <main className="page">
         <h1>{title}</h1>
         <StillWorking working={working} />
+        <UploadsElsewhere />
         {children}
         <SaveBeforeLeaving />
       </main>
