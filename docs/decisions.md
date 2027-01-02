@@ -168,8 +168,11 @@ NVIDIA's Parakeet 110M runs without a graphics card, in about a thirtieth of the
 says when each word starts. A larger version (0.6B) makes fewer mistakes but is five times the download
 and takes twice the memory. The script fixes most spelling, so the small one comes first.
 
-- What was said wins over the script. Words that were left out don't show, and added ones do. A word
-  takes the script's spelling only when it sounds alike, so "hate" read as "have" can show wrong.
+- What was said wins over the script. Words that were left out don't show, and added ones do.
+- Only names, and sounds that the model wrote down as no word, take the script's spelling when they look
+  alike. Comparing all words that way turned "should" into "shouldn't". The `word-list` package tells
+  which words are ordinary. So one ordinary word misheard as another stays wrong, and one name said
+  instead of a similar one shows as the script's.
 - Long takes are heard in stretches of up to 30 seconds, because five minutes at once took 3 GB.
 - It is a program of its own, because the model blocks its process and has to stop with the worker.
 - Parts without words in the script get no captions, even if someone speaks in them.

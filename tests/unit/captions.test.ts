@@ -23,10 +23,21 @@ test.each([
   ],
   [
     "a name heard as two words",
-    "I use an tropic daily",
-    "I use Anthropic daily",
-    "I use Anthropic daily",
+    "I use super base daily",
+    "I use Supabase daily",
+    "I use Supabase daily",
   ],
+  ["a name heard as a word", "open canvas first", "Open Canva first", "Open Canva first"],
+  [
+    "a sound that is no word",
+    "stop buying planrers",
+    "Stop buying planners.",
+    "Stop buying planners.",
+  ],
+  ["a missed ending", "the one that work", "The one that worked", "The one that worked"],
+  ["words that sound the same", "there best tip", "Their best tip", "Their best tip"],
+  ["a number before a large one", "three million views", "3 million views", "3 million views"],
+  ["a count", "one two three go", "1, 2, 3, go", "1, 2, 3, go"],
   ["a word split in two", "my low key trick", "My low-key trick!", "My low-key trick!"],
   ["two words heard as one", "I have alot left", "I have a lot left", "I have a lot left"],
   [
@@ -78,6 +89,16 @@ test.each([
   ["a rank", "my seventh try", "My eleventh try", "My seventh try"],
   ["another decimal", "one point five percent", "1.05%", "one point five percent"],
   ["a number without its zeros", "agent seven", "Agent 007", "Agent seven"],
+  ["a missing not", "you should buy this", "You shouldn't buy this", "You should buy this"],
+  ["an added not", "it doesn't matter", "It does matter", "It doesn't matter"],
+  ["a word after one that sounds like not", "would it help", "Wouldn't help", "would it help"],
+  [
+    "the opposite",
+    "an unhealthy way to decrease it",
+    "A healthy way to increase it",
+    "an unhealthy way to decrease it",
+  ],
+  ["another day", "every Monday", "Every Sunday", "Every Monday"],
   ["a short word that changes the meaning", "you can go", "You can't go", "You can go"],
   ["something else entirely", "buy milk tomorrow", "Stop using timers", "buy milk tomorrow"],
 ])("what was said wins over the script with %s", (_, model, script, expected) => {
@@ -98,8 +119,8 @@ test("a number too long to say doesn't stop the captions", () => {
 });
 
 test("corrected words keep the time they were said at", () => {
-  const [, , name, daily] = correctWords(heard("I use an tropic daily"), "I use Anthropic daily");
-  expect(name).toEqual({ text: "Anthropic", start: 1, end: 1.9 });
+  const [, , name, daily] = correctWords(heard("I use super base daily"), "I use Supabase daily");
+  expect(name).toEqual({ text: "Supabase", start: 1, end: 1.9 });
   expect(daily!.start).toBe(2);
   const [a, lot] = correctWords(heard("alot"), "a lot");
   expect(a!.start).toBe(0);

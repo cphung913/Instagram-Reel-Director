@@ -17,6 +17,8 @@ if (FILES.every((file) => existsSync(path.join(TARGET, file)))) {
   console.log("The speech model is already here.");
   process.exit();
 }
+if (existsSync(path.join(TARGET, "tokens.txt")))
+  throw new Error(`${TARGET} holds another model. Name another folder in SPEECH_MODEL_DIR.`);
 console.log("Downloading the speech model (100 MB).");
 const response = await fetch(ADDRESS);
 if (!response.ok) throw new Error(`The download failed with status ${response.status}. Try again.`);

@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
+
 /** A word and when it was said, in seconds. */
 export type Word = { text: string; start: number; end: number };
 
+const WORD_LIST = "node_modules/word-list/words.txt";
 /** How alike two spellings must be to count as the same word, from 0 to 1. */
 const ALIKE = 0.6;
-/** Shorter words differ too easily: "can" and "can't" are not the same. */
+/** Shorter words differ too easily. */
 const LETTERS_TO_COMPARE = 4;
 /** One word can be heard as several, such as "2024" as "twenty twenty four". */
 const MOST_HEARD = 6;
@@ -25,13 +28,24 @@ const LARGE = [
   [100, "hundred"],
 ] as const;
 const COUNTS = new Set([...SMALL, ...TENS, ...LARGE.map(([, name]) => name)]);
-/** How numbers start, also in "sixteenth", "fifties" and "billionaire". Other words may match too. */
-const NUMBER =
-  /^(zero|one|two|three|four|five|six|seven|eigh|nine|nint|ten|eleven|twel|twen|thir|fort|fift|hundred|thousand|first|second|half|quarter|double|triple)|illion/;
+/** Words that sound the same, so only the script knows which one was said. */
+const SAME_SOUND = [
+  "their there theyre",
+  "your youre",
+  "then than",
+  "whos whose",
+  "to too",
+  "where wear",
+].map((words) => words.split(" "));
+/** Left out of the word list, which has no names. */
+const NAMED_DAYS =
+  /^((mon|tues|wednes|thurs|fri|satur|sun)day|january|february|april|june|july|september|october|november|december)s?$/;
 
 /**
  * Gives the words that were heard the script's spelling. What was said wins: words that were left out
- * don't come back, and added ones stay.
+ * don't come back, and added ones stay. Two ordinary words are never taken for each other, however
+ * alike, because "should" for "shouldn't" turns a sentence around. What gets corrected are names, and
+ * sounds that the model wrote down as no word at all.
  */
 export function correctWords(heard: Word[], script: string): Word[] {
   const written = script.split(/\s+/).flatMap((word) => {
@@ -40,12 +54,13 @@ export function correctWords(heard: Word[], script: string): Word[] {
       "",
     );
     const spoken = spokenForms(text);
-    return spoken[0] ? [{ text, spoken, number: hasNumber(text) }] : [];
+    return spoken[0] ? [{ text, spoken, number: hasNumber(text), ordinary: isOrdinary(text) }] : [];
   });
   const said = heard.map((word) => ({
     ...word,
     letters: spokenForms(word.text)[0]!,
     number: hasNumber(word.text),
+    ordinary: isOrdinary(word.text),
   }));
 
   // The cheapest way to pair up the first `i` written and the first `j` heard words.
@@ -69,15 +84,26 @@ export function correctWords(heard: Word[], script: string): Word[] {
         const longest = Math.max(...forms.map((form) => form.length)) / ALIKE;
         let sound = "";
         let number = group.some((word) => word.number);
+        let ordinary = group.every((word) => word.ordinary);
         for (let b = 1; b <= Math.min(j, a === 1 ? MOST_HEARD : 1); b++) {
           const word = said[j - b]!;
           sound = word.letters + sound;
           number ||= word.number;
+          ordinary &&= word.ordinary;
           if (sound.length > longest) break;
           // Only a piece of a longer number, such as the "one" of "twenty one" where the script has "1".
-          const piece = [said[j - b - 1], said[j]].some((next) => next && COUNTS.has(next.letters));
+          // In "3 million" the script has the next word too.
+          const piece = (
+            [
+              [said[j - b - 1], written[i - a - 1]],
+              [said[j], written[i]],
+            ] as const
+          ).some(
+            ([next, scripted]) =>
+              next && COUNTS.has(next.letters) && !scripted?.spoken.includes(next.letters),
+          );
           if (piece && /\d/.test(group[0]!.text)) continue;
-          const cost = difference(forms, sound, number);
+          const cost = difference(forms, sound, number, ordinary);
           // Words that only joined in cost as much as leaving them out. Otherwise "I" would vanish
           // into a long word after it.
           if (cost !== null) consider(cost && cost + a + b - 2, { i: i - a, j: j - b }, true);
@@ -108,15 +134,23 @@ export function correctWords(heard: Word[], script: string): Word[] {
 }
 
 /** How much a word sounds unlike one of its forms, from 0 to 1, or null when it is another word. */
-function difference(forms: string[], sound: string, number: boolean): number | null {
+function difference(
+  forms: string[],
+  sound: string,
+  number: boolean,
+  ordinary: boolean,
+): number | null {
   if (forms.includes(sound)) return 0;
   // A number is either right or another number.
   if (number) return null;
   const form = forms[0]!;
-  const short = Math.min(form.length, sound.length);
-  const long = Math.max(form.length, sound.length);
-  if (short < LETTERS_TO_COMPARE || short / long < ALIKE) return null;
-  const unlike = distance(form, sound) / long;
+  if (SAME_SOUND.some((words) => words.includes(form) && words.includes(sound))) return 0;
+  const [short, long] = form.length < sound.length ? [form, sound] : [sound, form];
+  if (short.length < LETTERS_TO_COMPARE || short.length / long.length < ALIKE) return null;
+  // Endings are easily missed and change little, as in "work" and "worked".
+  const onlyEnding = long.startsWith(short) && /^(s|es|d|ed)$/.test(long.slice(short.length));
+  if (ordinary && !onlyEnding) return null;
+  const unlike = distance(form, sound) / long.length;
   return 1 - unlike < ALIKE ? null : unlike;
 }
 
@@ -143,13 +177,29 @@ function distance(a: string, b: string) {
   return row[b.length]!;
 }
 
-/** Also "forty-five" and "$60". A word taken for a number by mistake only loses its correction. */
+/** Also "forty-five" and "$60". */
 const hasNumber = (text: string) =>
   /\d/.test(text) ||
   text
     .toLowerCase()
     .split(/[^\p{L}]+/u)
-    .some((part) => NUMBER.test(part));
+    .some((part) => COUNTS.has(part));
+
+let list: Set<string> | undefined;
+/** Whether this is an English word that isn't a name. The list has 275,000, with all their endings. */
+function isOrdinary(text: string): boolean {
+  list ??= new Set(readFileSync(WORD_LIST, "utf8").split("\n"));
+  const [word, ending] = text
+    .toLowerCase()
+    .replaceAll("’", "'")
+    .replaceAll(/^[^\p{L}]+|[^\p{L}]+$/gu, "")
+    .split("'") as [string, string?];
+  // Such as "shouldn't" and "they'll", while "Phoebe's" is as much a name as "Phoebe".
+  if (ending && ending !== "s") return true;
+  return word
+    .split("-")
+    .every((part) => part.length < LETTERS_TO_COMPARE || list!.has(part) || NAMED_DAYS.test(part));
+}
 
 /** The letters of a word as it may be said, with several ways for a number: "$2" is "twodollars". */
 function spokenForms(word: string): string[] {
