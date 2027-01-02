@@ -6,7 +6,7 @@ import { stepPath } from "@/components/reel-steps";
 import { db } from "@/db/client";
 import { idFrom, text } from "@/server/fields";
 import { withUser, type FormState } from "@/server/form";
-import { addTypedIdea, decideIdea, suggestIdeas } from "@/server/ideas";
+import { addTypedIdea, decideIdea, deleteIdea, suggestIdeas } from "@/server/ideas";
 import { createReel } from "@/server/scripts";
 import { writer } from "@/server/writer";
 
@@ -39,5 +39,12 @@ export async function addOwn(_state: FormState, form: FormData): Promise<FormSta
     revalidatePath("/ideas");
     if (form.get("next") === "film") await film(user.id, idea);
     return "Added to your saved ideas.";
+  });
+}
+
+export async function remove(_state: FormState, form: FormData): Promise<FormState> {
+  return withUser(async (user) => {
+    await deleteIdea(db(), user.id, idFrom(form, "idea"));
+    revalidatePath("/ideas");
   });
 }

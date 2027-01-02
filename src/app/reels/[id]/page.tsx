@@ -82,8 +82,9 @@ export default async function ScriptPage({ params }: PageProps<"/reels/[id]">) {
       <details>
         <summary>Delete this reel</summary>
         <p>
-          This deletes the script and every take. The idea stays in your saved ideas, and what you
-          changed in the script is still used to learn how you write.
+          This deletes the script and every take.
+          {reel.ideaId && " The idea stays in your saved ideas."} What you changed in the script is
+          still used to learn how you write.
         </p>
         <ActionForm action={removeReel} pending="Deleting">
           <input type="hidden" name="reel" value={reel.id} />

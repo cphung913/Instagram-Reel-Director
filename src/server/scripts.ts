@@ -19,7 +19,7 @@ import { folders } from "./storage/keys";
 import type { Storage } from "./storage/types";
 import type { PartText, Writer } from "./writer/types";
 
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export const MAX_PART_SECONDS = 90;
 export const MAX_PARTS = 12;
@@ -130,9 +130,16 @@ async function writeReel(
   return db.transaction(async (tx) => {
     // Only now, so that an idea whose script failed can still be rejected.
     await decideIdea(tx, userId, ideaId, "accepted", reason);
+    // The idea may have been deleted meanwhile. The script is paid for, so it stays.
+    const [kept] = await tx
+      .select({ id: ideas.id })
+      .from(ideas)
+      .where(and(eq(ideas.id, ideaId), eq(ideas.userId, userId)))
+      .for("key share");
+    const title = script.title.trim().slice(0, MAX_TITLE) || idea.hook;
     const [reel] = await tx
       .insert(reels)
-      .values({ userId, ideaId, title: script.title.trim().slice(0, MAX_TITLE) || idea.hook })
+      .values({ userId, ideaId: kept?.id ?? null, title })
       .returning({ id: reels.id });
     await tx
       .insert(parts)

@@ -133,6 +133,13 @@ free plan's limit per minute. Four is a guess until real clips have been tried.
 December 28, 2026. Only a real problem earns it, and the user can use the take anyway. Length and
 low resolution are tips.
 
+### Deleting a saved idea forgets it
+
+January 1, 2027. Counting it as rejected would teach Gemini that the user dislikes such ideas, and a
+typing mistake or an idea that has been filmed says nothing of the kind. So the row goes, and a
+similar idea can be suggested again. The page says so. Rejected ideas can't be deleted, because they
+keep similar ones away. A reel made from a deleted idea stays.
+
 ### The finish page compares the script with the takes, not with the time of the build
 
 January 1, 2027. A finished video doesn't change when its script does. The page names the parts whose
