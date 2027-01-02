@@ -13,7 +13,7 @@ import { isStopping } from "@/media/run";
 import type { Critic } from "./critic/types";
 import { UserError, userMessage } from "./errors";
 import { isStuck, STUCK_MINUTES, type Queue } from "./queue";
-import { changePart } from "./scripts";
+import { changePart, type Tx } from "./scripts";
 import { folders } from "./storage/keys";
 import type { Storage } from "./storage/types";
 import { inWorkFolder } from "./work-folder";
@@ -257,25 +257,29 @@ async function prepareClip(
           })
           // Another worker may have prepared it meanwhile, and its critique must stay.
           .where(and(eq(clips.id, clipId), eq(clips.status, "processing")));
-        if (current.chosenByUser) return;
-        const takes = await tx.query.clips.findMany({
-          where: and(eq(clips.partId, part.id), eq(clips.status, "ready")),
-          orderBy: desc(clips.createdAt),
-        });
-        const best = takes.find((take) => take.problems.length === 0);
-        await tx
-          .update(parts)
-          .set({ chosenClipId: best?.id ?? null })
-          .where(eq(parts.id, part.id));
+        if (!current.chosenByUser) await useBestTake(tx, part.id);
       });
     });
   } catch (error) {
     // The next worker does it again.
     if (isStopping()) throw error;
     await fail(db, clipId, userMessage(error));
-    // Deleted while it was being processed, so nothing of it may stay.
-    if (!(await owned(db, eq(clips.id, clipId)))) await storage.deletePrefix(folder);
   }
+  // Deleted while it was being processed, so nothing of it may stay.
+  if (!(await owned(db, eq(clips.id, clipId)))) await storage.deletePrefix(folder);
+}
+
+/** Puts the newest take without problems in the reel, or none. */
+async function useBestTake(tx: Tx, partId: string) {
+  const takes = await tx.query.clips.findMany({
+    where: and(eq(clips.partId, partId), eq(clips.status, "ready")),
+    orderBy: desc(clips.createdAt),
+  });
+  const best = takes.find((take) => take.problems.length === 0);
+  await tx
+    .update(parts)
+    .set({ chosenClipId: best?.id ?? null, chosenByUser: false })
+    .where(eq(parts.id, partId));
 }
 
 /** Runs in the worker. The verdict is advice, so it never changes which take is in the reel. */
@@ -318,14 +322,33 @@ export async function processCritique(
 
 /** The user can use any take that plays, whatever the checks said. */
 export async function chooseClip(db: Db, userId: string, clipId: string) {
+  const gone = "That take no longer exists.";
   const clip = await getClip(db, userId, clipId);
-  if (clip?.status !== "ready") throw new UserError("That take isn't ready to use.");
-  await changePart(db, userId, clip.partId, (tx) =>
-    tx
+  if (!clip) throw new UserError(gone);
+  await changePart(db, userId, clip.partId, async (tx, part) => {
+    // Looked up again with the reel locked, because it may have been deleted meanwhile.
+    const take = await tx.query.clips.findFirst({
+      where: and(eq(clips.id, clip.id), eq(clips.partId, part.id)),
+    });
+    if (!take) throw new UserError(gone);
+    if (take.status !== "ready") throw new UserError("That take isn't ready to use.");
+    await tx
       .update(parts)
-      .set({ chosenClipId: clipId, chosenByUser: true })
-      .where(eq(parts.id, clip.partId)),
-  );
+      .set({ chosenClipId: clip.id, chosenByUser: true })
+      .where(eq(parts.id, part.id));
+  });
+}
+
+/** Deletes one take with its files. Doing it again changes nothing. */
+export async function deleteClip(db: Db, storage: Storage, userId: string, clipId: string) {
+  const clip = await getClip(db, userId, clipId);
+  if (!clip) return;
+  await changePart(db, userId, clip.partId, async (tx, part) => {
+    await tx.delete(clips).where(and(eq(clips.id, clip.id), eq(clips.partId, part.id)));
+    if (part.chosenClipId === clip.id) await useBestTake(tx, part.id);
+    // Last, so that a failure here undoes the rest and the user can try again.
+    await storage.deletePrefix(clip.folder);
+  });
 }
 
 export const scriptChanged = (

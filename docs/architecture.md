@@ -66,7 +66,7 @@ and the page says so and refreshes until it is over.
 2. `finishUpload` checks that every piece arrived, adds the clip as `processing` and queues a job.
 3. The worker measures the original, makes an upright 1080 by 1920 copy, and saves problems and tips.
 4. The clip becomes `ready` or `failed`. The newest take without problems is chosen for the part,
-   unless the user has picked one.
+   unless the user has picked one. Deleting the take in use chooses again in the same way.
 5. The worker queues a second job, which sends a small copy of the ready take to Gemini and saves the
    critique. These jobs have a queue of their own, so the next take doesn't wait for the AI. The
    critique has its own status, `critique_status`, so a take can be used before the critique is in or when it fails. The
@@ -97,6 +97,7 @@ The website sees whether a worker is running by the name on its database connect
 
 Every row belongs to a user, directly or through its reel. Files sit under
 `users/<user>/<reel>/<part>/<clip>`, and finished videos under `users/<user>/<reel>/finished`.
-Deleting an account, a reel or a part deletes its rows and its folder. Script edits and ideas are the
-exception: they stay until the account is deleted, because later ideas and scripts learn from them.
-The page says so before a reel is deleted.
+Deleting an account, a reel, a part or a take deletes its rows and its folder. Script edits and ideas
+are the exception: they outlive their reel, because later ideas and scripts learn from them. The page
+says so before a reel is deleted. Saved ideas can be deleted one by one, and the rest goes with the
+account.

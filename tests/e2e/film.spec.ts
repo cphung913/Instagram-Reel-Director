@@ -96,3 +96,53 @@ test(
     await expect(part.getByText("Gemini didn't answer.")).toBeVisible({ timeout: 20_000 });
   },
 );
+
+test(
+  "takes that aren't needed fold away, and can be deleted one by one",
+  { tag: "@film" },
+  async ({ page }) => {
+    await startReel(page);
+    const part = page.getByRole("main").locator("ol > li").first();
+    const take = (number: number) =>
+      part.locator(".take").filter({ has: page.getByText(`Take ${number}`, { exact: true }) });
+    await part.getByLabel("Add a take").setInputFiles(await makeClip());
+    await expect(take(1).getByText("In the reel")).toBeVisible({ timeout: 20_000 });
+    // A take that plays isn't folded away when the next one is ready.
+    const play = (video: HTMLVideoElement) => {
+      video.muted = video.loop = true;
+      return video.play();
+    };
+    await take(1).locator("video").evaluate(play);
+    await part.getByLabel("Add another take").setInputFiles(await makeClip());
+    await expect(take(2).getByText("In the reel")).toBeVisible({ timeout: 20_000 });
+    await expect(take(1).locator("video")).toBeVisible();
+
+    // Ends the playing. A pause doesn't last in the WebKit that runs these tests.
+    await page.reload();
+    await expect(take(2).locator("video")).toBeVisible();
+    await expect(take(1).locator("video")).toBeHidden();
+    await expect(take(1).getByText("Basic checks passed")).toBeVisible();
+    await expectAccessible(page);
+    await take(1).getByText("Take 1", { exact: true }).click();
+    await expect(take(1).locator("video")).toBeVisible();
+    // It folds by itself once another take replaces it.
+    for (const number of [1, 2]) {
+      await take(number).getByRole("button", { name: "Use this take" }).click();
+      await expect(take(number).getByText("In the reel")).toBeVisible();
+    }
+    await expect(take(1).locator("video")).toBeHidden();
+
+    const deleteTake = async (number: number) => {
+      await take(number).getByText(`Delete take ${number}`).click();
+      await expect(take(number).getByText("It can't be undone.")).toBeVisible();
+      await take(number).getByRole("button", { name: "Delete take" }).click();
+    };
+    // The take before it is used instead.
+    await deleteTake(2);
+    await expect(part.locator(".take")).toHaveCount(1);
+    await expect(take(1).getByText("In the reel")).toBeVisible();
+    await deleteTake(1);
+    await expect(part.locator(".take")).toHaveCount(0);
+    await expect(page.getByText("0 of 3 parts have a take to use.")).toBeVisible();
+  },
+);

@@ -11,7 +11,7 @@ import { isWorking } from "@/server/one-at-a-time";
 import { getProfile, surveyDone } from "@/server/profiles";
 import { listReels } from "@/server/scripts";
 import { requireUser } from "@/server/session";
-import { addOwn, decide, suggest } from "./actions";
+import { addOwn, decide, remove, suggest } from "./actions";
 
 export const metadata: Metadata = { title: "Ideas" };
 
@@ -95,7 +95,20 @@ export default async function IdeasPage() {
           <ul className="rows card">
             {saves.map(({ idea, reel }) => (
               <li key={idea.id}>
-                <span>{idea.hook}</span>
+                <div>
+                  {idea.hook}
+                  <details>
+                    <summary aria-label={`Delete ${idea.hook}`}>Delete</summary>
+                    <p>
+                      The app forgets this idea, so it may suggest a similar one again.
+                      {reel && " The reel stays."}
+                    </p>
+                    <ActionForm action={remove} pending="Deleting">
+                      <input type="hidden" name="idea" value={idea.id} />
+                      <button className="button danger">Delete idea</button>
+                    </ActionForm>
+                  </details>
+                </div>
                 {/* Filming it again would write, and pay for, a second script. */}
                 {reel ? (
                   <Link href={stepPath(reel.id, reel.step)}>Open reel</Link>
