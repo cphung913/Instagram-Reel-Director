@@ -29,7 +29,7 @@ Postgres, and the worker takes it from there.
 | Ideas   | Gemini suggests five ideas, and the user accepts or rejects each one                               | `src/server/ideas.ts`                                  |
 | Script  | Gemini writes a script in parts, and the user edits, adds, moves or rewrites them                  | `src/server/scripts.ts`                                |
 | Film    | The browser uploads takes. The worker converts them and has Gemini watch them                      | `src/server/clips.ts`, `src/media`                     |
-| Finish  | The worker joins the chosen takes into one MP4                                                     | `src/server/exports.ts`, `src/media/build.ts`          |
+| Finish  | The worker joins the chosen takes into one MP4, with captions if wanted                            | `src/server/exports.ts`, `src/media/build.ts`          |
 
 A reel's step, and how far it is, are worked out from its parts, takes and builds each time, in
 `listReels`. They are not saved, so they can't disagree with them.
@@ -73,6 +73,11 @@ and the page says so and refreshes until it is over.
    user can ask for it again.
 
 A finished reel goes the same way: `processing`, then `ready` or `failed`.
+
+For captions, `src/media/hear.ts` starts `transcribe.mjs`, which runs a speech model on the worker's own
+computer and returns each word with its time. `correct-words.ts` gives those words the spelling of the
+script, and `captions.ts` groups them into phrases and says how they look. ffmpeg draws them while it
+cuts the take. A build fails when captions were asked for and can't be made.
 
 When the worker is told to stop, it ends ffmpeg, puts unfinished jobs back in the queue and leaves
 their status alone. If it dies, the queue notices after a minute and gives the job to a worker again,

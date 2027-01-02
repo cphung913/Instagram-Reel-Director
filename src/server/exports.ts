@@ -6,6 +6,7 @@ import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { clips, reelExports, reels, type Clip, type ReelExport } from "@/db/schema";
 import { build } from "@/media/build";
+import type { Hear } from "@/media/hear";
 import { isStopping } from "@/media/run";
 import { videoKey } from "./clips";
 import { UserError, userMessage } from "./errors";
@@ -25,7 +26,13 @@ export const listExports = (db: Db, reelId: string) =>
   });
 
 /** Starts building the reel from the takes in use, unless that is already done or under way. */
-export async function startExport(db: Db, queue: Queue, userId: string, reelId: string) {
+export async function startExport(
+  db: Db,
+  queue: Queue,
+  userId: string,
+  reelId: string,
+  { captions }: { captions: boolean },
+) {
   const added = await db.transaction(async (tx) => {
     // Locked, so a double tap can't start two.
     await tx
@@ -48,11 +55,17 @@ export async function startExport(db: Db, queue: Queue, userId: string, reelId: 
       orderBy: desc(reelExports.createdAt),
       limit: 1,
     });
-    if (latest && isMadeOf(latest, found.parts) && latest.status !== "failed" && !isStuck(latest))
+    if (
+      latest &&
+      isMadeOf(latest, found.parts) &&
+      latest.captions === captions &&
+      latest.status !== "failed" &&
+      !isStuck(latest)
+    )
       return null;
     const id = randomUUID();
     const folder = folders.export(userId, found.reel.id, id);
-    await tx.insert(reelExports).values({ id, reelId: found.reel.id, clipIds, folder });
+    await tx.insert(reelExports).values({ id, reelId: found.reel.id, clipIds, folder, captions });
     await tx.update(reels).set({ updatedAt: new Date() }).where(eq(reels.id, found.reel.id));
     return { id, folder };
   });
@@ -84,7 +97,7 @@ export async function getExport(db: Db, userId: string, exportId: string) {
 /** Runs in the worker. */
 export async function processExport(
   db: Db,
-  storage: Storage,
+  { storage, hear }: { storage: Storage; hear: Hear },
   { exportId, folder }: { exportId: string; folder: string },
 ) {
   const made = await db.query.reelExports.findFirst({ where: eq(reelExports.id, exportId) });
@@ -95,7 +108,8 @@ export async function processExport(
   try {
     await inWorkFolder(async (work) => {
       const output = path.join(work, "reel.mp4");
-      await build(await fetchTakes(db, storage, made.clipIds, work), work, output);
+      const takes = await fetchTakes(db, storage, made.clipIds, work);
+      await build(takes, work, output, made.captions ? hear : undefined);
       await storage.put(exportKey(made), createReadStream(output), "video/mp4");
       const finished = await db
         .update(reelExports)
@@ -127,7 +141,7 @@ async function fetchTakes(db: Db, storage: Storage, clipIds: string[], work: str
     takes.map(async (take, i) => {
       const file = path.join(work, `take-${i}.mp4`);
       await pipeline(await storage.read(videoKey(take)), createWriteStream(file));
-      return { file, seconds: take.seconds!, speaks: Boolean(take.words) };
+      return { file, seconds: take.seconds!, words: take.words };
     }),
   );
 }

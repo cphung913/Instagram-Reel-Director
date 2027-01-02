@@ -1,10 +1,11 @@
 import path from "node:path";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { build, speech } from "@/media/build";
+import { hearWith, type Hear } from "@/media/hear";
 import { convert } from "@/media/convert";
 import { loudness, measure } from "@/media/measure";
 import { run } from "@/media/run";
-import { inspect, makeClip } from "../support/media";
+import { inspect, makeClip, otherFfmpeg } from "../support/media";
 
 /** A tone that starts and stops like a voice would. */
 const voice = (from: number, to: number, volume = "0dB") =>
@@ -18,24 +19,24 @@ const tone = (from: number, to: number, volume = 0.12) =>
 const room = (level: number) => `${10 ** (level / 20) * Math.sqrt(3)}*(random(0)*2-1)`;
 const sounds = (...parts: string[]) => `aevalsrc='${parts.join("+")}':s=48000`;
 
-async function take(options: Parameters<typeof makeClip>[0], speaks = true) {
+async function take(options: Parameters<typeof makeClip>[0], words = "Stop buying planners.") {
   const original = await makeClip(options);
   const file = path.join(path.dirname(original), "converted.mp4");
   const measured = await measure(original);
   await convert(original, file, measured);
-  return { file, seconds: measured.seconds, speaks };
+  return { file, seconds: measured.seconds, words };
 }
 
-async function built(takes: Awaited<ReturnType<typeof take>>[]) {
+async function built(takes: Awaited<ReturnType<typeof take>>[], hear?: Hear) {
   const folder = path.dirname(takes[0]!.file);
   const output = path.join(folder, "reel.mp4");
-  await build(takes, folder, output);
+  await build(takes, folder, output, hear);
   return output;
 }
 
 test("takes are joined in order, with silence cut only where someone speaks", async () => {
   const talking = await take({ seconds: 4, sound: voice(1, 2.5) });
-  const wordless = await take({ seconds: 1, sound: null }, false);
+  const wordless = await take({ seconds: 1, sound: null }, "");
   const output = await built([talking, wordless]);
   const { video, audio, seconds } = await inspect(output);
   // 1.5 seconds of voice with 0.15 on each side, then the whole second take.
@@ -61,6 +62,50 @@ test("a quiet and a loud take come out about as loud as each other", async () =>
   expect(Math.abs(a - b)).toBeLessThan(1.5);
   expect(a).toBeGreaterThan(-17);
   expect(a).toBeLessThan(-12);
+});
+
+afterEach(() => vi.unstubAllEnvs());
+
+/** How bright the brightest spot is where captions go, at a moment of the video. */
+async function brightest(file: string, at: number) {
+  const { stdout } = await run("ffmpeg", [
+    ...["-loglevel", "error", "-ss", String(at), "-i", file, "-frames:v", "1", "-vf"],
+    "crop=840:300:120:1150,signalstats,metadata=print:key=lavfi.signalstats.YMAX:file=-",
+    ...["-f", "null", "-"],
+  ]);
+  return Number(stdout.match(/YMAX=(\d+)/)![1]);
+}
+
+/** Black, so that only captions are bright. */
+const dark = ["-vf", "drawbox=color=black:t=fill"];
+
+test("what is said shows while it is said, in the script's spelling, and only in parts with words", async () => {
+  const talking = await take({ seconds: 4, sound: voice(1, 3), extra: dark }, "Phoebe stays");
+  const wordless = await take({ seconds: 1, extra: dark }, "");
+  const asked: string[] = [];
+  const hear: Hear = async (file) => {
+    asked.push(file);
+    return [{ text: "Phebe", start: 1.5, end: 2 }];
+  };
+  const output = await built([talking, wordless], hear);
+  expect(asked).toEqual([talking.file]);
+  // The cut starts at 0.85, so the word shows from 0.65 to about 1.55.
+  expect(await brightest(output, 0.3)).toBeLessThan(40);
+  expect(await brightest(output, 1)).toBeGreaterThan(200);
+  expect(await brightest(output, 1.8)).toBeLessThan(40);
+  expect(await brightest(output, 2.8)).toBeLessThan(40);
+  expect(await brightest(await built([talking]), 1)).toBeLessThan(40);
+});
+
+test("captions say what is missing when ffmpeg can't draw them or there is no model", async () => {
+  const talking = await take({ seconds: 1 });
+  await expect(built([talking], hearWith("/nowhere"))).rejects.toThrow(/pnpm speech-model/);
+  vi.stubEnv(
+    "PATH",
+    await otherFfmpeg('exec "$REAL" "$@"', '"$REAL" "$@" | grep -v " ass "; exit'),
+  );
+  await expect(built([talking], async () => [])).rejects.toThrow(/can't draw captions/);
+  await built([talking]);
 });
 
 async function range(sound: string, length = 3) {
@@ -113,7 +158,7 @@ test("a short sound right after the last word is kept as part of it", async () =
 
 test("background sound of a shot without words isn't raised, only lowered when loud", async () => {
   const after = async (level: number) => {
-    const shot = await take({ seconds: 2, sound: sounds(room(level)) }, false);
+    const shot = await take({ seconds: 2, sound: sounds(room(level)) }, "");
     return { before: (await loudness(shot.file))!, after: (await loudness(await built([shot])))! };
   };
   const quiet = await after(-38);

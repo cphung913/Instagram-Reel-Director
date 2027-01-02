@@ -12,6 +12,8 @@ const shared = {
   DATABASE_URL: z.string().min(1),
   /** Where files go when there is no bucket. */
   STORAGE_DIR: optional.transform((v) => v ?? ".data/storage"),
+  /** The model that hears words for captions, from `pnpm speech-model`. */
+  SPEECH_MODEL_DIR: optional.transform((v) => v ?? "models/speech"),
   // The names Railway gives a bucket's settings.
   BUCKET: optional,
   ENDPOINT: optional,

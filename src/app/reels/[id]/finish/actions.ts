@@ -9,7 +9,8 @@ import { queue } from "@/server/queue";
 
 export async function buildReel(_state: FormState, form: FormData): Promise<FormState> {
   return withUser(async (user) => {
-    await startExport(db(), queue, user.id, idFrom(form, "reel"));
+    const captions = form.get("captions") === "yes";
+    await startExport(db(), queue, user.id, idFrom(form, "reel"), { captions });
     revalidatePath("/reels", "layout");
   });
 }

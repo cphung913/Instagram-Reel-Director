@@ -13,4 +13,6 @@ test-results
 playwright-report
 .data
 .claude
-scripts
+models
+scripts/*
+!scripts/get-speech-model.mjs

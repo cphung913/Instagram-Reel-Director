@@ -9,6 +9,7 @@ A website that takes one creator from a reel idea to a finished vertical video.
 - `pnpm test:fail-first` runs your new and edited unit tests on the code from before the change.
 - `pnpm test:e2e` builds the app and runs Playwright.
 - `pnpm db:generate --name <what-changed>` writes a migration after `src/db/schema.ts` changes.
+- `pnpm speech-model` downloads the model for captions. Tests don't need it.
 - `pnpm format` fixes formatting.
 
 ## Read first

@@ -9,8 +9,10 @@ COPY . .
 RUN pnpm build
 
 FROM base
-# The worker runs from this image too, and needs ffmpeg.
-RUN apt-get update && apt-get install --yes --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+# The worker runs from this image too, and needs ffmpeg and the speech model.
+RUN apt-get update && apt-get install --yes --no-install-recommends ffmpeg bzip2 && rm -rf /var/lib/apt/lists/*
+COPY scripts/get-speech-model.mjs scripts/
+RUN node scripts/get-speech-model.mjs
 ENV NODE_ENV=production
 RUN pnpm install --frozen-lockfile --prod
 COPY . .

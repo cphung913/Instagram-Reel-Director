@@ -194,6 +194,8 @@ export const reelExports = pgTable(
     /** The takes it is made of, in order. */
     clipIds: jsonb("clip_ids").$type<string[]>().notNull(),
     folder: text("folder").notNull(),
+    /** Whether what is said shows on the picture. */
+    captions: boolean("captions").notNull().default(false),
     status: exportStatus("status").notNull().default("processing"),
     /** Shown to the user when the status is failed. */
     error: text("error"),

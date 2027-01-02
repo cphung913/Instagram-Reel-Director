@@ -28,6 +28,8 @@ const env = {
   GEMINI_API_KEY: "end-to-end-tests-only-key",
   GEMINI_MODEL: "",
   GEMINI_CRITIQUE_MODEL: "",
+  // Nothing is there, so the tests are the same on a computer that has the model.
+  SPEECH_MODEL_DIR: "test-results/no-speech-model",
   STORAGE_DIR: "test-results/storage",
   BUCKET: "",
   ENDPOINT: "",

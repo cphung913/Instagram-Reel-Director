@@ -1,0 +1,1 @@
+ALTER TABLE "reel_exports" ADD COLUMN "captions" boolean DEFAULT false NOT NULL;
