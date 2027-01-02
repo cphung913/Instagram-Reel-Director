@@ -6,6 +6,7 @@ test(
   "from sign-in to a finished video",
   { tag: ["@core", "@finish"] },
   async ({ page, request }) => {
+    test.slow(); // Prepares three takes and builds three times.
     await startReel(page, "My morning reset");
     const film = page.url();
     const tile = page.getByRole("listitem").filter({ hasText: "My morning reset" });
