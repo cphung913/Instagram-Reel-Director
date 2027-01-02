@@ -62,7 +62,8 @@ and the page says so and refreshes until it is over.
 ## What happens to a take
 
 1. The browser makes up the clip's ID and sends the file in 4 MB pieces to
-   `/api/parts/[id]/clips/[clip]`. It sends a lost piece again.
+   `/api/parts/[id]/clips/[clip]`. It sends a lost piece again. `src/components/uploads.ts` keeps
+   the uploads of a tab, so they go on and stay visible when another page is opened.
 2. `finishUpload` checks that every piece arrived, adds the clip as `processing` and queues a job.
 3. The worker measures the original, makes an upright 1080 by 1920 copy, and saves problems and tips.
 4. The clip becomes `ready` or `failed`. The newest take without problems is chosen for the part,

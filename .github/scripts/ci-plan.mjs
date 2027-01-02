@@ -32,6 +32,8 @@ export const areas = [
   ["src/components/save-video.tsx", ["finish"]],
   ["src/components/take-critique.tsx", ["film"]],
   ["src/gaps.ts", ["film", "scripts"]],
+  ["src/components/uploads.ts", ["film"]],
+  ["src/components/uploads-elsewhere.tsx", ["film"]],
   ["src/media/", ["film", "finish"]],
   ["src/server/accounts.ts", ["sign-in", "account"]],
   ["src/server/clips.ts", ["film", "finish", "scripts"]],

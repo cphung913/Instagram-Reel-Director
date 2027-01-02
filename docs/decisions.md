@@ -283,6 +283,8 @@ These were left open on purpose, or found in review and judged small:
 - Signing out clears one browser. A copied cookie works for up to 30 days, unless the account leaves
   the allowed list.
 - Nothing in the app caps what one person spends on Gemini. The limits of the Google project do.
+- Reloading or closing the tab ends an upload, and it starts again from nothing. The browser warns
+  first.
 - An upload given up halfway leaves its pieces in storage until the part, reel or account is deleted.
 - On Node 22, leaving a page while a video loads can log an uncaught `ERR_INVALID_STATE`. It comes from
   Node's own `Readable.toWeb`, and Node 24, which CI and the production image use, doesn't do it.
